@@ -8454,6 +8454,45 @@ class ScoreManagementApp {
     return { mention: m.mention, khmer: m.khmer, pct };
   }
 
+  computeSubjectRankMaps(results, activeSubjects, period, isGrade789) {
+    const rankMaps = new Map();
+    activeSubjects.forEach(sub => {
+      const entries = [];
+      results.forEach(item => {
+        const stu = item.student;
+        let stuScores = (this.scores[stu.id] && this.scores[stu.id][period]) || {};
+        if ((!stuScores || Object.keys(stuScores).length === 0) && (period === 'sem1_exam' || period === 'sem1_overall')) {
+          stuScores = (this.scores[stu.id] && (this.scores[stu.id]['sem1_overall'] || this.scores[stu.id]['sem1_exam'])) || {};
+        }
+        if ((!stuScores || Object.keys(stuScores).length === 0) && (period === 'test_early' || period === 'year_start_test')) {
+          stuScores = (this.scores[stu.id] && (this.scores[stu.id]['test_early'] || this.scores[stu.id]['year_start_test'])) || {};
+        }
+        let val = this.getSubjectScore(stuScores, sub.code);
+        if (isGrade789 && sub.code === 'kh') {
+          const dictRaw = this.getSubjectScore(stuScores, 'kh_dict');
+          const essayRaw = this.getSubjectScore(stuScores, 'kh_essay');
+          if (dictRaw !== undefined || essayRaw !== undefined) {
+            val = (parseFloat(dictRaw) || 0) + (parseFloat(essayRaw) || 0);
+          }
+        }
+        if (val !== undefined && val !== null && val !== '' && !isNaN(parseFloat(val))) {
+          entries.push({ id: stu.id, score: parseFloat(val) });
+        }
+      });
+      entries.sort((a, b) => b.score - a.score);
+      const map = new Map();
+      let curRank = 1;
+      for (let i = 0; i < entries.length; i++) {
+        if (i > 0 && entries[i].score < entries[i - 1].score) {
+          curRank = i + 1;
+        }
+        map.set(entries[i].id, curRank);
+      }
+      rankMaps.set(sub.code, map);
+    });
+    return rankMaps;
+  }
+
   // Compute results for students of a period; ranks computed within each class
   computeReportResults(students, period) {
     const results = students.map(stu => {
@@ -11953,18 +11992,22 @@ class ScoreManagementApp {
       }
     }
 
-    // 2. Render Table Head
-    let headHtml = `
-      <tr>
-        <th class="sticky-col" style="width: 50px; text-align: center;">ចំណាត់ថ្នាក់</th>
-        <th class="sticky-col-2" style="width: 85px;">អត្តលេខ</th>
-        <th class="sticky-col-3" style="min-width: 140px;">គោត្តនាម-នាម</th>
-        <th style="width: 55px; text-align: center;">ថ្នាក់</th>
-        <th style="width: 55px; text-align: center;">ភេទ</th>
-        <th style="width: 65px; text-align: center;">និទ្ទេស</th>
-    `;
+    const isGrade789 = ['grade_7', 'grade_8', 'grade_9'].includes(matchedGradeKey) || /^grade_[789]/.test(matchedGradeKey);
+    const hasKhmer = activeSubjects.some(s => s.code === 'kh');
+    const subjectRankMaps = this.computeSubjectRankMaps(calculatedData, activeSubjects, period, isGrade789);
 
-    activeSubjects.forEach(sub => {
+    // 2. Render Table Head (2-row grouped header: Subject spans Score | Subject Rank | Mention)
+    let headRow1 = `
+      <tr class="score-head-main">
+        <th rowspan="2" class="sticky-col" style="width: 50px; text-align: center;">ចំណាត់ថ្នាក់</th>
+        <th rowspan="2" class="sticky-col-2" style="width: 85px;">អត្តលេខ</th>
+        <th rowspan="2" class="sticky-col-3" style="min-width: 140px;">គោត្តនាម-នាម</th>
+        <th rowspan="2" style="width: 55px; text-align: center;">ថ្នាក់</th>
+        <th rowspan="2" style="width: 55px; text-align: center;">ភេទ</th>
+    `;
+    let headRow2 = `<tr class="score-head-sub">`;
+
+    activeSubjects.forEach((sub, sIdx) => {
       let coefText = '';
       if (sub.scoreType === 'none') {
         coefText = '(មិនយកពិន្ទុ)';
@@ -11973,32 +12016,38 @@ class ScoreManagementApp {
       } else {
         coefText = `(ពិន្ទុពេញ ${sub.maxScore} × ${sub.coef})`;
       }
-      headHtml += `
-        <th style="text-align: center; min-width: 105px;">
+      const altCls = sIdx % 2 === 1 ? ' subj-group-alt' : '';
+      headRow1 += `
+        <th colspan="3" class="subj-group-start${altCls}" style="text-align: center;">
           <div>${sub.name}</div>
           <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: normal;">${coefText}</span>
-          <div style="font-size: 0.68rem; color: #475569; font-weight: 600; margin-top: 2px;">ពិន្ទុ | និទ្ទេស</div>
         </th>
+      `;
+      headRow2 += `
+        <th class="subj-group-start${altCls}" style="width: 66px; text-align: center;">ពិន្ទុ</th>
+        <th class="${altCls.trim()}" style="width: 48px; text-align: center;">ចំ.ថ្នាក់</th>
+        <th class="${altCls.trim()}" style="width: 46px; text-align: center;">និទ្ទេស</th>
       `;
     });
 
-    headHtml += `
-        <th style="text-align: center; width: 90px; background-color: var(--primary-soft);">ពិន្ទុសរុប</th>
-        <th style="text-align: center; width: 90px; background-color: var(--primary-soft);">មធ្យមភាគ</th>
-        <th style="text-align: center; width: 70px;">ចំណាត់ថ្នាក់</th>
-        <th style="text-align: center; width: 75px;">និទ្ទេស</th>
-        <th style="text-align: center; width: 75px;">លទ្ធផល</th>
-        <th style="text-align: center; width: 60px;">ព្រឹត្តិបត្រ</th>
+    headRow1 += `
+        <th rowspan="2" class="subj-group-start" style="text-align: center; width: 85px; background-color: var(--primary-soft);">ពិន្ទុសរុប</th>
+        <th rowspan="2" style="text-align: center; width: 85px; background-color: var(--primary-soft);">មធ្យមភាគ</th>
+        <th rowspan="2" style="text-align: center; width: 70px;">ចំណាត់ថ្នាក់</th>
+        <th rowspan="2" style="text-align: center; width: 70px;">និទ្ទេស</th>
+        <th rowspan="2" style="text-align: center; width: 70px;">លទ្ធផល</th>
+        <th rowspan="2" style="text-align: center; width: 60px;">ព្រឹត្តិបត្រ</th>
       </tr>
     `;
-    this.gradeTableHead.innerHTML = headHtml;
+    headRow2 += `</tr>`;
+    this.gradeTableHead.innerHTML = headRow1 + headRow2;
 
     // 3. Render Table Body
     this.gradeTableBody.innerHTML = '';
     if (filteredResults.length === 0) {
       this.gradeTableBody.innerHTML = `
         <tr>
-          <td colspan="${activeSubjects.length + 12}" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
+          <td colspan="${(activeSubjects.length * 3) + 11}" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
             <i class="ri-file-search-line" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
             មិនមានទិន្នន័យពិន្ទុត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ
           </td>
@@ -12029,16 +12078,10 @@ class ScoreManagementApp {
         <td style="text-align: center;">
           <span class="gender-badge ${stu.gender === 'ស្រី' ? 'gender-female' : 'gender-male'}">${stu.gender}</span>
         </td>
-        <td style="text-align: center;">
-          <span class="mention-badge ${mentionClass}" title="${item.mentionKhmer || item.mention}">${item.mention}</span>
-        </td>
       `;
 
-      // Subject Input Cells
-      const isGrade789 = ['grade_7', 'grade_8', 'grade_9'].includes(matchedGradeKey) || /^grade_[789]/.test(matchedGradeKey);
-      const hasKhmer = activeSubjects.some(s => s.code === 'kh');
-
-      activeSubjects.forEach(sub => {
+      // Subject Input, Subject Rank & Subject Mention Cells
+      activeSubjects.forEach((sub, sIdx) => {
         let studentScores = (this.scores[stu.id] && this.scores[stu.id][period]) || {};
         if ((!studentScores || Object.keys(studentScores).length === 0) && (period === 'sem1_exam' || period === 'sem1_overall')) {
           studentScores = (this.scores[stu.id] && (this.scores[stu.id]['sem1_overall'] || this.scores[stu.id]['sem1_exam'])) || {};
@@ -12058,59 +12101,60 @@ class ScoreManagementApp {
           }
         }
 
+        const altCellCls = sIdx % 2 === 1 ? ' subj-cell-alt' : '';
+        const subRankMap = subjectRankMaps.get(sub.code);
+        const subRank = subRankMap ? subRankMap.get(stu.id) : null;
+        const subRankCls = subRank === 1 ? 'top-1' : subRank === 2 ? 'top-2' : subRank === 3 ? 'top-3' : !subRank ? 'empty' : '';
+        const subRankHtml = `<span class="subj-rank-pill ${subRankCls}">${subRank || '-'}</span>`;
+
         const subMention = this.getSubjectMentionInfo(scoreVal, sub);
         const subMentionHtml = subMention
-          ? `<span class="mention-badge mention-${subMention.mention}" style="padding: 0.12rem 0.38rem; font-size: 0.74rem; font-weight: 700; min-width: 22px;" title="${sub.name}: ${subMention.pct.toFixed(1)}% (${subMention.khmer})">${subMention.mention}</span>`
-          : `<span class="mention-badge" style="padding: 0.12rem 0.38rem; font-size: 0.74rem; color: #94a3b8; background: #f1f5f9; min-width: 22px;">-</span>`;
+          ? `<span class="mention-badge mention-${subMention.mention}" style="padding: 0.14rem 0.42rem; font-size: 0.74rem; font-weight: 700; min-width: 24px;" title="${sub.name}: ${subMention.pct.toFixed(1)}% (${subMention.khmer})">${subMention.mention}</span>`
+          : `<span class="mention-badge" style="padding: 0.14rem 0.42rem; font-size: 0.74rem; color: #94a3b8; background: #f1f5f9; min-width: 24px;">-</span>`;
 
+        let inputHtml = '';
         if (isKhmerAuto) {
           const dictVal = this.getSubjectScore(studentScores, 'kh_dict');
           const essayVal = this.getSubjectScore(studentScores, 'kh_essay');
-          rowHtml += `
-            <td style="text-align: center;">
-              <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                <input type="number" 
-                       class="score-input ${isLocked ? 'score-input-locked' : ''} kh-auto-calc-cell" 
-                       min="0" 
-                       max="${sub.maxScore}" 
-                       step="0.25"
-                       value="${scoreVal}"
-                       data-student="${stu.id}"
-                       data-subject="${sub.code}"
-                       data-max="${sub.maxScore}"
-                       readonly
-                       tabindex="-1"
-                       style="background-color: #f1f5f9; font-weight: 700; color: #1e3a8a; cursor: not-allowed; border-color: #cbd5e1;"
-                       title="ពិន្ទុភាសាខ្មែរ = សរសេរតាមអាន (${dictVal !== undefined ? dictVal : 0}) + តែងសេចក្តី (${essayVal !== undefined ? essayVal : 0}) (គណនាស្វ័យប្រវត្តិ)">
-                ${subMentionHtml}
-              </div>
-            </td>
-          `;
+          inputHtml = `
+            <input type="number" 
+                   class="score-input ${isLocked ? 'score-input-locked' : ''} kh-auto-calc-cell" 
+                   min="0" 
+                   max="${sub.maxScore}" 
+                   step="0.25"
+                   value="${scoreVal}"
+                   data-student="${stu.id}"
+                   data-subject="${sub.code}"
+                   data-max="${sub.maxScore}"
+                   readonly
+                   tabindex="-1"
+                   style="background-color: #f1f5f9; font-weight: 700; color: #1e3a8a; cursor: not-allowed; border-color: #cbd5e1;"
+                   title="ពិន្ទុភាសាខ្មែរ = សរសេរតាមអាន (${dictVal !== undefined ? dictVal : 0}) + តែងសេចក្តី (${essayVal !== undefined ? essayVal : 0}) (គណនាស្វ័យប្រវត្តិ)">`;
         } else {
-          rowHtml += `
-            <td style="text-align: center;">
-              <div style="display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
-                <input type="number" 
-                       class="score-input ${isLocked ? 'score-input-locked' : ''}" 
-                       min="0" 
-                       max="${sub.maxScore}" 
-                       step="0.25"
-                       value="${scoreVal}"
-                       data-student="${stu.id}"
-                       data-subject="${sub.code}"
-                       data-max="${sub.maxScore}"
-                       ${isLocked ? 'disabled readonly title="ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ"' : ''}
-                       onchange="app.handleScoreChange(this)">
-                ${subMentionHtml}
-              </div>
-            </td>
-          `;
+          inputHtml = `
+            <input type="number" 
+                   class="score-input ${isLocked ? 'score-input-locked' : ''}" 
+                   min="0" 
+                   max="${sub.maxScore}" 
+                   step="0.25"
+                   value="${scoreVal}"
+                   data-student="${stu.id}"
+                   data-subject="${sub.code}"
+                   data-max="${sub.maxScore}"
+                   ${isLocked ? 'disabled readonly title="ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ"' : ''}
+                   onchange="app.handleScoreChange(this)">`;
         }
+
+        rowHtml += `
+          <td class="subj-cell subj-group-start${altCellCls}">${inputHtml}</td>
+          <td class="subj-cell${altCellCls}">${subRankHtml}</td>
+          <td class="subj-cell${altCellCls}">${subMentionHtml}</td>
+        `;
       });
 
       // Calculated Total, Average, Rank, Mention, Status
       rowHtml += `
-        <td class="calc-cell" style="color: var(--primary); font-size: 0.95rem;">${item.total.toFixed(1)}</td>
+        <td class="calc-cell subj-group-start" style="color: var(--primary); font-size: 0.95rem;">${item.total.toFixed(1)}</td>
         <td class="calc-cell" style="font-size: 0.95rem;">${item.average.toFixed(2)}</td>
         <td style="text-align: center;">
           <span class="rank-badge ${rankClass}">${item.rank}</span>
@@ -16340,9 +16384,10 @@ class ScoreManagementApp {
       }
 
       // 2. Fallback: SheetJS (.xlsx)
-      const headerRow = ['ចំណាត់ថ្នាក់', 'អត្តលេខ', 'គោត្តនាម-នាម', 'ថ្នាក់', 'ភេទ', 'និទ្ទេសរួម'];
+      const fallbackSubRanks = this.computeSubjectRankMaps(filteredResults, activeSubjects, period, isGrade789);
+      const headerRow = ['ចំណាត់ថ្នាក់', 'អត្តលេខ', 'គោត្តនាម-នាម', 'ថ្នាក់', 'ភេទ'];
       activeSubjects.forEach(s => {
-        headerRow.push(`${s.name} (ពិន្ទុ)`, `${s.name} (និទ្ទេស)`);
+        headerRow.push(`${s.name} (ពិន្ទុ)`, `${s.name} (ចំ.ថ្នាក់)`, `${s.name} (និទ្ទេស)`);
       });
       headerRow.push('ពិន្ទុសរុប', 'មធ្យមភាគ', 'ភាគរយ', 'ចំណាត់ថ្នាក់', 'និទ្ទេស (A-F)', 'កម្រិតនិទ្ទេស', 'លទ្ធផល');
 
@@ -16352,7 +16397,7 @@ class ScoreManagementApp {
         if ((!stuScores || Object.keys(stuScores).length === 0) && period === 'test_early') {
           stuScores = (this.scores[stu.id] && this.scores[stu.id]['year_start_test']) || {};
         }
-        const row = [item.rank, stu.id, stu.khmerName || '', stu.class || '', stu.gender || '', item.mention];
+        const row = [item.rank, stu.id, stu.khmerName || '', stu.class || '', stu.gender || ''];
         activeSubjects.forEach(s => {
           let val = this.getSubjectScore(stuScores, s.code);
           if (isGrade789 && s.code === 'kh') {
@@ -16363,8 +16408,10 @@ class ScoreManagementApp {
             }
           }
           const numVal = (val !== undefined && val !== null && val !== '' && !isNaN(parseFloat(val))) ? parseFloat(val) : '';
+          const subRankMap = fallbackSubRanks.get(s.code);
+          const subRank = subRankMap ? (subRankMap.get(stu.id) ?? '') : '';
           const subM = this.getSubjectMentionInfo(numVal, s);
-          row.push(numVal, subM ? subM.mention : '');
+          row.push(numVal, subRank, subM ? subM.mention : '');
         });
         row.push(item.total, item.average, `${item.percentage}%`, item.rank, item.mention, item.mentionKhmer || item.mention, item.isPassed ? 'ជាប់' : 'ធ្លាក់');
         return row;
@@ -16440,22 +16487,24 @@ class ScoreManagementApp {
       }
     };
 
-    const leftCols = ['ចំណាត់ថ្នាក់', 'អត្តលេខ', 'គោត្តនាម-នាម', 'ថ្នាក់', 'ភេទ', 'និទ្ទេសរួម'];
+    const leftCols = ['ចំណាត់ថ្នាក់', 'អត្តលេខ', 'គោត្តនាម-នាម', 'ថ្នាក់', 'ភេទ'];
     const rightCols = ['ពិន្ទុសរុប', 'មធ្យមភាគ', 'ភាគរយ', isClassSheet ? 'ចំ.ថ្នាក់កម្រិត' : 'ចំណាត់ថ្នាក់', 'និទ្ទេស (A-F)', 'កម្រិតនិទ្ទេស', 'លទ្ធផល'];
-    const totalCols = leftCols.length + (activeSubjects.length * 2) + rightCols.length;
+    const totalCols = leftCols.length + (activeSubjects.length * 3) + rightCols.length;
+    const subjectRankMaps = this.computeSubjectRankMaps(sheetResults, activeSubjects, period, isGrade789);
+    const ALT_HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE8EFFA' } };
+    const ALT_SUB_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5FD' } };
 
     const colWidths = [
-      11, // ចំណាត់ថ្នាក់
+      10, // ចំណាត់ថ្នាក់
       12, // អត្តលេខ
       22, // គោត្តនាម-នាម
       8,  // ថ្នាក់
-      7,  // ភេទ
-      9   // និទ្ទេសរួម
+      7   // ភេទ
     ];
     activeSubjects.forEach(() => {
-      colWidths.push(8, 7.5); // ពិន្ទុ | និទ្ទេស
+      colWidths.push(7.5, 7, 7); // ពិន្ទុ | ចំ.ថ្នាក់ | និទ្ទេស
     });
-    colWidths.push(10, 10, 9, 11, 10, 12, 8);
+    colWidths.push(10, 10, 9, 10, 10, 12, 8);
     ws.columns = colWidths.map(w => ({ width: w }));
 
     ws.pageSetup = {
@@ -16506,30 +16555,34 @@ class ScoreManagementApp {
       colIdx++;
     });
 
-    activeSubjects.forEach(s => {
+    activeSubjects.forEach((s, sIdx) => {
       let subInfo = s.name;
       if (s.scoreType === 'none') subInfo += ' (មិនយក)';
       else if (s.isBonus) subInfo += ' (បន្ថែម)';
       else subInfo += ` (${s.maxScore}×${s.coef})`;
 
-      ws.mergeCells(5, colIdx, 5, colIdx + 1);
+      const hFill = sIdx % 2 === 1 ? ALT_HEADER_FILL : HEADER_FILL;
+      const shFill = sIdx % 2 === 1 ? ALT_SUB_FILL : SUB_HEADER_FILL;
+
+      ws.mergeCells(5, colIdx, 5, colIdx + 2);
       ws.getCell(5, colIdx).value = subInfo;
-      styleBox(5, colIdx, 5, colIdx + 1, {
+      styleBox(5, colIdx, 5, colIdx + 2, {
         font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
-        fill: HEADER_FILL,
+        fill: hFill,
         border: THIN_BORDER
       });
 
       ws.getCell(6, colIdx).value = 'ពិន្ទុ';
-      ws.getCell(6, colIdx + 1).value = 'និទ្ទេស';
-      styleBox(6, colIdx, 6, colIdx + 1, {
-        font: { name: FONT_SIEMREAP, size: 9, bold: true, color: TEXT_BLACK },
+      ws.getCell(6, colIdx + 1).value = 'ចំ.ថ្នាក់';
+      ws.getCell(6, colIdx + 2).value = 'និទ្ទេស';
+      styleBox(6, colIdx, 6, colIdx + 2, {
+        font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' },
-        fill: SUB_HEADER_FILL,
+        fill: shFill,
         border: THIN_BORDER
       });
-      colIdx += 2;
+      colIdx += 3;
     });
 
     rightCols.forEach(lbl => {
@@ -16561,7 +16614,7 @@ class ScoreManagementApp {
       if (overallGradeCounts[item.mention] !== undefined) overallGradeCounts[item.mention]++;
 
       let c = 1;
-      const setDataCell = (col, val, { align = 'center', bold = false, mentionKey = null, numFmt = null } = {}) => {
+      const setDataCell = (col, val, { align = 'center', bold = false, mentionKey = null, numFmt = null, customBg = null, customFg = null } = {}) => {
         const cell = ws.getCell(curRow, col);
         cell.value = val;
         const mStyle = mentionKey && MENTION_FILLS[mentionKey] ? MENTION_FILLS[mentionKey] : null;
@@ -16569,10 +16622,12 @@ class ScoreManagementApp {
           name: FONT_SIEMREAP,
           size: 9.5,
           bold: bold || !!mStyle,
-          color: mStyle ? { argb: mStyle.fg } : TEXT_BLACK
+          color: mStyle ? { argb: mStyle.fg } : (customFg ? { argb: customFg } : TEXT_BLACK)
         };
         if (mStyle) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: mStyle.bg } };
+        } else if (customBg) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: customBg } };
         }
         cell.alignment = { horizontal: align, vertical: 'middle' };
         cell.border = THIN_BORDER;
@@ -16584,7 +16639,6 @@ class ScoreManagementApp {
       setDataCell(c++, stu.khmerName || '', { align: 'left' });
       setDataCell(c++, stu.class || '-');
       setDataCell(c++, stu.gender || '');
-      setDataCell(c++, item.mention, { mentionKey: item.mention });
 
       activeSubjects.forEach((s, sIdx) => {
         let val = this.getSubjectScore(stuScores, s.code);
@@ -16597,11 +16651,16 @@ class ScoreManagementApp {
         }
         const hasVal = val !== undefined && val !== null && val !== '' && !isNaN(parseFloat(val));
         const numVal = hasVal ? parseFloat(val) : '';
+        const subRankMap = subjectRankMaps.get(s.code);
+        const subRank = subRankMap ? (subRankMap.get(stu.id) ?? '') : '';
         const subM = hasVal ? this.getSubjectMentionInfo(numVal, s) : null;
         if (subM && subjectGradeCounts[sIdx][subM.mention] !== undefined) {
           subjectGradeCounts[sIdx][subM.mention]++;
         }
+        const rankBg = subRank === 1 ? 'FFFEF3C7' : subRank === 2 ? 'FFE2E8F0' : subRank === 3 ? 'FFFFEDD5' : null;
+        const rankFg = subRank === 1 ? 'FFB45309' : subRank === 2 ? 'FF334155' : subRank === 3 ? 'FFC2410C' : null;
         setDataCell(c++, numVal);
+        setDataCell(c++, subRank, { bold: subRank >= 1 && subRank <= 3, customBg: rankBg, customFg: rankFg });
         setDataCell(c++, subM ? subM.mention : '', { mentionKey: subM ? subM.mention : null });
       });
 
@@ -16653,14 +16712,14 @@ class ScoreManagementApp {
 
       let sc = leftCols.length + 1;
       activeSubjects.forEach((s, sIdx) => {
-        ws.mergeCells(curRow, sc, curRow, sc + 1);
+        ws.mergeCells(curRow, sc, curRow, sc + 2);
         ws.getCell(curRow, sc).value = subjectGradeCounts[sIdx][gr.key];
-        styleBox(curRow, sc, curRow, sc + 1, {
+        styleBox(curRow, sc, curRow, sc + 2, {
           font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
           alignment: { horizontal: 'center', vertical: 'middle' },
           border: THIN_BORDER
         });
-        sc += 2;
+        sc += 3;
       });
 
       const overallColEnd = totalCols;
