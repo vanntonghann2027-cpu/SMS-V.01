@@ -4670,6 +4670,7 @@ class ScoreManagementApp {
     // Filters & Search
     this.searchInput = document.getElementById('searchInput');
     this.clearSearchBtn = document.getElementById('clearSearchBtn');
+    this.headerSectionSelect = document.getElementById('headerSectionSelect');
     this.classSectionFilterEl = document.getElementById('classSectionFilter');
     this.genderFilterEl = document.getElementById('genderFilter');
     this.mentionFilterEl = document.getElementById('mentionFilter');
@@ -5215,11 +5216,21 @@ class ScoreManagementApp {
     });
 
     // Filters
+    const onSectionFilterChange = (val) => {
+      this.sectionFilter = val || 'ALL';
+      if (this.classSectionFilterEl && this.classSectionFilterEl.value !== this.sectionFilter) {
+        this.classSectionFilterEl.value = this.sectionFilter;
+      }
+      if (this.headerSectionSelect && this.headerSectionSelect.value !== this.sectionFilter) {
+        this.headerSectionSelect.value = this.sectionFilter;
+      }
+      this.renderCurrentView();
+    };
     if (this.classSectionFilterEl) {
-      this.classSectionFilterEl.addEventListener('change', (e) => {
-        this.sectionFilter = e.target.value;
-        this.renderCurrentView();
-      });
+      this.classSectionFilterEl.addEventListener('change', (e) => onSectionFilterChange(e.target.value));
+    }
+    if (this.headerSectionSelect) {
+      this.headerSectionSelect.addEventListener('change', (e) => onSectionFilterChange(e.target.value));
     }
 
     this.genderFilterEl.addEventListener('change', (e) => {
@@ -11696,7 +11707,9 @@ class ScoreManagementApp {
   }
 
   populateClassSectionToolbarFilter() {
-    if (!this.classSectionFilterEl) return;
+    const targets = [this.classSectionFilterEl, this.headerSectionSelect].filter(Boolean);
+    if (targets.length === 0) return;
+
     const prevVal = this.sectionFilter || 'ALL';
     const gradeKey = this.activeClass || 'grade_12_sci';
     const configuredClasses = this.getClassListForGradeKey(gradeKey);
@@ -11707,23 +11720,22 @@ class ScoreManagementApp {
       .map(s => String(s.class || '').trim())
       .filter(c => c && !c.startsWith('ថ្នាក់ទី'));
 
-    const allOptions = [...new Set([...configuredClasses, ...existingClasses])];
+    const allOptions = [...new Set([...configuredClasses, ...existingClasses])]
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-    this.classSectionFilterEl.innerHTML = '<option value="ALL">ទាំងអស់</option>';
-    allOptions.forEach(clsName => {
-      const opt = document.createElement('option');
-      opt.value = clsName;
-      opt.textContent = clsName;
-      this.classSectionFilterEl.appendChild(opt);
+    const resolvedVal = (prevVal !== 'ALL' && allOptions.includes(prevVal)) ? prevVal : 'ALL';
+    this.sectionFilter = resolvedVal;
+
+    targets.forEach(sel => {
+      sel.innerHTML = '<option value="ALL">ទាំងអស់</option>';
+      allOptions.forEach(clsName => {
+        const opt = document.createElement('option');
+        opt.value = clsName;
+        opt.textContent = clsName;
+        sel.appendChild(opt);
+      });
+      sel.value = resolvedVal;
     });
-
-    if (prevVal !== 'ALL' && allOptions.includes(prevVal)) {
-      this.classSectionFilterEl.value = prevVal;
-      this.sectionFilter = prevVal;
-    } else {
-      this.classSectionFilterEl.value = 'ALL';
-      this.sectionFilter = 'ALL';
-    }
   }
 
   // Filter students based on activeClass, sectionFilter, search and gender
@@ -11921,6 +11933,17 @@ class ScoreManagementApp {
     this.studentTableBody.appendChild(fragment);
   }
 
+  recomputeCompetitionRanks(items) {
+    const sorted = [...items].sort((a, b) => b.total - a.total);
+    let curRank = 1;
+    const rankById = new Map();
+    sorted.forEach((item, idx) => {
+      if (idx > 0 && item.total < sorted[idx - 1].total) curRank = idx + 1;
+      rankById.set(item.student.id, curRank);
+    });
+    return items.map(item => ({ ...item, rank: rankById.get(item.student.id) || item.rank }));
+  }
+
   // ==========================================================================
   // VIEW 2: Grade Sheet Table
   // ==========================================================================
@@ -11950,18 +11973,23 @@ class ScoreManagementApp {
 
     // 1. Calculate Results for all students in this period
     const calculatedData = this.calculatePeriodResults(period);
+    const activeSection = (this.sectionFilter && this.sectionFilter !== 'ALL') ? this.sectionFilter : null;
 
-    // Filter by activeClass, sectionFilter, student search, gender & mention, then sort alphabetically
-    const filteredResults = calculatedData.filter(item => {
+    // Rank scope: if a specific class (e.g. 7A, 12B) is selected, rank within that class; if ALL, rank across whole grade level
+    const rankScopePool = activeSection
+      ? this.recomputeCompetitionRanks(calculatedData.filter(item => String(item.student.class || '').trim() === activeSection))
+      : calculatedData;
+
+    // Filter by student search, gender & mention, then sort alphabetically
+    const filteredResults = rankScopePool.filter(item => {
       const stu = item.student;
       const matchesGrade = this.studentMatchesGrade(stu, this.activeClass);
-      const matchesSection = !this.sectionFilter || this.sectionFilter === 'ALL' || stu.class === this.sectionFilter;
       const matchesSearch = !this.searchQuery ||
         stu.khmerName.toLowerCase().includes(this.searchQuery) ||
         stu.id.toLowerCase().includes(this.searchQuery);
       const matchesGender = this.genderFilter === 'ALL' || stu.gender === this.genderFilter;
       const matchesMention = this.mentionFilter === 'ALL' || item.mention === this.mentionFilter;
-      return matchesGrade && matchesSection && matchesSearch && matchesGender && matchesMention;
+      return matchesGrade && matchesSearch && matchesGender && matchesMention;
     });
 
     // Sort alphabetically by Khmer name
@@ -11977,24 +12005,27 @@ class ScoreManagementApp {
 
       const preset = GRADE_PRESETS[this.activeClass];
       const gradeLabel = preset ? preset.label : this.activeClass;
+      const scopeDesc = activeSection
+        ? `<strong>${gradeLabel} - ថ្នាក់ ${activeSection}</strong> <span style="color:#0369a1;">(ចំណាត់ថ្នាក់ធៀបក្នុងថ្នាក់)</span>`
+        : `<strong>${gradeLabel}</strong> <span style="color:#0369a1;">(ចំណាត់ថ្នាក់ធៀបទូទាំងកម្រិតថ្នាក់)</span>`;
       const periodTitle = this.getExamPeriodTitle(period);
 
       if (scoredStudentsCount > 0) {
-        this.periodHelperText.innerHTML = `កំពុងបង្ហាញពិន្ទុ <strong>«${periodTitle}»</strong> សម្រាប់ <strong>${gradeLabel}</strong> (មានពិន្ទុស្រាប់: <strong>${scoredStudentsCount} នាក់</strong>)។ ប្រព័ន្ធគណនាពិន្ទុសរុប មធ្យមភាគ ចំណាត់ថ្នាក់ និងនិទ្ទេសដោយស្វ័យប្រវត្តិ។`;
+        this.periodHelperText.innerHTML = `កំពុងបង្ហាញពិន្ទុ <strong>«${periodTitle}»</strong> សម្រាប់ ${scopeDesc} (មានពិន្ទុស្រាប់: <strong>${scoredStudentsCount} នាក់</strong>)។ ប្រព័ន្ធគណនាពិន្ទុសរុប មធ្យមភាគ ចំណាត់ថ្នាក់ និងនិទ្ទេសដោយស្វ័យប្រវត្តិ។`;
       } else {
         const best = this.getBestScoredPeriodForGrade(this.activeClass);
         if (best && best.period !== period && best.count > 0) {
           const bestTitle = this.getExamPeriodTitle(best.period);
           this.periodHelperText.innerHTML = `⚠️ <strong>${gradeLabel}</strong> មិនទាន់មានពិន្ទុក្នុងសម័យ <strong>«${periodTitle}»</strong> ឡើយ។ ប៉ុន្តែមានពិន្ទុចំនួន <strong>${best.count} នាក់</strong> ក្នុងសម័យ <strong>«${bestTitle}»</strong>។ <button onclick="app.switchPeriod('${best.period}')" class="btn btn-sm btn-primary" style="margin-left: 0.6rem; padding: 2px 10px; font-size: 0.82rem; font-weight: 700; cursor: pointer;"><i class="ri-arrow-right-line"></i> ប្ដូរទៅមើល «${bestTitle}» ភ្លាម</button>`;
         } else {
-          this.periodHelperText.textContent = `សូមបញ្ចូលពិន្ទុ ${periodTitle} សម្រាប់ ${gradeLabel} តាមមុខវិជ្ជានីមួយៗ។ ប្រព័ន្ធនឹងគណនាពិន្ទុសរុប មធ្យមភាគ ចំណាត់ថ្នាក់ និងនិទ្ទេសដោយស្វ័យប្រវត្តិ។`;
+          this.periodHelperText.innerHTML = `សូមបញ្ចូលពិន្ទុ ${periodTitle} សម្រាប់ ${scopeDesc} តាមមុខវិជ្ជានីមួយៗ។`;
         }
       }
     }
 
     const isGrade789 = ['grade_7', 'grade_8', 'grade_9'].includes(matchedGradeKey) || /^grade_[789]/.test(matchedGradeKey);
     const hasKhmer = activeSubjects.some(s => s.code === 'kh');
-    const subjectRankMaps = this.computeSubjectRankMaps(calculatedData, activeSubjects, period, isGrade789);
+    const subjectRankMaps = this.computeSubjectRankMaps(rankScopePool, activeSubjects, period, isGrade789);
 
     // 2. Render Table Head (2-row grouped header: Subject spans Score | Subject Rank | Mention)
     let headRow1 = `
@@ -12682,7 +12713,11 @@ class ScoreManagementApp {
   renderOverviewStats() {
     // Grade distribution based on current active period or yearly
     const targetPeriod = 'yearly';
-    const results = this.calculatePeriodResults(targetPeriod);
+    const rawResults = this.calculatePeriodResults(targetPeriod);
+    const activeSection = (this.sectionFilter && this.sectionFilter !== 'ALL') ? this.sectionFilter : null;
+    const results = activeSection
+      ? this.recomputeCompetitionRanks(rawResults.filter(r => String(r.student.class || '').trim() === activeSection))
+      : rawResults;
 
     // Distribution Counts
     const distCounts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
@@ -16296,16 +16331,20 @@ class ScoreManagementApp {
       const classLabel = typeof this.getClassLabel === 'function' ? this.getClassLabel(this.activeClass) : (this.activeClass || 'ថ្នាក់');
 
       const allResults = this.calculatePeriodResults(period);
-      // Apply active table filters (sectionFilter, searchQuery, genderFilter, mentionFilter)
-      const filteredResults = allResults.filter(item => {
+      const activeSection = (this.sectionFilter && this.sectionFilter !== 'ALL') ? this.sectionFilter : null;
+      const rankScopePool = activeSection
+        ? this.recomputeCompetitionRanks(allResults.filter(item => String(item.student.class || '').trim() === activeSection))
+        : allResults;
+
+      // Apply active table filters (searchQuery, genderFilter, mentionFilter)
+      const filteredResults = rankScopePool.filter(item => {
         const stu = item.student;
-        const matchesSection = !this.sectionFilter || this.sectionFilter === 'ALL' || stu.class === this.sectionFilter;
         const matchesSearch = !this.searchQuery ||
           (stu.khmerName || '').toLowerCase().includes(this.searchQuery) ||
           (stu.id || '').toLowerCase().includes(this.searchQuery);
         const matchesGender = !this.genderFilter || this.genderFilter === 'ALL' || stu.gender === this.genderFilter;
         const matchesMention = !this.mentionFilter || this.mentionFilter === 'ALL' || item.mention === this.mentionFilter;
-        return matchesSection && matchesSearch && matchesGender && matchesMention;
+        return matchesSearch && matchesGender && matchesMention;
       });
 
       const safePeriodTitle = String(periodTitle).replace(/[\\/:*?"<>|]/g, '_');
