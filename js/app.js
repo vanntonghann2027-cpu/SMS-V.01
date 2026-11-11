@@ -8488,6 +8488,113 @@ class ScoreManagementApp {
     return keys.map(k => ({ key: k, items: groups.get(k) }));
   }
 
+  buildStudentListReportData(f, option) {
+    const scopeLabel = [
+      f.gradeKey === 'ALL' ? 'គ្រប់កម្រិតថ្នាក់' : this.resolveGradeLabelFromKey(f.gradeKey),
+      f.classVal === 'ALL' ? '' : `ថ្នាក់ ${f.classVal}`
+    ].filter(Boolean).join(' - ');
+    const data = { title: 'បញ្ជីសិស្ស', subtitle: scopeLabel, columns: [], rows: [], footer: null, cards: null, filters: f };
+    const isF = s => s.gender === 'ស្រី';
+    const list = this.getReportStudents(f);
+    const gradeStr = String(f.gradeKey || '');
+
+    const isGrade7 = option === 'grade7' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade8_9' && option !== 'grade10_12' && gradeStr === 'grade_7');
+    const isGrade8_9 = option === 'grade8_9' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade7' && option !== 'grade10_12' && (gradeStr === 'grade_8' || gradeStr === 'grade_9'));
+    const isGrade10_12 = option === 'grade10_12' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade7' && option !== 'grade8_9' && (gradeStr.startsWith('grade_10') || gradeStr.startsWith('grade_11') || gradeStr.startsWith('grade_12')));
+
+    if (isGrade7 || isGrade8_9 || isGrade10_12) {
+      data.isGrade7 = true;
+      data.isGrade8_9 = isGrade8_9;
+      data.isGrade10_12 = isGrade10_12;
+      data.title = 'បញ្ជីរាយនាមសិស្សតាមថ្នាក់';
+      const totalFemale = list.filter(isF).length;
+      let defaultCls = '៧';
+      if (isGrade8_9) {
+        defaultCls = (gradeStr === 'grade_9') ? '៩' : '៨';
+      } else if (isGrade10_12) {
+        if (gradeStr.startsWith('grade_11')) defaultCls = '១១';
+        else if (gradeStr.startsWith('grade_12')) defaultCls = '១២';
+        else defaultCls = '១០';
+      }
+      const clsLabel = (f.classVal && f.classVal !== 'ALL') ? f.classVal : defaultCls;
+      data.grade7Meta = {
+        className: clsLabel,
+        total: list.length,
+        female: totalFemale
+      };
+
+      const appendBlankRows = (colCount) => {
+        const extra = list.length === 0 ? 10 : 3;
+        const blanks = Array(colCount - 1).fill('');
+        for (let b = 1; b <= extra; b++) {
+          data.rows.push([this.toKhmerNum(list.length + b), ...blanks]);
+        }
+      };
+
+      if (isGrade10_12) {
+        data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'ត្រួត', 'សម័យប្រឡង', 'ម.ប្រឡង', 'បន្ទប់', 'លេខតុ', 'ផ្សេងៗ'];
+        data.rows = list.map((s, i) => [
+          this.toKhmerNum(i + 1),
+          s.khmerName,
+          s.gender === 'ស្រី' ? 'ស' : 'ប',
+          this.formatReportDob(s.dob),
+          s.fromClass || s.oldClass || '',
+          s.repeatGrade || s.repeatedGrade || '',
+          s.diplomaSession || s.examSession || '',
+          s.diplomaCenter || s.examCenter || '',
+          s.diplomaRoom || s.room || '',
+          s.diplomaDesk || s.desk || s.seatNo || '',
+          s.note || ''
+        ]);
+        appendBlankRows(11);
+      } else if (isGrade8_9) {
+        data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់ទី', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
+        data.rows = list.map((s, i) => [
+          this.toKhmerNum(i + 1),
+          s.khmerName,
+          s.gender === 'ស្រី' ? 'ស' : 'ប',
+          this.formatReportDob(s.dob),
+          s.fromClass || s.oldClass || '',
+          s.repeatGrade || s.repeatedGrade || '',
+          s.transferFrom || '',
+          s.note || ''
+        ]);
+        appendBlankRows(8);
+      } else {
+        data.columns = ['ល.រ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'មកពីសាលា', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
+        data.rows = list.map((s, i) => [
+          this.toKhmerNum(i + 1),
+          s.khmerName,
+          s.gender === 'ស្រី' ? 'ស' : 'ប',
+          this.formatReportDob(s.dob),
+          s.fromClass || s.oldClass || '',
+          s.primarySchool || s.fromSchool || '',
+          s.repeatGrade || s.repeatedGrade || '',
+          s.transferFrom || '',
+          s.note || ''
+        ]);
+        appendBlankRows(9);
+      }
+      data.summary = `សិស្សសរុប៖ ${list.length} នាក់ | សិស្សស្រី៖ ${totalFemale} នាក់`;
+    } else if (option === 'basic') {
+      data.title = 'បញ្ជីរាយនាមសិស្ស';
+      data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ឈ្មោះឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់'];
+      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.latinName || '', s.gender, this.formatReportDob(s.dob), s.class || '']);
+      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+    } else if (option === 'detail') {
+      data.title = 'បញ្ជីរាយនាមសិស្ស';
+      data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់', 'អាណាព្យាបាល', 'លេខទូរស័ព្ទ', 'អាសយដ្ឋាន'];
+      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.formatReportDob(s.dob), s.class || '', s.guardian || '', s.phone || '', s.address || '']);
+      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+    } else {
+      data.title = 'បញ្ជីរាយនាមសិស្ស';
+      data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'អាយុ', 'ប្រភេទថ្នាក់', 'ថ្នាក់ចាស់', 'ថ្នាក់ថ្មី', 'ស្ថានភាព'];
+      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.computeReportAge(s.dob, f.signDate) ?? '', s.classType || '', s.oldClass || '', s.class || '', s.status || 'កំពុងរៀន']);
+      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+    }
+    return data;
+  }
+
   buildReportData() {
     const f = this.getReportFilters();
     const { group, itemKey, option } = this.reportState || {};
@@ -8509,147 +8616,7 @@ class ScoreManagementApp {
 
     switch (effectiveItemKey) {
       case 'student_list': {
-        const list = this.getReportStudents(f);
-        const isGrade7 = option === 'grade7' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade8_9' && option !== 'grade10_12' && f.gradeKey === 'grade_7');
-        const isGrade8_9 = option === 'grade8_9' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade7' && option !== 'grade10_12' && (f.gradeKey === 'grade_8' || f.gradeKey === 'grade_9'));
-        const isGrade10_12 = option === 'grade10_12' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade7' && option !== 'grade8_9' && (f.gradeKey === 'grade_10' || f.gradeKey === 'grade_11' || f.gradeKey === 'grade_12'));
-
-        if (isGrade7 || isGrade8_9 || isGrade10_12) {
-          data.isGrade7 = true;
-          data.isGrade8_9 = isGrade8_9;
-          data.isGrade10_12 = isGrade10_12;
-          data.title = 'បញ្ជីរាយនាមសិស្សតាមថ្នាក់';
-          const totalFemale = list.filter(isF).length;
-          let defaultCls = '៧';
-          if (isGrade8_9) {
-            defaultCls = (f.gradeKey === 'grade_9') ? '៩' : '៨';
-          } else if (isGrade10_12) {
-            if (f.gradeKey === 'grade_11') defaultCls = '១១';
-            else if (f.gradeKey === 'grade_12') defaultCls = '១២';
-            else defaultCls = '១០';
-          }
-          const clsLabel = (f.classVal && f.classVal !== 'ALL') ? f.classVal : defaultCls;
-          data.grade7Meta = {
-            className: clsLabel,
-            total: list.length,
-            female: totalFemale
-          };
-
-          if (isGrade10_12) {
-            // Grade 10, 11, 12 (11 columns)
-            data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'ត្រួត', 'សម័យប្រឡង', 'ម.ប្រឡង', 'បន្ទប់', 'លេខតុ', 'ផ្សេងៗ'];
-            data.rows = list.map((s, i) => [
-              this.toKhmerNum(i + 1),
-              s.khmerName,
-              s.gender === 'ស្រី' ? 'ស' : 'ប',
-              this.formatReportDob(s.dob),
-              s.fromClass || s.oldClass || '',
-              s.repeatGrade || s.repeatedGrade || '',
-              s.diplomaSession || s.examSession || '',
-              s.diplomaCenter || s.examCenter || '',
-              s.diplomaRoom || s.room || '',
-              s.diplomaDesk || s.desk || s.seatNo || '',
-              s.note || ''
-            ]);
-
-            // Add extra blank rows for handwritten additions (e.g. 55 students -> add 3 blank rows up to 58)
-            if (list.length === 0) {
-              for (let b = 1; b <= 10; b++) {
-                data.rows.push([
-                  this.toKhmerNum(b),
-                  '', '', '', '', '', '', '', '', '', ''
-                ]);
-              }
-            } else {
-              const extraRows = 3;
-              for (let b = 1; b <= extraRows; b++) {
-                data.rows.push([
-                  this.toKhmerNum(list.length + b),
-                  '', '', '', '', '', '', '', '', '', ''
-                ]);
-              }
-            }
-          } else if (isGrade8_9) {
-            data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់ទី', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
-            data.rows = list.map((s, i) => [
-              this.toKhmerNum(i + 1),
-              s.khmerName,
-              s.gender === 'ស្រី' ? 'ស' : 'ប',
-              this.formatReportDob(s.dob),
-              s.fromClass || s.oldClass || '',
-              s.repeatGrade || s.repeatedGrade || '',
-              s.transferFrom || '',
-              s.note || ''
-            ]);
-
-            // Add extra blank rows for handwritten additions (e.g. 55 students -> add 3 blank rows up to 58)
-            if (list.length === 0) {
-              for (let b = 1; b <= 10; b++) {
-                data.rows.push([
-                  this.toKhmerNum(b),
-                  '', '', '', '', '', '', ''
-                ]);
-              }
-            } else {
-              const extraRows = 3;
-              for (let b = 1; b <= extraRows; b++) {
-                data.rows.push([
-                  this.toKhmerNum(list.length + b),
-                  '', '', '', '', '', '', ''
-                ]);
-              }
-            }
-          } else {
-            // Grade 7 (9 columns)
-            data.columns = ['ល.រ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'មកពីសាលា', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
-            data.rows = list.map((s, i) => [
-              this.toKhmerNum(i + 1),
-              s.khmerName,
-              s.gender === 'ស្រី' ? 'ស' : 'ប',
-              this.formatReportDob(s.dob),
-              s.fromClass || s.oldClass || '',
-              s.primarySchool || s.fromSchool || '',
-              s.repeatGrade || s.repeatedGrade || '',
-              s.transferFrom || '',
-              s.note || ''
-            ]);
-
-            // Add extra blank rows for handwritten additions (e.g. 55 students -> add 3 blank rows up to 58)
-            if (list.length === 0) {
-              for (let b = 1; b <= 10; b++) {
-                data.rows.push([
-                  this.toKhmerNum(b),
-                  '', '', '', '', '', '', '', ''
-                ]);
-              }
-            } else {
-              const extraRows = 3;
-              for (let b = 1; b <= extraRows; b++) {
-                data.rows.push([
-                  this.toKhmerNum(list.length + b),
-                  '', '', '', '', '', '', '', ''
-                ]);
-              }
-            }
-          }
-          data.summary = `សិស្សសរុប៖ ${list.length} នាក់ | សិស្សស្រី៖ ${totalFemale} នាក់`;
-        } else if (option === 'basic') {
-          data.title = 'បញ្ជីរាយនាមសិស្ស';
-          data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ឈ្មោះឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់'];
-          data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.latinName || '', s.gender, this.formatReportDob(s.dob), s.class || '']);
-          data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
-        } else if (option === 'detail') {
-          data.title = 'បញ្ជីរាយនាមសិស្ស';
-          data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់', 'អាណាព្យាបាល', 'លេខទូរស័ព្ទ', 'អាសយដ្ឋាន'];
-          data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.formatReportDob(s.dob), s.class || '', s.guardian || '', s.phone || '', s.address || '']);
-          data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
-        } else {
-          data.title = 'បញ្ជីរាយនាមសិស្ស';
-          data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'អាយុ', 'ប្រភេទថ្នាក់', 'ថ្នាក់ចាស់', 'ថ្នាក់ថ្មី', 'ស្ថានភាព'];
-          data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.computeReportAge(s.dob, f.signDate) ?? '', s.classType || '', s.oldClass || '', s.class || '', s.status || 'កំពុងរៀន']);
-          data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
-        }
-        break;
+        return this.buildStudentListReportData(f, option);
       }
       case 'age_stats': {
         const list = this.getReportStudents(f);
@@ -10219,8 +10186,14 @@ class ScoreManagementApp {
     this.printHtmlDirectly(fullHtml);
   }
 
-  exportReportExcel() {
+  async exportReportExcel() {
     const data = this.buildReportData();
+    const { itemKey, option } = this.reportState || {};
+
+    if (!data.isBookLending && itemKey === 'student_list') {
+      await this.exportStudentListExcelByGrade(data.filters, option);
+      return;
+    }
 
     if (data.isBookLending) {
       const meta = data.bookLendingMeta || {};
@@ -10693,6 +10666,594 @@ class ScoreManagementApp {
       URL.revokeObjectURL(a.href);
     }
     this.showToast('បាននាំចេញរបាយការណ៍ជា Excel ដោយជោគជ័យ!', 'success');
+  }
+
+  /**
+   * Export all actual classes in the selected grade level (កម្រិតថ្នាក់) as separate Sheets
+   * inside one styled Excel (.xlsx) workbook matching the Preview layout, font names, and font sizes.
+   */
+  async exportStudentListExcelByGrade(f, option) {
+    const gradeFilters = { ...f, classVal: 'ALL' };
+    const allGradeStudents = this.getReportStudents(gradeFilters);
+    let targetClasses = [...new Set(
+      allGradeStudents.map(s => String(s.class || s.newClass || '').trim()).filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+    if (targetClasses.length === 0 && f.classVal && f.classVal !== 'ALL') {
+      targetClasses = [f.classVal];
+    }
+    if (targetClasses.length === 0) {
+      this.showToast('មិនមានទិន្នន័យសិស្សសម្រាប់កម្រិតថ្នាក់ដែលបានជ្រើសរើសឡើយ!', 'warning');
+      return;
+    }
+
+    const gradeLabel = f.gradeKey === 'ALL' ? 'គ្រប់កម្រិតថ្នាក់' : this.resolveGradeLabelFromKey(f.gradeKey);
+    const safeGrade = String(gradeLabel).replace(/[\\/:*?"<>|]/g, '_');
+    const fileBase = `បញ្ជីរាយនាមសិស្ស_${safeGrade}_${new Date().toISOString().slice(0, 10)}`;
+
+    const sanitizeSheetName = (name, usedSet) => {
+      let base = String(name || 'Sheet').replace(/[\\/?*[\]:]/g, '_').trim() || 'Sheet';
+      base = base.slice(0, 31);
+      let candidate = base;
+      let idx = 2;
+      while (usedSet.has(candidate)) {
+        const suffix = `_${idx++}`;
+        candidate = base.slice(0, 31 - suffix.length) + suffix;
+      }
+      usedSet.add(candidate);
+      return candidate;
+    };
+
+    if (typeof ExcelJS === 'undefined') {
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const usedNames = new Set();
+        targetClasses.forEach(clsName => {
+          const clsData = this.buildStudentListReportData({ ...f, classVal: clsName }, option);
+          const aoa = [[clsData.title], [`ថ្នាក់ទី ${clsName} | ${clsData.summary || ''}`], [], clsData.columns, ...clsData.rows];
+          const ws = XLSX.utils.aoa_to_sheet(aoa);
+          XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(clsName, usedNames));
+        });
+        XLSX.writeFile(wb, `${fileBase}.xlsx`);
+        this.showToast(`បាននាំចេញបញ្ជីសិស្ស ${gradeLabel} (${targetClasses.length} ថ្នាក់) ជា Excel ជោគជ័យ!`, 'success');
+      } else {
+        this.showToast('មិនអាចផ្ទុកកម្មវិធីបង្កើត Excel បានទេ!', 'error');
+      }
+      return;
+    }
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    wb.created = new Date();
+
+    let dividerImgId = null;
+    try {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
+        dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
+      }
+    } catch (_) { }
+
+    const usedNames = new Set();
+    for (const clsName of targetClasses) {
+      const clsData = this.buildStudentListReportData({ ...f, classVal: clsName }, option);
+      const sheetName = sanitizeSheetName(clsName, usedNames);
+      const ws = wb.addWorksheet(sheetName, { views: [{ showGridLines: true }] });
+      this.populateStudentListWorksheet(wb, ws, clsData, dividerImgId);
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${fileBase}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 250);
+
+    this.showToast(`បាននាំចេញបញ្ជីសិស្ស ${gradeLabel} (${targetClasses.length} ថ្នាក់: ${targetClasses.join(', ')}) ជា Excel ដោយរក្សាទម្រង់ដើមជោគជ័យ!`, 'success');
+  }
+
+  populateStudentListWorksheet(wb, ws, data, dividerImgId = null) {
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    const TEXT_BLACK = { argb: 'FF000000' };
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    const totalCols = data.columns.length;
+    const isG7 = !!data.isGrade7;
+    const yearKh = this.toKhmerNum(this.activeYear || '2026-2027');
+
+    // Exact column widths matching Preview proportions
+    let colWidths;
+    if (data.isGrade10_12) {
+      colWidths = [5.5, 24, 5, 13.5, 10, 7.5, 12, 14, 7, 7.5, 10];
+    } else if (data.isGrade8_9) {
+      colWidths = [5.5, 26, 5.5, 15, 13, 12, 19, 13];
+    } else if (isG7) {
+      colWidths = [5.5, 24, 5.5, 14, 10.5, 21, 10.5, 15, 10.5];
+    } else {
+      colWidths = data.columns.map((col, idx) => {
+        const headerStr = String(col || '');
+        if (headerStr === 'ល.រ') return 6;
+        if (headerStr.includes('អត្តលេខ')) return 12;
+        if (headerStr.includes('គោត្តនាម')) return 24;
+        if (headerStr.includes('ឈ្មោះឡាតាំង')) return 20;
+        if (headerStr === 'ភេទ' || headerStr === 'អាយុ') return 7;
+        if (headerStr.includes('ថ្ងៃខែឆ្នាំកំណើត')) return 14;
+        if (headerStr.includes('អាសយដ្ឋាន')) return 22;
+        const maxLen = Math.max(headerStr.length, ...data.rows.map(r => String(r[idx] ?? '').length));
+        return Math.min(34, Math.max(11, maxLen + 3));
+      });
+    }
+    ws.columns = colWidths.map(w => ({ width: w }));
+
+    ws.pageSetup = {
+      paperSize: 9,
+      orientation: isG7 ? 'portrait' : (totalCols > 7 ? 'landscape' : 'portrait'),
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+    };
+
+    if (isG7) {
+      const g7 = data.grade7Meta || {};
+      const clsName = g7.className || '';
+      const totalKh = g7.total !== undefined && g7.total !== null && g7.total !== '' ? this.toKhmerNum(g7.total) : '';
+      const femaleKh = g7.female !== undefined && g7.female !== null && g7.female !== '' ? this.toKhmerNum(g7.female) : '';
+
+      const leftEnd = Math.floor(totalCols / 2);
+      const rightStart = leftEnd + 1;
+      const centerStart = totalCols >= 10 ? 3 : 2;
+      const centerEnd = totalCols - 3;
+      const rightBoxStart = totalCols - 2;
+
+      // Top Kingdom & Ministry Header (Rows 1..5) matching buildReportHeaderHtml
+      ws.mergeCells(1, rightStart, 1, totalCols);
+      ws.getCell(1, rightStart).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+      styleBox(1, rightStart, 1, totalCols, {
+        font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(1).height = 22;
+
+      ws.mergeCells(2, rightStart, 2, totalCols);
+      ws.getCell(2, rightStart).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+      styleBox(2, rightStart, 2, totalCols, {
+        font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(2).height = 22;
+
+      ws.mergeCells(3, 1, 3, leftEnd);
+      ws.getCell(3, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា';
+      styleBox(3, 1, 3, leftEnd, {
+        font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(3).height = 20;
+
+      if (dividerImgId !== null) {
+        const rightMidZeroBased = ((rightStart - 1) + totalCols) / 2;
+        ws.addImage(dividerImgId, {
+          tl: { col: Math.max(0, rightMidZeroBased - 1.35), row: 2.15 },
+          ext: { width: 155, height: 12 }
+        });
+      }
+
+      ws.mergeCells(4, 1, 4, leftEnd);
+      ws.getCell(4, 1).value = '   ខេត្តសៀមរាប';
+      styleBox(4, 1, 4, leftEnd, {
+        font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(4).height = 20;
+
+      ws.mergeCells(5, 1, 5, leftEnd);
+      ws.getCell(5, 1).value = 'វិ/អនុវិទ្យាល័យ....................';
+      styleBox(5, 1, 5, leftEnd, {
+        font: { name: FONT_SIEMREAP, size: 11, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(5).height = 20;
+
+      // Middle Title & Right Class Metadata (Rows 6..8)
+      ws.mergeCells(6, centerStart, 6, centerEnd);
+      ws.getCell(6, centerStart).value = data.title;
+      styleBox(6, centerStart, 6, centerEnd, {
+        font: { name: FONT_MUOL, size: 12, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.mergeCells(6, rightBoxStart, 6, totalCols);
+      ws.getCell(6, rightBoxStart).value = `ថ្នាក់ទី “${clsName}”`;
+      styleBox(6, rightBoxStart, 6, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(6).height = 24;
+
+      ws.mergeCells(7, centerStart, 7, centerEnd);
+      ws.getCell(7, centerStart).value = `ឆ្នាំសិក្សា ${yearKh}`;
+      styleBox(7, centerStart, 7, centerEnd, {
+        font: { name: FONT_SIEMREAP, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.mergeCells(7, rightBoxStart, 7, totalCols);
+      ws.getCell(7, rightBoxStart).value = `សិស្សសរុប: ${totalKh !== '' ? `${totalKh} នាក់` : '..................'}`;
+      styleBox(7, rightBoxStart, 7, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(7).height = 20;
+
+      ws.mergeCells(8, rightBoxStart, 8, totalCols);
+      ws.getCell(8, rightBoxStart).value = `សិស្សស្រី: ${femaleKh !== '' ? `${femaleKh} នាក់` : '..................'}`;
+      styleBox(8, rightBoxStart, 8, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(8).height = 20;
+
+      // Table Headers
+      let curRow = 9;
+      if (data.isGrade10_12) {
+        const topHeaders = [
+          { col: 1, text: 'ល.រ' },
+          { col: 2, text: 'គោត្តនាម.នាម' },
+          { col: 3, text: 'ភេទ' },
+          { col: 4, text: 'ថ្ងៃខែឆ្នាំកំណើត' },
+          { col: 5, text: 'ឡើងពីថ្នាក់' },
+          { col: 6, text: 'ត្រួត' },
+          { col: 11, text: 'ផ្សេងៗ' }
+        ];
+        topHeaders.forEach(h => {
+          ws.mergeCells(9, h.col, 10, h.col);
+          ws.getCell(9, h.col).value = h.text;
+          styleBox(9, h.col, 10, h.col, {
+            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+            fill: HEADER_FILL,
+            border: THIN_BORDER
+          });
+        });
+
+        ws.mergeCells(9, 7, 9, 10);
+        ws.getCell(9, 7).value = 'សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ';
+        styleBox(9, 7, 9, 10, {
+          font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+          fill: HEADER_FILL,
+          border: THIN_BORDER
+        });
+
+        ['សម័យប្រឡង', 'ម.ប្រឡង', 'បន្ទប់', 'លេខតុ'].forEach((subLabel, idx) => {
+          const cIdx = 7 + idx;
+          ws.getCell(10, cIdx).value = subLabel;
+          styleBox(10, cIdx, 10, cIdx, {
+            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+            fill: HEADER_FILL,
+            border: THIN_BORDER
+          });
+        });
+        ws.getRow(9).height = 20;
+        ws.getRow(10).height = 20;
+        curRow = 11;
+      } else {
+        data.columns.forEach((colLabel, i) => {
+          ws.getCell(9, i + 1).value = colLabel;
+          styleBox(9, i + 1, 9, i + 1, {
+            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+            fill: HEADER_FILL,
+            border: THIN_BORDER
+          });
+        });
+        ws.getRow(9).height = 24;
+        curRow = 10;
+      }
+
+      // Data Rows
+      data.rows.forEach(r => {
+        r.forEach((val, i) => {
+          const colName = String(data.columns[i] || '');
+          const isLeftAlign = colName.includes('គោត្តនាម') || colName.includes('អាសយដ្ឋាន') || colName.includes('អាណាព្យាបាល') || colName.includes('មកពីសាលា') || colName.includes('ផ្ទេរមកពី') || colName.includes('ម.ប្រឡង');
+          const cell = ws.getCell(curRow, i + 1);
+          cell.value = val ?? '';
+          cell.font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+          cell.alignment = { horizontal: isLeftAlign ? 'left' : 'center', vertical: 'middle' };
+          cell.border = THIN_BORDER;
+        });
+        ws.getRow(curRow).height = 19;
+        curRow++;
+      });
+
+      // Official Footer matching buildGrade7FooterHtml
+      const stopLineText = totalKh !== ''
+        ? `បានបញ្ឈប់ត្រឹមលេខរៀងទី ${totalKh} ស្រី ${femaleKh}`
+        : `បានបញ្ឈប់ត្រឹមលេខរៀងទី............ស្រី.............`;
+      const dateStr = '............, ថ្ងៃទី........ ខែ........ ឆ្នាំ២០.....';
+
+      ws.getRow(curRow).height = 8;
+      curRow++;
+
+      ws.mergeCells(curRow, 1, curRow, Math.min(totalCols, 6));
+      ws.getCell(curRow, 1).value = stopLineText;
+      styleBox(curRow, 1, curRow, Math.min(totalCols, 6), {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 20;
+      curRow++;
+
+      const signRightStart = Math.max(rightStart, totalCols - 3);
+      ws.mergeCells(curRow, signRightStart, curRow, totalCols);
+      ws.getCell(curRow, signRightStart).value = dateStr;
+      styleBox(curRow, signRightStart, curRow, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+
+      ws.mergeCells(curRow, signRightStart, curRow, totalCols);
+      ws.getCell(curRow, signRightStart).value = 'គ្រូបន្ទុកថ្នាក់';
+      styleBox(curRow, signRightStart, curRow, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 10.5, bold: true, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 20;
+      curRow += 3; // 2 blank spacer lines
+
+      const signLeftEnd = Math.min(4, leftEnd);
+      ws.mergeCells(curRow, 1, curRow, signLeftEnd);
+      ws.getCell(curRow, 1).value = 'បានឃើញ និង ឯកភាព';
+      styleBox(curRow, 1, curRow, signLeftEnd, {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+
+      ws.mergeCells(curRow, 1, curRow, signLeftEnd);
+      ws.getCell(curRow, 1).value = dateStr;
+      styleBox(curRow, 1, curRow, signLeftEnd, {
+        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+
+      ws.mergeCells(curRow, 1, curRow, signLeftEnd);
+      ws.getCell(curRow, 1).value = 'នាយកសាលា';
+      styleBox(curRow, 1, curRow, signLeftEnd, {
+        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 21;
+      curRow += 3; // 2 blank spacer lines
+
+      const deptStart = totalCols >= 10 ? 4 : 3;
+      const deptEnd = totalCols >= 10 ? 9 : totalCols - 1;
+      ws.mergeCells(curRow, deptStart, curRow, deptEnd);
+      ws.getCell(curRow, deptStart).value = 'បានឃើញ និងឯកភាព';
+      styleBox(curRow, deptStart, curRow, deptEnd, {
+        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+
+      ws.mergeCells(curRow, deptStart, curRow, deptEnd);
+      ws.getCell(curRow, deptStart).value = dateStr;
+      styleBox(curRow, deptStart, curRow, deptEnd, {
+        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+
+      ws.mergeCells(curRow, deptStart, curRow, deptEnd);
+      ws.getCell(curRow, deptStart).value = 'ជ.ប្រធានមន្ទីរអប់រំយុវជន និងកីឡា';
+      styleBox(curRow, deptStart, curRow, deptEnd, {
+        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.getRow(curRow).height = 21;
+      return;
+    }
+
+    // Standard formats ('basic', 'detail', 'extra') matching doc-page & doc-table Preview
+    const leftEnd = Math.floor(totalCols / 2);
+    const rightStart = leftEnd + 1;
+
+    ws.mergeCells(1, rightStart, 1, totalCols);
+    ws.getCell(1, rightStart).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    styleBox(1, rightStart, 1, totalCols, {
+      font: { name: FONT_MUOL, size: 12, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' }
+    });
+    ws.getRow(1).height = 24;
+
+    ws.mergeCells(2, rightStart, 2, totalCols);
+    ws.getCell(2, rightStart).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    styleBox(2, rightStart, 2, totalCols, {
+      font: { name: FONT_MUOL, size: 12, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' }
+    });
+    ws.getRow(2).height = 24;
+
+    if (dividerImgId !== null) {
+      const rightMidZeroBased = ((rightStart - 1) + totalCols) / 2;
+      ws.addImage(dividerImgId, {
+        tl: { col: Math.max(0, rightMidZeroBased - 1.35), row: 2.15 },
+        ext: { width: 165, height: 14 }
+      });
+    }
+
+    ws.mergeCells(3, 1, 3, leftEnd);
+    ws.getCell(3, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា';
+    styleBox(3, 1, 3, leftEnd, {
+      font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+      alignment: { horizontal: 'left', vertical: 'middle' }
+    });
+    ws.getRow(3).height = 20;
+
+    ws.mergeCells(4, 1, 4, leftEnd);
+    ws.getCell(4, 1).value = 'ខេត្តសៀមរាប';
+    styleBox(4, 1, 4, leftEnd, {
+      font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+      alignment: { horizontal: 'left', vertical: 'middle' }
+    });
+    ws.getRow(4).height = 20;
+
+    ws.mergeCells(5, 1, 5, leftEnd);
+    ws.getCell(5, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    styleBox(5, 1, 5, leftEnd, {
+      font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+      alignment: { horizontal: 'left', vertical: 'middle' }
+    });
+    ws.getRow(5).height = 20;
+
+    ws.mergeCells(6, 1, 6, totalCols);
+    ws.getCell(6, 1).value = data.title;
+    styleBox(6, 1, 6, totalCols, {
+      font: { name: FONT_MUOL, size: 13, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' }
+    });
+    ws.getRow(6).height = 26;
+
+    ws.mergeCells(7, 1, 7, totalCols);
+    ws.getCell(7, 1).value = `${data.subtitle || ''} ${data.subtitle ? ' | ' : ''}ឆ្នាំសិក្សា ៖ ${this.activeYear || '2026-2027'}`;
+    styleBox(7, 1, 7, totalCols, {
+      font: { name: FONT_SIEMREAP, size: 10.5, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' }
+    });
+    ws.getRow(7).height = 21;
+
+    let curRow = 9;
+    data.columns.forEach((colLabel, i) => {
+      ws.getCell(curRow, i + 1).value = colLabel;
+      styleBox(curRow, i + 1, curRow, i + 1, {
+        font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+        fill: HEADER_FILL,
+        border: THIN_BORDER
+      });
+    });
+    ws.getRow(curRow).height = 24;
+    curRow++;
+
+    data.rows.forEach(r => {
+      r.forEach((val, i) => {
+        const colName = String(data.columns[i] || '');
+        const isLeftAlign = colName.includes('គោត្តនាម') || colName.includes('ឈ្មោះឡាតាំង') || colName.includes('អាសយដ្ឋាន') || colName.includes('អាណាព្យាបាល');
+        const cell = ws.getCell(curRow, i + 1);
+        cell.value = val ?? '';
+        cell.font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+        cell.alignment = { horizontal: isLeftAlign ? 'left' : 'center', vertical: 'middle' };
+        cell.border = THIN_BORDER;
+      });
+      ws.getRow(curRow).height = 20;
+      curRow++;
+    });
+
+    if (data.summary) {
+      curRow++;
+      ws.mergeCells(curRow, 1, curRow, totalCols);
+      ws.getCell(curRow, 1).value = data.summary;
+      styleBox(curRow, 1, curRow, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+        alignment: { horizontal: 'left', vertical: 'middle' }
+      });
+      curRow++;
+    }
+
+    const f = data.filters || {};
+    if (f.showDate || f.showPrincipal || f.signTeacher) {
+      curRow++;
+      let lunar = '';
+      try { lunar = f.signDate ? this.getKhmerLunarDate(f.signDate) : ''; } catch (_) { lunar = ''; }
+      const solarDate = f.signDate ? this.formatKhmerDocSolarDate(f.signDate) : '';
+      const signLeftCols = Math.min(3, leftEnd);
+      const signRightColsStart = Math.max(rightStart, totalCols - 2);
+
+      ws.mergeCells(curRow, 1, curRow, signLeftCols);
+      ws.getCell(curRow, 1).value = 'បានឃើញ និងឯកភាព';
+      styleBox(curRow, 1, curRow, signLeftCols, {
+        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      curRow++;
+
+      if (f.showDate && lunar) {
+        ws.mergeCells(curRow, 1, curRow, signLeftCols);
+        ws.getCell(curRow, 1).value = lunar;
+        styleBox(curRow, 1, curRow, signLeftCols, {
+          font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' }
+        });
+        ws.mergeCells(curRow, signRightColsStart, curRow, totalCols);
+        ws.getCell(curRow, signRightColsStart).value = lunar;
+        styleBox(curRow, signRightColsStart, curRow, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' }
+        });
+        curRow++;
+      }
+
+      if (f.showDate && solarDate) {
+        ws.mergeCells(curRow, 1, curRow, signLeftCols);
+        ws.getCell(curRow, 1).value = solarDate;
+        styleBox(curRow, 1, curRow, signLeftCols, {
+          font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' }
+        });
+        ws.mergeCells(curRow, signRightColsStart, curRow, totalCols);
+        ws.getCell(curRow, signRightColsStart).value = solarDate;
+        styleBox(curRow, signRightColsStart, curRow, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' }
+        });
+        curRow++;
+      }
+
+      ws.mergeCells(curRow, 1, curRow, signLeftCols);
+      ws.getCell(curRow, 1).value = 'នាយក/នាយិកាសាលា';
+      styleBox(curRow, 1, curRow, signLeftCols, {
+        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+      ws.mergeCells(curRow, signRightColsStart, curRow, totalCols);
+      ws.getCell(curRow, signRightColsStart).value = 'រៀបចំដោយ';
+      styleBox(curRow, signRightColsStart, curRow, totalCols, {
+        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' }
+      });
+    }
   }
 
   switchPeriod(periodKey) {
