@@ -769,6 +769,7 @@ class ScoreManagementApp {
       if (resp.ok) {
         const srvData = await resp.json();
         if (srvData && Array.isArray(srvData.students) && srvData.students.length > 0) {
+          this._restoreEpoch = srvData._restoreEpoch || null;
           loadedData = srvData;
           // Sync to IndexedDB & localStorage as local cached copies
           AppStorage.setItem(this.storageKey, loadedData);
@@ -1217,6 +1218,7 @@ class ScoreManagementApp {
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
         deletedStudents: this.deletedStudents || [],
+        _restoreEpoch: this._restoreEpoch || null,
         updatedAt: new Date().toISOString()
       };
       if (this._pendingExplicitSecretMatrixSave) {
@@ -26618,7 +26620,11 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             if (v.examLateStudentCounts) this.examLateStudentCounts = { ...this.examLateStudentCounts, ...v.examLateStudentCounts };
             if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
             if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
-            if (v.classSections) this.classSections = { ...this.classSections, ...v.classSections };
+            if (v.classSections) {
+              this.classSections = Array.isArray(v.classSections)
+                ? v.classSections
+                : (Array.isArray(this.classSections) ? this.classSections : Object.values(v.classSections));
+            }
             if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
           }
         }

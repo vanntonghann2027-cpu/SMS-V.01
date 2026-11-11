@@ -730,6 +730,15 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 try:
                     with open(DATA_FILE, 'rb') as f:
                         content = f.read()
+                    epoch_file = os.path.join(BACKUP_DIR, 'restore_epoch.txt')
+                    if os.path.exists(epoch_file):
+                        with open(epoch_file, 'r', encoding='utf-8') as ef:
+                            epoch_val = ef.read().strip()
+                        if epoch_val:
+                            data_obj = json.loads(content.decode('utf-8'))
+                            if isinstance(data_obj, dict):
+                                data_obj['_restoreEpoch'] = epoch_val
+                                content = json.dumps(data_obj, ensure_ascii=False).encode('utf-8')
                     self.end_cors_headers(200, 'application/json; charset=utf-8')
                     self.wfile.write(content)
                     return True
@@ -806,6 +815,24 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     return
                 body = self.rfile.read(length)
                 parsed_json = json.loads(body.decode('utf-8'))
+
+                # Protect restored state on disk against stale unrefreshed browser tabs
+                epoch_file = os.path.join(BACKUP_DIR, 'restore_epoch.txt')
+                if isinstance(parsed_json, dict) and os.path.exists(epoch_file):
+                    try:
+                        with open(epoch_file, 'r', encoding='utf-8') as ef:
+                            expected_epoch = ef.read().strip()
+                        incoming_epoch = parsed_json.get('_restoreEpoch')
+                        if expected_epoch and incoming_epoch != expected_epoch:
+                            self.end_cors_headers(200)
+                            self.wfile.write(json.dumps({
+                                "status": "stale_ignored",
+                                "reloadRequired": True,
+                                "restoreEpoch": expected_epoch
+                            }, ensure_ascii=False).encode('utf-8'))
+                            return
+                    except Exception:
+                        pass
 
                 # Protect restored original roomSubjectSecrets against stale unrefreshed browser tabs
                 restored_secrets_path = os.path.join(BACKUP_DIR, 'sms_restored_original_secrets.json')
