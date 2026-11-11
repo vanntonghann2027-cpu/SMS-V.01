@@ -714,6 +714,7 @@ class ScoreManagementApp {
 
     // Temporary placeholders until async storage resolves
     this.students = [];
+    this.deletedStudents = [];
     this.subjects = [...DEFAULT_SUBJECTS];
     this.scores = {};
     this.examArrangements = [];
@@ -1038,6 +1039,11 @@ class ScoreManagementApp {
         section: s.section || ''
       };
     });
+    this.deletedStudents = Array.isArray(parsed.deletedStudents) ? parsed.deletedStudents : [];
+    if (this.deletedStudents.length > 0) {
+      const delIds = new Set(this.deletedStudents.map(s => String(s.id).toLowerCase()));
+      this.students = this.students.filter(s => !delIds.has(String(s.id).toLowerCase()));
+    }
     this.subjects = parsed.subjects || DEFAULT_SUBJECTS;
     this.scores = parsed.scores || {};
     if (parsed.activeScorePeriod === 'year_start_test') parsed.activeScorePeriod = 'test_early';
@@ -1210,6 +1216,7 @@ class ScoreManagementApp {
         examGradeSettings: this.examGradeSettings || {},
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
+        deletedStudents: this.deletedStudents || [],
         updatedAt: new Date().toISOString()
       };
       if (this._pendingExplicitSecretMatrixSave) {
@@ -4722,6 +4729,17 @@ class ScoreManagementApp {
     this.parsedStudentsToImport = [];
     this.parsedImportStudents = [];
 
+    // Deleted Students Modal Elements
+    this.deletedStudentsModal = document.getElementById('deletedStudentsModal');
+    this.btnOpenDeletedStudentsModal = document.getElementById('btnOpenDeletedStudentsModal');
+    this.btnCloseDeletedStudentsModal = document.getElementById('btnCloseDeletedStudentsModal');
+    this.btnCloseDeletedStudentsModalFooter = document.getElementById('btnCloseDeletedStudentsModalFooter');
+    this.btnEmptyDeletedStudents = document.getElementById('btnEmptyDeletedStudents');
+    this.deletedStudentSearchInput = document.getElementById('deletedStudentSearchInput');
+    this.deletedStudentsBadge = document.getElementById('deletedStudentsBadge');
+    this.deletedStudentsTableBody = document.getElementById('deletedStudentsTableBody');
+    this.deletedStudentsTotalCount = document.getElementById('deletedStudentsTotalCount');
+
     // Student Export Modal Elements
     this.btnExportStudentsCSV = document.getElementById('btnExportStudentsCSV');
     this.exportStudentModal = document.getElementById('exportStudentModal');
@@ -6633,6 +6651,23 @@ class ScoreManagementApp {
       this.btnTplFull.addEventListener('click', () => this.downloadTemplateForGrade('full_master'));
     }
 
+    // Deleted Students Modal Events (ធុងសំរាម/សិស្សបានលុប)
+    if (this.btnOpenDeletedStudentsModal) {
+      this.btnOpenDeletedStudentsModal.addEventListener('click', () => this.openDeletedStudentsModal());
+    }
+    if (this.btnCloseDeletedStudentsModal) {
+      this.btnCloseDeletedStudentsModal.addEventListener('click', () => this.closeDeletedStudentsModal());
+    }
+    if (this.btnCloseDeletedStudentsModalFooter) {
+      this.btnCloseDeletedStudentsModalFooter.addEventListener('click', () => this.closeDeletedStudentsModal());
+    }
+    if (this.btnEmptyDeletedStudents) {
+      this.btnEmptyDeletedStudents.addEventListener('click', () => this.emptyDeletedStudents());
+    }
+    if (this.deletedStudentSearchInput) {
+      this.deletedStudentSearchInput.addEventListener('input', () => this.renderDeletedStudentsTable());
+    }
+
     // Export Modal Events
     if (this.btnCloseExportModal) {
       this.btnCloseExportModal.addEventListener('click', () => this.closeExportStudentModal());
@@ -8330,6 +8365,7 @@ class ScoreManagementApp {
   formatReportDob(dob) {
     if (!dob) return '';
     const clean = String(dob).trim();
+    if (clean === '#NUM!' || clean === '#VALUE!' || clean === '#N/A' || clean === '#REF!' || clean.toLowerCase() === 'nan') return '-';
     // 1. If YYYY-MM-DD or YYYY/MM/DD or YYYY.MM.DD
     const isoMatch = clean.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
     if (isoMatch) {
@@ -11120,6 +11156,7 @@ class ScoreManagementApp {
   }
 
   renderCurrentView() {
+    this.updateDeletedStudentsBadge();
     if (this.classSelect && this.activeClass && this.classSelect.value !== this.activeClass) {
       this.classSelect.value = this.activeClass;
     }
@@ -13589,8 +13626,30 @@ class ScoreManagementApp {
     const stu = this.students.find(s => s.id === studentId);
     if (!stu) return;
 
-    if (confirm(`តើអ្នកពិតជាចង់លុបសិស្សឈ្មោះ "${stu.khmerName || stu.id}" (អត្តលេខ: ${stu.id}) មែនទេ? ពិន្ទុ និងការរៀបចំប្រឡងទាំងអស់របស់សិស្សនេះនឹងត្រូវលុបចេញពីប្រព័ន្ធ។`)) {
+    if (confirm(`តើអ្នកពិតជាចង់លុបសិស្សឈ្មោះ "${stu.khmerName || stu.id}" (អត្តលេខ: ${stu.id}) មែនទេ?
+
+(ប្រព័ន្ធនឹងផ្លាស់ទីសិស្សនេះទៅកាន់ "ធុងសំរាម/សិស្សបានលុប" ដោយរក្សាទុកព័ត៌មាន និងពិន្ទុពីមុន ងាយស្រួលស្តារឡើងវិញប្រសិនបើសិស្សសុំចូលរៀនវិញ)`)) {
       const stuGradeKey = this.getStudentGradeKey(stu);
+
+      // Archive into deletedStudents
+      if (!Array.isArray(this.deletedStudents)) {
+        this.deletedStudents = [];
+      }
+      const previousScores = this.scores[studentId] ? JSON.parse(JSON.stringify(this.scores[studentId])) : null;
+      const archivedRecord = {
+        ...stu,
+        deletedAt: new Date().toISOString(),
+        deletedDateStr: new Date().toLocaleString('km-KH'),
+        scoresBackup: previousScores
+      };
+      const existingIdx = this.deletedStudents.findIndex(d => d.id === studentId);
+      if (existingIdx >= 0) {
+        this.deletedStudents[existingIdx] = archivedRecord;
+      } else {
+        this.deletedStudents.unshift(archivedRecord);
+      }
+
+      // Remove from active students
       this.students = this.students.filter(s => s.id !== studentId);
       if (this.scores[studentId]) {
         delete this.scores[studentId];
@@ -13612,7 +13671,11 @@ class ScoreManagementApp {
           this.reassignExamArrangementsForGrade(stuGradeKey);
         }
       }
+
       this.saveState();
+      this.updateDeletedStudentsBadge();
+      this.deleteStudentFromSupabase(studentId);
+
       this.renderNavigation();
       // If currently on secret score entry view, skip re-rendering to avoid wiping or disrupting the active score table!
       const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
@@ -13620,7 +13683,278 @@ class ScoreManagementApp {
       if (!isSecretViewActive) {
         this.renderCurrentView();
       }
-      this.showToast(`បានលុបសិស្ស ${stu.khmerName || stu.id} រួចរាល់!`, 'info');
+      this.showToast(`បានលុបសិស្ស ${stu.khmerName || stu.id} និងបានរក្សាទុកក្នុងធុងសំរាម! (អាចស្តារឡើងវិញបាន)`, 'info');
+    }
+  }
+
+  async deleteStudentFromSupabase(studentId) {
+    const cfg = this.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key || !studentId) return;
+    try {
+      await this.supabaseFetch(`/rest/v1/sms_students?id=eq.${encodeURIComponent(studentId)}`, {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=minimal' }
+      }, cfg);
+      await this.supabaseFetch(`/rest/v1/sms_scores?student_id=eq.${encodeURIComponent(studentId)}`, {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=minimal' }
+      }, cfg);
+
+      const nowIso = new Date().toISOString();
+      const patchRes = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ value: this.deletedStudents || [], updated_at: nowIso })
+      }, cfg);
+      if (!patchRes.ok) {
+        await this.supabaseFetch('/rest/v1/sms_app_state', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify([{
+            key: 'deleted_students_meta',
+            value: this.deletedStudents || [],
+            updated_at: nowIso
+          }])
+        }, cfg);
+      }
+    } catch (err) {
+      console.warn('deleteStudentFromSupabase error:', err);
+    }
+  }
+
+  updateDeletedStudentsBadge() {
+    const count = Array.isArray(this.deletedStudents) ? this.deletedStudents.length : 0;
+    if (this.deletedStudentsBadge) {
+      this.deletedStudentsBadge.textContent = count;
+      this.deletedStudentsBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    if (this.deletedStudentsTotalCount) {
+      this.deletedStudentsTotalCount.textContent = `សរុប៖ ${count} នាក់`;
+    }
+  }
+
+  openDeletedStudentsModal() {
+    if (!this.deletedStudentsModal) return;
+    if (this.deletedStudentSearchInput) {
+      this.deletedStudentSearchInput.value = '';
+    }
+    this.updateDeletedStudentsBadge();
+    this.renderDeletedStudentsTable();
+    this.deletedStudentsModal.classList.add('open');
+  }
+
+  closeDeletedStudentsModal() {
+    if (this.deletedStudentsModal) {
+      this.deletedStudentsModal.classList.remove('open');
+    }
+  }
+
+  renderDeletedStudentsTable() {
+    if (!this.deletedStudentsTableBody) return;
+    const term = (this.deletedStudentSearchInput ? this.deletedStudentSearchInput.value : '').trim().toLowerCase();
+    const list = Array.isArray(this.deletedStudents) ? this.deletedStudents : [];
+
+    const filtered = list.filter(s => {
+      if (!term) return true;
+      const id = String(s.id || '').toLowerCase();
+      const name = String(s.khmerName || s.name || '').toLowerCase();
+      const cls = String(s.newClass || s.class || s.oldClass || '').toLowerCase();
+      return id.includes(term) || name.includes(term) || cls.includes(term);
+    });
+
+    if (this.deletedStudentsTotalCount) {
+      this.deletedStudentsTotalCount.textContent = `សរុប៖ ${filtered.length} នាក់ (ពី ${list.length})`;
+    }
+
+    if (filtered.length === 0) {
+      this.deletedStudentsTableBody.innerHTML = `
+        <tr>
+          <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8;">
+            <i class="ri-inbox-line" style="font-size: 2.5rem; display: block; margin-bottom: 0.5rem; color: #cbd5e1;"></i>
+            ${term ? 'មិនមានសិស្សត្រូវនឹងពាក្យស្វែងរកឡើយ' : 'មិនមានសិស្សនៅក្នុងធុងសំរាមឡើយ'}
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    this.deletedStudentsTableBody.innerHTML = filtered.map((stu, index) => {
+      const cls = stu.newClass || stu.class || stu.oldClass || '-';
+      const gender = stu.gender || '-';
+      const genderBadge = gender === 'ស្រី' || gender === 'F' 
+        ? '<span class="gender-tag female">ស្រី</span>' 
+        : '<span class="gender-tag male">ប្រុស</span>';
+      const rawDob = stu.dob || '-';
+      const cleanDob = (rawDob === '#NUM!' || rawDob === '#VALUE!' || rawDob === '#N/A' || rawDob === '#REF!') ? '-' : rawDob;
+      const delDate = stu.deletedDateStr || (stu.deletedAt ? new Date(stu.deletedAt).toLocaleDateString('km-KH') : '-');
+      const hasScores = stu.scoresBackup && Object.keys(stu.scoresBackup).length > 0;
+      const scoreBadge = hasScores ? '<span style="font-size: 0.72rem; color: #16a34a; background: #dcfce7; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">មានពិន្ទុ</span>' : '';
+
+      return `
+        <tr>
+          <td style="text-align: center; font-weight: 500; color: #64748b;">${index + 1}</td>
+          <td><strong style="color: #1e293b;">${this.escapeHtml(stu.id || '')}</strong></td>
+          <td>
+            <div style="font-weight: 600; color: #0f172a; display: flex; align-items: center;">
+              ${this.escapeHtml(stu.khmerName || stu.name || '-')}
+              ${scoreBadge}
+            </div>
+            ${stu.latinName ? `<div style="font-size: 0.78rem; color: #64748b;">${this.escapeHtml(stu.latinName)}</div>` : ''}
+          </td>
+          <td style="text-align: center;">${genderBadge}</td>
+          <td>${this.escapeHtml(cleanDob)}</td>
+          <td style="text-align: center;"><span class="badge" style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 3px 8px; border-radius: 4px;">${this.escapeHtml(cls)}</span></td>
+          <td style="text-align: center; font-size: 0.8rem; color: #64748b;">${this.escapeHtml(delDate)}</td>
+          <td style="text-align: center;">
+            <div style="display: flex; gap: 0.35rem; justify-content: center;">
+              <button type="button" class="btn btn-sm btn-primary" style="padding: 0.25rem 0.6rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 3px;" onclick="app.restoreStudent('${this.escapeHtml(stu.id)}')" title="ស្តារសិស្សចូលរៀនវិញ">
+                <i class="ri-restart-line"></i> ស្តារចូលរៀនវិញ
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.78rem; color: #ef4444; border-color: #fca5a5;" onclick="app.permanentlyDeleteStudent('${this.escapeHtml(stu.id)}')" title="លុបជាស្ថាពរ">
+                <i class="ri-delete-bin-line"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  restoreStudent(studentId) {
+    if (!Array.isArray(this.deletedStudents)) return;
+    const stuIdx = this.deletedStudents.findIndex(d => d.id === studentId);
+    if (stuIdx < 0) return;
+
+    const stuRecord = this.deletedStudents[stuIdx];
+    // Check if ID already exists in active students
+    if (this.students.some(s => s.id === studentId)) {
+      alert(`សិស្សអត្តលេខ ${studentId} មាននៅក្នុងបញ្ជីសកម្មរួចហើយ!`);
+      return;
+    }
+
+    if (confirm(`តើអ្នកពិតជាចង់ស្តារសិស្សឈ្មោះ "${stuRecord.khmerName || stuRecord.id}" ចូលរៀនវិញមែនទេ?`)) {
+      // Create clean student object
+      const { deletedAt, deletedDateStr, scoresBackup, ...cleanStu } = stuRecord;
+      if (!Array.isArray(this.students)) this.students = [];
+      this.students.unshift(cleanStu);
+
+      // Restore scores if existed
+      if (scoresBackup && typeof scoresBackup === 'object') {
+        if (!this.scores) this.scores = {};
+        this.scores[studentId] = scoresBackup;
+      }
+
+      // Remove from deletedStudents
+      this.deletedStudents.splice(stuIdx, 1);
+
+      this.saveState();
+      this.updateDeletedStudentsBadge();
+      this.renderDeletedStudentsTable();
+      this.renderNavigation();
+      this.renderCurrentView();
+
+      // Sync restore to Supabase
+      const cfg = this.getSupabaseConfig();
+      if (cfg && cfg.url && cfg.key) {
+        // Upsert student back to sms_students
+        this.supabaseFetch('/rest/v1/sms_students', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([{ id: cleanStu.id, student_json: cleanStu }])
+        }, cfg).catch(err => console.warn('Restore student to Supabase error:', err));
+
+        // Update deleted_students_meta
+        const nowIso = new Date().toISOString();
+        this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
+        }, cfg).catch(err => console.warn('Update deleted_students_meta error:', err));
+
+        // If scores existed, sync them
+        if (scoresBackup) {
+          const scoreRows = [];
+          for (const [periodKey, subjects] of Object.entries(scoresBackup)) {
+            if (subjects && typeof subjects === 'object') {
+              for (const [subjCode, val] of Object.entries(subjects)) {
+                if (val !== undefined && val !== null && val !== '') {
+                  const numVal = parseFloat(val);
+                  scoreRows.push({
+                    student_id: cleanStu.id,
+                    period_key: periodKey,
+                    subject_code: subjCode,
+                    score: isNaN(numVal) ? 0 : numVal,
+                    updated_at: nowIso
+                  });
+                }
+              }
+            }
+          }
+          if (scoreRows.length > 0) {
+            this.supabaseFetch('/rest/v1/sms_scores', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: JSON.stringify(scoreRows)
+            }, cfg).catch(err => console.warn('Restore scores to Supabase error:', err));
+          }
+        }
+      }
+
+      this.showToast(`បានស្តារសិស្ស ${cleanStu.khmerName || cleanStu.id} ចូលរៀនវិញដោយជោគជ័យ!`, 'success');
+    }
+  }
+
+  permanentlyDeleteStudent(studentId) {
+    if (!Array.isArray(this.deletedStudents)) return;
+    const stu = this.deletedStudents.find(d => d.id === studentId);
+    if (!stu) return;
+
+    if (confirm(`តើអ្នកពិតជាចង់លុបសិស្ស "${stu.khmerName || stu.id}" ជាស្ថាពរមែនទេ?
+ការលុបនេះនឹងលុបចេញពីប្រព័ន្ធរហូត មិនអាចស្តារឡើងវិញបានឡើយ!`)) {
+      this.deletedStudents = this.deletedStudents.filter(d => d.id !== studentId);
+      this.saveState();
+      this.updateDeletedStudentsBadge();
+      this.renderDeletedStudentsTable();
+
+      // Update deleted_students_meta in Supabase
+      const cfg = this.getSupabaseConfig();
+      if (cfg && cfg.url && cfg.key) {
+        const nowIso = new Date().toISOString();
+        this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
+        }, cfg).catch(err => console.warn('Update deleted_students_meta error:', err));
+      }
+
+      this.showToast(`បានលុបសិស្ស "${stu.khmerName || stu.id}" ជាស្ថាពររួចរាល់!`, 'info');
+    }
+  }
+
+  emptyDeletedStudents() {
+    if (!Array.isArray(this.deletedStudents) || this.deletedStudents.length === 0) {
+      this.showToast('មិនមានសិស្សនៅក្នុងធុងសំរាមឡើយ!', 'info');
+      return;
+    }
+
+    if (confirm(`តើអ្នកពិតជាចង់សម្អាតធុងសំរាមទាំងមូល (${this.deletedStudents.length} នាក់) ជាស្ថាពរមែនទេ?
+ទិន្នន័យដែលបានសម្អាត នឹងមិនអាចស្តារឡើងវិញបានឡើយ!`)) {
+      this.deletedStudents = [];
+      this.saveState();
+      this.updateDeletedStudentsBadge();
+      this.renderDeletedStudentsTable();
+
+      const cfg = this.getSupabaseConfig();
+      if (cfg && cfg.url && cfg.key) {
+        const nowIso = new Date().toISOString();
+        this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: [], updated_at: nowIso })
+        }, cfg).catch(err => console.warn('Empty deleted_students_meta error:', err));
+      }
+
+      this.showToast('បានសម្អាតធុងសំរាមទាំងអស់រួចរាល់!', 'success');
     }
   }
 
@@ -26218,6 +26552,22 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }, cfg);
       }
 
+      // Upsert deleted_students_meta into sms_app_state so deleted/archived students persist across devices
+      if (Array.isArray(this.deletedStudents)) {
+        const delPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
+        }, cfg);
+        if (!delPatch.ok) {
+          await this.supabaseFetch('/rest/v1/sms_app_state', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify([{ key: 'deleted_students_meta', value: this.deletedStudents, updated_at: nowIso }])
+          }, cfg);
+        }
+      }
+
       const statusEl = document.getElementById('supabaseLastSyncStatus');
       if (statusEl) {
         const nowStr = new Date().toLocaleTimeString('km-KH');
@@ -26276,6 +26626,31 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         console.warn('Pull exam_meta error:', metaErr);
       }
 
+      // 0.5. Pull deleted_students_meta from sms_app_state
+      try {
+        const delMetaRes = await this.supabaseFetch(
+          '/rest/v1/sms_app_state?key=eq.deleted_students_meta&select=value',
+          { method: 'GET' },
+          cfg
+        );
+        if (delMetaRes.ok) {
+          const delMetaRows = await delMetaRes.json();
+          if (Array.isArray(delMetaRows) && delMetaRows[0] && Array.isArray(delMetaRows[0].value)) {
+            const localDelMap = new Map((this.deletedStudents || []).map(d => [String(d.id), d]));
+            for (const d of delMetaRows[0].value) {
+              if (d && d.id && !localDelMap.has(String(d.id))) {
+                localDelMap.set(String(d.id), d);
+              }
+            }
+            this.deletedStudents = Array.from(localDelMap.values());
+          }
+        }
+      } catch (delErr) {
+        console.warn('Pull deleted_students_meta error:', delErr);
+      }
+
+      const deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
+
       // 1. Pull students (paginated by 1,000 rows - PostgREST max page) and merge by ID
       let allStuRows = [];
       let stuOffset = 0;
@@ -26294,9 +26669,15 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         stuOffset += stuPageSize;
       }
       if (allStuRows.length > 0) {
-        const existingMap = new Map((this.students || []).map((s) => [String(s.id), s]));
+        // Enforce deleted exclusion
+        const activeLocalStudents = (this.students || []).filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
+        const existingMap = new Map(activeLocalStudents.map((s) => [String(s.id), s]));
         for (const row of allStuRows) {
           if (row && row.id && row.student_json) {
+            const rowId = String(row.id).trim().toLowerCase();
+            // Skip deleted students! Do not let Supabase re-add them
+            if (deletedIdSet.has(rowId)) continue;
+
             const localStu = existingMap.get(String(row.id));
             if (!localStu) {
               existingMap.set(String(row.id), { ...row.student_json });
@@ -26314,6 +26695,8 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           }
         }
         this.students = Array.from(existingMap.values());
+      } else if (deletedIdSet.size > 0 && Array.isArray(this.students)) {
+        this.students = this.students.filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
       }
 
       // 2. Pull all scores (paginated by 1,000 rows - PostgREST max page up to 100,000 rows)
@@ -26345,6 +26728,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         if (!row || !row.student_id || !row.period_key || !row.subject_code) continue;
         if (row.score === null || row.score === undefined) continue;
         const sId = String(row.student_id);
+        if (deletedIdSet.has(sId.trim().toLowerCase())) continue;
         const pKey = String(row.period_key);
         const subKey = String(row.subject_code);
         const numScore = Number(row.score);
