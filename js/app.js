@@ -8499,6 +8499,168 @@ class ScoreManagementApp {
     }
   }
 
+  autoGenerateHomeroomSubBranches(clsName, itemKey = 'class_branch_committee') {
+    const rec = this.getHomeroomCommitteeRecord(clsName, itemKey);
+    const classStudents = this.getHomeroomClassStudents(clsName);
+    if (!classStudents.length) {
+      this.showToast(`មិនមានទិន្នន័យសិស្សក្នុងថ្នាក់ ${clsName} សម្រាប់បែងចែកឡើយ!`, 'warning');
+      return { totalAssigned: 0, femaleMin: 0, femaleMax: 0 };
+    }
+
+    const excludedIds = new Set([
+      String(rec.presidentId || '').trim(),
+      String(rec.vicePresident1Id || '').trim(),
+      String(rec.vicePresident2Id || '').trim()
+    ].filter(Boolean));
+
+    const remaining = classStudents.filter(s => !excludedIds.has(String(s.id || '').trim()));
+    const shuffle = (arr) => {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    };
+
+    const females = shuffle(remaining.filter(s => s.gender === 'ស្រី'));
+    const males = shuffle(remaining.filter(s => s.gender !== 'ស្រី'));
+
+    if (!Array.isArray(rec.subBranches) || rec.subBranches.length === 0) {
+      rec.subBranches = this.getHomeroomDefaultSubBranches(6);
+    }
+    const k = rec.subBranches.length;
+    const fBuckets = Array.from({ length: k }, () => []);
+    const mBuckets = Array.from({ length: k }, () => []);
+
+    // Distribute female students evenly across all sub-branches first
+    females.forEach((stu, idx) => {
+      fBuckets[idx % k].push(stu);
+    });
+
+    // Distribute male students starting after the last extra-female bucket so group totals stay balanced
+    const mOffset = females.length % k;
+    males.forEach((stu, idx) => {
+      mBuckets[(mOffset + idx) % k].push(stu);
+    });
+
+    let totalAssigned = 0;
+    const femaleCounts = [];
+    for (let i = 0; i < k; i++) {
+      const fList = fBuckets[i];
+      const mList = mBuckets[i];
+      femaleCounts.push(fList.length);
+
+      // Interleave female & male students cleanly inside each sub-branch
+      const combined = [];
+      const maxLen = Math.max(fList.length, mList.length);
+      for (let j = 0; j < maxLen; j++) {
+        if (j < fList.length) combined.push(fList[j]);
+        if (j < mList.length) combined.push(mList[j]);
+      }
+
+      const sb = rec.subBranches[i];
+      sb.leaderId = combined[0] ? String(combined[0].id || '').trim() : '';
+      sb.leaderName = combined[0] ? (combined[0].khmerName || '') : '';
+      sb.deputyId = combined[1] ? String(combined[1].id || '').trim() : '';
+      sb.deputyName = combined[1] ? (combined[1].khmerName || '') : '';
+
+      const memStudents = combined.slice(2);
+      sb.members = memStudents.length > 0
+        ? memStudents.map(s => ({ studentId: String(s.id || '').trim(), name: s.khmerName || '' }))
+        : [{ studentId: '', name: '' }, { studentId: '', name: '' }];
+      totalAssigned += combined.length;
+    }
+
+    const femaleMin = Math.min(...femaleCounts);
+    const femaleMax = Math.max(...femaleCounts);
+    return { totalAssigned, femaleMin, femaleMax, branchCount: k, remainingFemales: females.length };
+  }
+
+  async downloadHomeroomTemplateExcel(clsName, itemKey = 'class_branch_committee') {
+    const isMgmt = itemKey === 'class_mgmt_committee';
+    const title = isMgmt
+      ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
+      : 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់';
+    const blankSubBranches = this.getHomeroomDefaultSubBranches(6).map(sb => ({
+      label: sb.label,
+      leaderName: '',
+      deputyName: '',
+      members: ['', '']
+    }));
+
+    const templateData = {
+      filters: { ...(this.getReportFilters() || {}), classVal: clsName || '', showDate: true, showPrincipal: true, signTeacher: true },
+      title,
+      isHomeroomCommittee: true,
+      isDiagram: true,
+      diagramData: {
+        teacherName: '',
+        teacherPhone: '',
+        presidentName: '',
+        presidentPhone: '',
+        vicePresident1Name: '',
+        vicePresident1Phone: '',
+        vicePresident2Name: '',
+        vicePresident2Phone: '',
+        subBranches: blankSubBranches
+      },
+      homeroomMeta: {
+        className: clsName || '......',
+        teacherName: '',
+        teacherPhone: '',
+        classTotal: 0,
+        classFemale: 0,
+        itemKey
+      }
+    };
+
+    const fileName = `គម្រូ_${title}${clsName && clsName !== 'ALL' ? `_${clsName}` : ''}.xlsx`;
+
+    if (typeof ExcelJS === 'undefined') {
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+        const aoa = [[title], ['ទីប្រឹក្សា (គ្រូទទួលបន្ទុកថ្នាក់)', 'ប្រធាន (សិស្ស)', 'អនុប្រធានទី១ (សិស្ស)', 'អនុប្រធានទី២ (សិស្ស)'], ...blankSubBranches.map(sb => [sb.label, '', '', ''])];
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        XLSX.utils.book_append_sheet(wb, ws, 'Template');
+        XLSX.writeFile(wb, fileName);
+        this.showToast('បានទាញយកគម្រូ Excel រួចរាល់!', 'success');
+      } else {
+        this.showToast('មិនអាចផ្ទុកកម្មវិធីបង្កើត Excel បានទេ!', 'error');
+      }
+      return;
+    }
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    wb.created = new Date();
+    let dividerImgId = null;
+    try {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
+        dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
+      }
+    } catch (_) { }
+
+    const ws = wb.addWorksheet('គម្រូរចនាសម្ព័ន្ធ', { views: [{ showGridLines: false }] });
+    this.populateHomeroomDiagramWorksheet(wb, ws, templateData, dividerImgId);
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 250);
+
+    this.showToast(`បានទាញយកឯកសារគម្រូ ${title} ជោគជ័យ!`, 'success');
+  }
+
   renderHomeroomCommitteeView() {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
@@ -8619,6 +8781,8 @@ class ScoreManagementApp {
             </div>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <button type="button" id="hrAutoGenBtn" class="btn btn-primary btn-sm" style="padding: 6px 12px; font-size: 0.82rem; background: #0f766e; border-color: #0f766e;">⚡ បែងចែកស្វ័យប្រវត្តិ (Auto Generate)</button>
+            <button type="button" id="hrDownloadTemplateBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">📥 ទាញយកគម្រូ</button>
             <button type="button" id="hrPreviewQuickBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">👁️ មើលជាមុន</button>
             <button type="button" id="hrAddSubBranchBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">+ បន្ថែមអនុ.ស</button>
             <button type="button" id="hrResetRolesBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">🔄 កំណត់ ៦ អនុ.ស ស្ដង់ដារ</button>
@@ -8740,6 +8904,30 @@ class ScoreManagementApp {
         }
       });
     });
+
+    const autoGenBtn = block.querySelector('#hrAutoGenBtn');
+    if (autoGenBtn) {
+      autoGenBtn.addEventListener('click', () => {
+        this.collectHomeroomInputsFromDom();
+        const res = this.autoGenerateHomeroomSubBranches(clsName, itemKey);
+        if (res && res.totalAssigned > 0) {
+          this.saveState(true);
+          this.renderHomeroomCommitteeView();
+          refreshPreviewIfOpen();
+          const fRange = res.femaleMin === res.femaleMax
+            ? `${this.toKhmerNum(res.femaleMin)} នាក់/សាខា`
+            : `${this.toKhmerNum(res.femaleMin)}–${this.toKhmerNum(res.femaleMax)} នាក់/សាខា`;
+          this.showToast(`បានបែងចែកសិស្ស ${this.toKhmerNum(res.totalAssigned)} នាក់ ចូល ${this.toKhmerNum(res.branchCount)} អនុសាខា (សិស្សស្រីលាយស្មើៗគ្នា៖ ${fRange})!`, 'success');
+        }
+      });
+    }
+
+    const dlTplBtn = block.querySelector('#hrDownloadTemplateBtn');
+    if (dlTplBtn) {
+      dlTplBtn.addEventListener('click', () => {
+        this.downloadHomeroomTemplateExcel(clsName, itemKey);
+      });
+    }
 
     const previewQuickBtn = block.querySelector('#hrPreviewQuickBtn');
     if (previewQuickBtn) previewQuickBtn.addEventListener('click', () => this.previewReport());
@@ -9893,18 +10081,24 @@ class ScoreManagementApp {
     const classStudents = this.getHomeroomClassStudents(clsName);
     const classFemale = classStudents.filter(s => s.gender === 'ស្រី').length;
 
-    const resolveName = (sid, fallback) => this.resolveHomeroomPerson(sid, fallback, classStudents).name;
+    const resolvePerson = (sid, fallback) => this.resolveHomeroomPerson(sid, fallback, classStudents);
+    const pres = resolvePerson(rec.presidentId, rec.presidentName);
+    const vp1 = resolvePerson(rec.vicePresident1Id, rec.vicePresident1Name);
+    const vp2 = resolvePerson(rec.vicePresident2Id, rec.vicePresident2Name);
     const diagramData = {
       teacherName: rec.teacherName || '',
       teacherPhone: rec.teacherPhone || '',
-      presidentName: resolveName(rec.presidentId, rec.presidentName),
-      vicePresident1Name: resolveName(rec.vicePresident1Id, rec.vicePresident1Name),
-      vicePresident2Name: resolveName(rec.vicePresident2Id, rec.vicePresident2Name),
+      presidentName: pres.name,
+      presidentPhone: pres.phone,
+      vicePresident1Name: vp1.name,
+      vicePresident1Phone: vp1.phone,
+      vicePresident2Name: vp2.name,
+      vicePresident2Phone: vp2.phone,
       subBranches: (rec.subBranches || []).map((sb, idx) => ({
         label: sb.label || `អនុ.សទី${this.toKhmerNum(idx + 1)}`,
-        leaderName: resolveName(sb.leaderId, sb.leaderName),
-        deputyName: resolveName(sb.deputyId, sb.deputyName),
-        members: (sb.members || []).map(m => resolveName(m.studentId, m.name))
+        leaderName: resolvePerson(sb.leaderId, sb.leaderName).name,
+        deputyName: resolvePerson(sb.deputyId, sb.deputyName).name,
+        members: (sb.members || []).map(m => resolvePerson(m.studentId, m.name).name)
       }))
     };
 
@@ -9982,46 +10176,73 @@ class ScoreManagementApp {
     const fmtName = (val, placeholder = '................') => {
       const s = String(val || '').trim();
       return s
-        ? `<div style="font-weight: 700; color: #000; font-size: 8.8pt; line-height: 1.28; word-break: break-word;">${esc(s)}</div>`
-        : `<div style="color: #000; font-size: 9pt; line-height: 1.15; letter-spacing: 0.5px;">${placeholder}</div>`;
+        ? `<div style="font-weight: 700; color: #000; font-size: 8.6pt; line-height: 1.25; word-break: break-word;">${esc(s)}</div>`
+        : `<div style="color: #000; font-size: 8.5pt; line-height: 1.15; letter-spacing: 0.4px;">${placeholder}</div>`;
     };
 
-    const subBoxesHtml = subs.map((sb, idx) => {
-      const pos = allLayouts[idx];
-      if (!pos) return '';
+    const fmtTel = (phone) => {
+      const p = String(phone || '').trim();
+      return `<div style="font-size: 7.8pt; color: #1e293b; line-height: 1.15;">Tel: ${p ? esc(p) : '..................'}</div>`;
+    };
+
+    const makeSubBox = (sb) => {
       const memSlots = (sb.members && sb.members.length ? sb.members : ['', '']).map(m => fmtName(m)).join('');
       return `
-        <div style="position: absolute; left: ${(pos.left / 10).toFixed(2)}%; width: ${(pos.width / 10).toFixed(2)}%; top: 250px; min-height: 222px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 4px;">
-          <div style="font-weight: 700; font-size: 10pt; border-bottom: 1px dotted #cbd5e1; padding-bottom: 2px;">${esc(sb.label)}</div>
-          <div style="margin-top: 2px;">
-            <div style="font-size: 9pt; font-weight: 600;">ប្រធាន</div>
+        <div style="border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 5px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 185px;">
+          <div style="font-weight: 700; font-size: 9.5pt; border-bottom: 1px dotted #cbd5e1; padding-bottom: 2px;">${esc(sb.label)}</div>
+          <div style="margin-top: 1px;">
+            <div style="font-size: 8.5pt; font-weight: 700;">ប្រធាន</div>
             ${fmtName(sb.leaderName)}
           </div>
-          <div style="margin-top: 2px;">
-            <div style="font-size: 9pt; font-weight: 600;">អនុប្រធាន</div>
+          <div style="margin-top: 1px;">
+            <div style="font-size: 8.5pt; font-weight: 700;">អនុប្រធាន</div>
             ${fmtName(sb.deputyName)}
           </div>
-          <div style="margin-top: 2px;">
-            <div style="font-size: 9pt; font-weight: 600;">សមាជិក</div>
+          <div style="margin-top: 1px;">
+            <div style="font-size: 8.5pt; font-weight: 700;">សមាជិក</div>
             ${memSlots}
           </div>
         </div>
       `;
-    }).join('');
+    };
+
+    const leftBoxesHtml = subs.slice(0, leftCount).map(makeSubBox).join('');
+    const rightBoxesHtml = subs.slice(leftCount).map(makeSubBox).join('');
 
     return `
       <div class="homeroom-diagram-sheet" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
-        <div style="text-align: center; margin-bottom: 6px;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 15pt; line-height: 1.4;">
+        <!-- Top MoEYS & Kingdom Header -->
+        <table style="width: 100%; border-collapse: collapse; border: none; margin: 0 0 2px 0;">
+          <tr style="border: none;">
+            <td style="border: none; width: 45%; padding: 0; vertical-align: bottom; text-align: left;">
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4;">មន្ទីរអប់រំ យុវជន និងកីឡា</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4; padding-left: 1em;">ខេត្តសៀមរាប</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4;">វិទ្យាល័យ ២៨ មករា</div>
+            </td>
+            <td style="border: none; width: 55%; padding: 0; text-align: right; vertical-align: top;">
+              <div style="display: inline-block; text-align: center; min-width: 210px;">
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; line-height: 1.45;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; line-height: 1.45;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+                <div style="line-height: 1; margin-top: 1px;">
+                  <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 11px; width: auto; max-width: 145px; object-fit: contain;" alt="divider">
+                </div>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <div style="text-align: center; margin-bottom: 4px;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 13.5pt; line-height: 1.35;">
             ${esc(data.title)}
           </div>
-          <div style="font-size: 9.5pt; margin-top: 1px;">
+          <div style="font-size: 9pt; margin-top: 1px;">
             ថ្នាក់ទី «<strong>${esc(clsName)}</strong>» &nbsp;|&nbsp; ឆ្នាំសិក្សា ${esc(yearKh)} &nbsp;|&nbsp; សិស្សសរុប ${esc(this.toKhmerNum(hm.classTotal))} នាក់ (ស្រី ${esc(this.toKhmerNum(hm.classFemale))} នាក់)
           </div>
         </div>
 
-        <div style="position: relative; width: 100%; height: 482px; margin: 4px auto 0 auto;">
-          <svg viewBox="0 0 1000 482" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
+        <!-- Top 2 Levels + Connectors -->
+        <div style="position: relative; width: 100%; height: 242px; margin: 2px auto 0 auto;">
+          <svg viewBox="0 0 1000 242" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
             <!-- Dashed bidirectional arrows between Advisor and President -->
             <line x1="204" y1="34" x2="386" y2="34" stroke="#000" stroke-width="2" stroke-dasharray="8 6"/>
             <polyline points="381,28 391,34 381,40" fill="none" stroke="#000" stroke-width="2"/>
@@ -10029,52 +10250,60 @@ class ScoreManagementApp {
             <polyline points="219,56 209,62 219,68" fill="none" stroke="#000" stroke-width="2"/>
 
             <!-- President down to VP1 & VP2 -->
-            <line x1="500" y1="88" x2="500" y2="108" stroke="#000" stroke-width="2.2"/>
+            <line x1="500" y1="90" x2="500" y2="108" stroke="#000" stroke-width="2.2"/>
             <line x1="250" y1="108" x2="750" y2="108" stroke="#000" stroke-width="2.2"/>
-            <line x1="250" y1="108" x2="250" y2="128" stroke="#000" stroke-width="2.2"/>
-            <line x1="750" y1="108" x2="750" y2="128" stroke="#000" stroke-width="2.2"/>
+            <line x1="250" y1="108" x2="250" y2="124" stroke="#000" stroke-width="2.2"/>
+            <line x1="750" y1="108" x2="750" y2="124" stroke="#000" stroke-width="2.2"/>
 
             <!-- VP1 down to left sub-branches -->
-            <line x1="250" y1="208" x2="250" y2="228" stroke="#000" stroke-width="2.2"/>
-            <line x1="${leftBarMin}" y1="228" x2="${leftBarMax}" y2="228" stroke="#000" stroke-width="2.2"/>
-            ${svgDropsLeft}
+            <line x1="250" y1="208" x2="250" y2="224" stroke="#000" stroke-width="2.2"/>
+            <line x1="${leftBarMin}" y1="224" x2="${leftBarMax}" y2="224" stroke="#000" stroke-width="2.2"/>
+            ${leftLayouts.map(l => `<line x1="${l.center}" y1="224" x2="${l.center}" y2="242" stroke="#000" stroke-width="2.2"/>`).join('')}
 
             <!-- VP2 down to right sub-branches -->
-            <line x1="750" y1="208" x2="750" y2="228" stroke="#000" stroke-width="2.2"/>
-            <line x1="${rightBarMin}" y1="228" x2="${rightBarMax}" y2="228" stroke="#000" stroke-width="2.2"/>
-            ${svgDropsRight}
+            <line x1="750" y1="208" x2="750" y2="224" stroke="#000" stroke-width="2.2"/>
+            <line x1="${rightBarMin}" y1="224" x2="${rightBarMax}" y2="224" stroke="#000" stroke-width="2.2"/>
+            ${rightLayouts.map(l => `<line x1="${l.center}" y1="224" x2="${l.center}" y2="242" stroke="#000" stroke-width="2.2"/>`).join('')}
           </svg>
 
           <!-- Advisor Box (Top Left) -->
-          <div style="position: absolute; left: 1.8%; width: 18.6%; top: 4px; min-height: 92px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 6px 6px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px;">
-            <div style="font-size: 9.5pt; font-weight: 700;">ទីប្រឹក្សា</div>
-            <div style="font-size: 9.5pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+          <div style="position: absolute; left: 1.8%; width: 18.6%; top: 2px; height: 92px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9pt; font-weight: 700;">ទីប្រឹក្សា</div>
+            <div style="font-size: 8.5pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
             ${fmtName(dd.teacherName, '................')}
+            ${fmtTel(dd.teacherPhone)}
           </div>
 
           <!-- President Box (Top Center) -->
-          <div style="position: absolute; left: 39.5%; width: 21%; top: 4px; height: 84px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 6px 6px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px;">
-            <div style="font-size: 10pt; font-weight: 700;">ប្រធាន</div>
-            <div style="font-size: 9.5pt;">( សិស្ស )</div>
+          <div style="position: absolute; left: 39.5%; width: 21%; top: 2px; height: 88px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9.5pt; font-weight: 700;">ប្រធាន (សិស្ស)</div>
             ${fmtName(dd.presidentName, '................')}
+            ${fmtTel(dd.presidentPhone)}
           </div>
 
           <!-- Vice President 1 Box -->
-          <div style="position: absolute; left: 15%; width: 20%; top: 128px; height: 80px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 5px 6px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px;">
-            <div style="font-size: 9.8pt; font-weight: 700;">អនុប្រធានទី១</div>
-            <div style="font-size: 9.2pt;">( សិស្ស )</div>
+          <div style="position: absolute; left: 15%; width: 20%; top: 124px; height: 84px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9.2pt; font-weight: 700;">អនុប្រធានសាខាទី១</div>
             ${fmtName(dd.vicePresident1Name, '................')}
+            ${fmtTel(dd.vicePresident1Phone)}
           </div>
 
           <!-- Vice President 2 Box -->
-          <div style="position: absolute; left: 65%; width: 20%; top: 128px; height: 80px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 5px 6px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 2px;">
-            <div style="font-size: 9.8pt; font-weight: 700;">អនុប្រធានទី២</div>
-            <div style="font-size: 9.2pt;">( សិស្ស )</div>
+          <div style="position: absolute; left: 65%; width: 20%; top: 124px; height: 84px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9.2pt; font-weight: 700;">អនុប្រធានសាខាទី២</div>
             ${fmtName(dd.vicePresident2Name, '................')}
+            ${fmtTel(dd.vicePresident2Phone)}
           </div>
+        </div>
 
-          <!-- Sub-branch Boxes -->
-          ${subBoxesHtml}
+        <!-- Level 3 Sub-branch Boxes (Auto-expanding grid aligned directly under SVG drops) -->
+        <div style="display: flex; justify-content: space-between; align-items: stretch; gap: 2.4%; padding: 0 1%;">
+          <div style="width: 47.8%; display: grid; grid-template-columns: repeat(${Math.max(1, leftCount)}, 1fr); gap: 8px;">
+            ${leftBoxesHtml}
+          </div>
+          <div style="width: 47.8%; display: grid; grid-template-columns: repeat(${Math.max(1, rightCount)}, 1fr); gap: 8px;">
+            ${rightBoxesHtml}
+          </div>
         </div>
       </div>
     `;
@@ -10914,23 +11143,23 @@ class ScoreManagementApp {
       if (!f.showPrincipal && !f.showDate && !f.signTeacher) return '';
       return `
         <div class="homeroom-footer-wrapper" style="margin-top: 8px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
-          <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9.5pt; line-height: 1.45; text-align: center;">
+          <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.45; text-align: center;">
             <tr style="border: none;">
-              <td style="border: none; width: 42%; padding: 0 4px; vertical-align: top;">
+              <td style="border: none; width: 44%; padding: 0 4px; vertical-align: top;">
                 ${f.showPrincipal ? `
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; margin-bottom: 2px;">បានឃើញ និងឯកភាព</div>
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt;">នាយក/នាយិកាសាលា</div>
-                  <div style="height: 36px;"></div>
+                  <div style="font-size: 9.5pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
+                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+                  <div style="height: 32px;"></div>
                 ` : ''}
               </td>
-              <td style="border: none; width: 16%;"></td>
-              <td style="border: none; width: 42%; padding: 0 4px; vertical-align: top;">
+              <td style="border: none; width: 12%;"></td>
+              <td style="border: none; width: 44%; padding: 0 4px; vertical-align: top;">
                 ${(f.showDate || f.signTeacher) ? `
-                  ${lunarText ? `<div style="font-size: 9pt; white-space: nowrap;">${esc(lunarText)}</div>` : ''}
-                  ${solarText ? `<div style="font-size: 9pt; white-space: nowrap;">${esc(solarText)}</div>` : ''}
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; margin-top: 2px;">គ្រូបន្ទុកថ្នាក់</div>
-                  <div style="height: 32px;"></div>
-                  ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9.5pt;">${esc(hm.teacherName)}</div>` : ''}
+                  ${lunarText ? `<div style="font-size: 8.8pt; white-space: nowrap;">${esc(lunarText)}</div>` : ''}
+                  ${solarText ? `<div style="font-size: 8.8pt; white-space: nowrap;">${esc(solarText)}</div>` : ''}
+                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; margin-top: 2px;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+                  <div style="height: 28px;"></div>
+                  ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9.2pt;">${esc(hm.teacherName)}</div>` : ''}
                 ` : ''}
               </td>
             </tr>
@@ -11759,14 +11988,12 @@ class ScoreManagementApp {
     wb.created = new Date();
 
     let dividerImgId = null;
-    if (!isDiagram) {
-      try {
-        const dividerUri = this.getKhmerHeaderDivider();
-        if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
-          dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
-        }
-      } catch (_) { }
-    }
+    try {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
+        dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
+      }
+    } catch (_) { }
 
     const usedNames = new Set();
     for (const clsName of targetClasses) {
@@ -11774,7 +12001,7 @@ class ScoreManagementApp {
       const sheetName = sanitizeSheetName(clsName, usedNames);
       const ws = wb.addWorksheet(sheetName, { views: [{ showGridLines: !isDiagram }] });
       if (isDiagram) {
-        this.populateHomeroomDiagramWorksheet(wb, ws, clsData);
+        this.populateHomeroomDiagramWorksheet(wb, ws, clsData, dividerImgId);
       } else {
         this.populateHomeroomCommitteeWorksheet(wb, ws, clsData, dividerImgId);
       }
@@ -11796,7 +12023,7 @@ class ScoreManagementApp {
     this.showToast(`បាននាំចេញ ${baseName} (${targetClasses.join(', ')}) ជា Excel ដោយរក្សាទម្រង់ដើមជោគជ័យ!`, 'success');
   }
 
-  populateHomeroomDiagramWorksheet(wb, ws, data) {
+  populateHomeroomDiagramWorksheet(wb, ws, data, dividerImgId = null) {
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
     const TEXT_BLACK = { argb: 'FF000000' };
@@ -11814,14 +12041,13 @@ class ScoreManagementApp {
     const subColStarts = [];
     let colCursor = 1;
     for (let i = 0; i < subCount; i++) {
-      if (i === leftCount) colCursor += 1; // wider center divider between left/right VP groups
+      if (i === leftCount) colCursor += 1;
       subColStarts.push(colCursor);
       colCursor += 3;
       if (i < subCount - 1) colCursor += 1;
     }
     const totalCols = Math.max(23, colCursor - 1);
 
-    // Set crisp column widths
     const spacerCols = new Set();
     for (let c = 1; c <= totalCols; c++) spacerCols.add(c);
     subColStarts.forEach(s => {
@@ -11839,7 +12065,7 @@ class ScoreManagementApp {
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 1,
-      margins: { left: 0.3, right: 0.3, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 }
+      margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
     };
 
     const outlineBox = (r1, c1, r2, c2) => {
@@ -11863,67 +12089,114 @@ class ScoreManagementApp {
 
     const yearKh = this.toKhmerNum(this.activeYear || '2026-2027');
     const clsName = hm.className || '';
-    const totalKh = this.toKhmerNum(hm.classTotal || 0);
-    const femaleKh = this.toKhmerNum(hm.classFemale || 0);
+    const totalKh = hm.classTotal ? this.toKhmerNum(hm.classTotal) : '......';
+    const femaleKh = hm.classFemale ? this.toKhmerNum(hm.classFemale) : '......';
 
-    // Title rows
-    ws.mergeCells(1, 1, 1, totalCols);
-    const tCell = ws.getCell(1, 1);
-    tCell.value = data.title;
-    tCell.font = { name: FONT_MUOL, size: 15, color: TEXT_BLACK };
-    tCell.alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.getRow(1).height = 28;
+    // Top MoEYS & Kingdom Header (Rows 1..3)
+    const hdrRightStart = Math.max(12, totalCols - 8);
+    ws.mergeCells(1, hdrRightStart, 1, totalCols);
+    ws.getCell(1, hdrRightStart).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    ws.getCell(1, hdrRightStart).font = { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK };
+    ws.getCell(1, hdrRightStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(2, 1, 2, totalCols);
-    const sCell = ws.getCell(2, 1);
-    sCell.value = `ថ្នាក់ទី «${clsName}»  |  ឆ្នាំសិក្សា ${yearKh}  |  សិស្សសរុប ${totalKh} នាក់ (ស្រី ${femaleKh} នាក់)`;
-    sCell.font = { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK };
-    sCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(1, 1, 1, 8);
+    ws.getCell(1, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា';
+    ws.getCell(1, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+    ws.getCell(1, 1).alignment = { horizontal: 'left', vertical: 'middle' };
+    ws.getRow(1).height = 19;
+
+    ws.mergeCells(2, 1, 2, 8);
+    ws.getCell(2, 1).value = 'ខេត្តសៀមរាប';
+    ws.getCell(2, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+    ws.getCell(2, 1).alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+
+    ws.mergeCells(2, hdrRightStart, 2, totalCols);
+    ws.getCell(2, hdrRightStart).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    ws.getCell(2, hdrRightStart).font = { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK };
+    ws.getCell(2, hdrRightStart).alignment = { horizontal: 'center', vertical: 'middle' };
     ws.getRow(2).height = 19;
-    ws.getRow(3).height = 8;
 
-    // Advisor box (cols 1..4, rows 4..8)
+    ws.mergeCells(3, 1, 3, 8);
+    ws.getCell(3, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    ws.getCell(3, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+    ws.getCell(3, 1).alignment = { horizontal: 'left', vertical: 'middle' };
+    if (dividerImgId !== null) {
+      const rightMidZero = ((hdrRightStart - 1) + totalCols) / 2;
+      ws.addImage(dividerImgId, {
+        tl: { col: Math.max(0, rightMidZero - 1.35), row: 2.1 },
+        ext: { width: 145, height: 11 }
+      });
+    }
+    ws.getRow(3).height = 18;
+
+    // Title rows (Rows 4..5)
+    ws.mergeCells(4, 1, 4, totalCols);
+    const tCell = ws.getCell(4, 1);
+    tCell.value = data.title;
+    tCell.font = { name: FONT_MUOL, size: 14, color: TEXT_BLACK };
+    tCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(4).height = 26;
+
+    ws.mergeCells(5, 1, 5, totalCols);
+    const sCell = ws.getCell(5, 1);
+    sCell.value = `ថ្នាក់ទី «${clsName}»  |  ឆ្នាំសិក្សា ${yearKh}  |  សិស្សសរុប ${totalKh} នាក់ (ស្រី ${femaleKh} នាក់)`;
+    sCell.font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    sCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.getRow(5).height = 18;
+    ws.getRow(6).height = 7;
+
+    // Advisor box (cols 1..4, rows 7..11)
     const advEnd = Math.min(4, totalCols);
-    ws.mergeCells(4, 1, 6, advEnd);
-    ws.getCell(4, 1).value = 'ទីប្រឹក្សា\nគ្រូទទួលបន្ទុកថ្នាក់';
-    ws.getCell(4, 1).font = { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK };
-    ws.getCell(4, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
     ws.mergeCells(7, 1, 8, advEnd);
-    ws.getCell(7, 1).value = dd.teacherName || '....................';
-    ws.getCell(7, 1).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.teacherName, color: TEXT_BLACK };
+    ws.getCell(7, 1).value = 'ទីប្រឹក្សា\nគ្រូទទួលបន្ទុកថ្នាក់';
+    ws.getCell(7, 1).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
     ws.getCell(7, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    outlineBox(4, 1, 8, advEnd);
 
-    // President box centered (5 cols wide around middle)
+    ws.mergeCells(9, 1, 10, advEnd);
+    ws.getCell(9, 1).value = dd.teacherName || '....................';
+    ws.getCell(9, 1).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.teacherName, color: TEXT_BLACK };
+    ws.getCell(9, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+    ws.mergeCells(11, 1, 11, advEnd);
+    ws.getCell(11, 1).value = `Tel: ${dd.teacherPhone || '..................'}`;
+    ws.getCell(11, 1).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+    ws.getCell(11, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    outlineBox(7, 1, 11, advEnd);
+
+    // President box centered (rows 7..11)
     const midCol = Math.ceil(totalCols / 2);
     const presStart = Math.max(advEnd + 3, midCol - 2);
     const presEnd = Math.min(totalCols, presStart + 4);
-    ws.mergeCells(4, presStart, 6, presEnd);
-    ws.getCell(4, presStart).value = 'ប្រធាន\n( សិស្ស )';
-    ws.getCell(4, presStart).font = { name: FONT_SIEMREAP, size: 10.5, bold: true, color: TEXT_BLACK };
-    ws.getCell(4, presStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
     ws.mergeCells(7, presStart, 8, presEnd);
-    ws.getCell(7, presStart).value = dd.presidentName || '....................';
-    ws.getCell(7, presStart).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.presidentName, color: TEXT_BLACK };
+    ws.getCell(7, presStart).value = 'ប្រធាន (សិស្ស)';
+    ws.getCell(7, presStart).font = { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK };
     ws.getCell(7, presStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    outlineBox(4, presStart, 8, presEnd);
+
+    ws.mergeCells(9, presStart, 10, presEnd);
+    ws.getCell(9, presStart).value = dd.presidentName || '....................';
+    ws.getCell(9, presStart).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.presidentName, color: TEXT_BLACK };
+    ws.getCell(9, presStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+    ws.mergeCells(11, presStart, 11, presEnd);
+    ws.getCell(11, presStart).value = `Tel: ${dd.presidentPhone || '..................'}`;
+    ws.getCell(11, presStart).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+    ws.getCell(11, presStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    outlineBox(7, presStart, 11, presEnd);
 
     // Dashed bidirectional arrows between Advisor & President
     for (let c = advEnd + 1; c < presStart; c++) {
-      setBorderSide(5, c, 'bottom', DASH_SIDE);
-      setBorderSide(7, c, 'bottom', DASH_SIDE);
+      setBorderSide(8, c, 'bottom', DASH_SIDE);
+      setBorderSide(10, c, 'bottom', DASH_SIDE);
     }
     if (presStart - 1 > advEnd) {
-      ws.getCell(5, presStart - 1).value = '▶';
-      ws.getCell(5, presStart - 1).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
-      ws.getCell(5, presStart - 1).alignment = { horizontal: 'right', vertical: 'bottom' };
-      ws.getCell(7, advEnd + 1).value = '◀';
-      ws.getCell(7, advEnd + 1).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
-      ws.getCell(7, advEnd + 1).alignment = { horizontal: 'left', vertical: 'bottom' };
+      ws.getCell(8, presStart - 1).value = '▶';
+      ws.getCell(8, presStart - 1).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
+      ws.getCell(8, presStart - 1).alignment = { horizontal: 'right', vertical: 'bottom' };
+      ws.getCell(10, advEnd + 1).value = '◀';
+      ws.getCell(10, advEnd + 1).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
+      ws.getCell(10, advEnd + 1).alignment = { horizontal: 'left', vertical: 'bottom' };
     }
-    for (let r = 4; r <= 8; r++) ws.getRow(r).height = 17;
+    for (let r = 7; r <= 11; r++) ws.getRow(r).height = 16;
 
     // VP1 & VP2 column positions aligned above left & right sub-branch groups
     const leftCenters = subColStarts.slice(0, leftCount).map(s => s + 1);
@@ -11935,60 +12208,68 @@ class ScoreManagementApp {
     const vp2Start = Math.max(vp1End + 2, vp2Center - 2);
     const vp2End = Math.min(totalCols, vp2Center + 2);
 
-    // T-Connector rows 9..10 (President -> VP1 & VP2)
-    ws.getRow(9).height = 14;
-    ws.getRow(10).height = 14;
-    setBorderSide(9, midCol, 'right', MED_SIDE);
+    // T-Connector rows 12..13 (President -> VP1 & VP2)
+    ws.getRow(12).height = 13;
+    ws.getRow(13).height = 13;
+    setBorderSide(12, midCol, 'right', MED_SIDE);
     for (let c = vp1Center + 1; c <= vp2Center; c++) {
-      setBorderSide(9, c, 'bottom', MED_SIDE);
+      setBorderSide(12, c, 'bottom', MED_SIDE);
     }
-    setBorderSide(10, vp1Center, 'right', MED_SIDE);
-    setBorderSide(10, vp2Center, 'right', MED_SIDE);
+    setBorderSide(13, vp1Center, 'right', MED_SIDE);
+    setBorderSide(13, vp2Center, 'right', MED_SIDE);
 
-    // VP1 Box (rows 11..14)
-    ws.mergeCells(11, vp1Start, 12, vp1End);
-    ws.getCell(11, vp1Start).value = 'អនុប្រធានទី១\n( សិស្ស )';
-    ws.getCell(11, vp1Start).font = { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK };
-    ws.getCell(11, vp1Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.mergeCells(13, vp1Start, 14, vp1End);
-    ws.getCell(13, vp1Start).value = dd.vicePresident1Name || '....................';
-    ws.getCell(13, vp1Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.vicePresident1Name, color: TEXT_BLACK };
-    ws.getCell(13, vp1Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    outlineBox(11, vp1Start, 14, vp1End);
+    // VP1 Box (rows 14..17)
+    ws.mergeCells(14, vp1Start, 14, vp1End);
+    ws.getCell(14, vp1Start).value = 'អនុប្រធានសាខាទី១';
+    ws.getCell(14, vp1Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
+    ws.getCell(14, vp1Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(15, vp1Start, 16, vp1End);
+    ws.getCell(15, vp1Start).value = dd.vicePresident1Name || '....................';
+    ws.getCell(15, vp1Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.vicePresident1Name, color: TEXT_BLACK };
+    ws.getCell(15, vp1Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    ws.mergeCells(17, vp1Start, 17, vp1End);
+    ws.getCell(17, vp1Start).value = `Tel: ${dd.vicePresident1Phone || '..................'}`;
+    ws.getCell(17, vp1Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+    ws.getCell(17, vp1Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    outlineBox(14, vp1Start, 17, vp1End);
 
-    // VP2 Box (rows 11..14)
-    ws.mergeCells(11, vp2Start, 12, vp2End);
-    ws.getCell(11, vp2Start).value = 'អនុប្រធានទី២\n( សិស្ស )';
-    ws.getCell(11, vp2Start).font = { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK };
-    ws.getCell(11, vp2Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.mergeCells(13, vp2Start, 14, vp2End);
-    ws.getCell(13, vp2Start).value = dd.vicePresident2Name || '....................';
-    ws.getCell(13, vp2Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.vicePresident2Name, color: TEXT_BLACK };
-    ws.getCell(13, vp2Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    outlineBox(11, vp2Start, 14, vp2End);
-    for (let r = 11; r <= 14; r++) ws.getRow(r).height = 17;
+    // VP2 Box (rows 14..17)
+    ws.mergeCells(14, vp2Start, 14, vp2End);
+    ws.getCell(14, vp2Start).value = 'អនុប្រធានសាខាទី២';
+    ws.getCell(14, vp2Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
+    ws.getCell(14, vp2Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(15, vp2Start, 16, vp2End);
+    ws.getCell(15, vp2Start).value = dd.vicePresident2Name || '....................';
+    ws.getCell(15, vp2Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: !!dd.vicePresident2Name, color: TEXT_BLACK };
+    ws.getCell(15, vp2Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    ws.mergeCells(17, vp2Start, 17, vp2End);
+    ws.getCell(17, vp2Start).value = `Tel: ${dd.vicePresident2Phone || '..................'}`;
+    ws.getCell(17, vp2Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+    ws.getCell(17, vp2Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    outlineBox(14, vp2Start, 17, vp2End);
+    for (let r = 14; r <= 17; r++) ws.getRow(r).height = 16;
 
-    // Sub-branch Connector rows 15..16
-    ws.getRow(15).height = 14;
-    ws.getRow(16).height = 14;
+    // Sub-branch Connector rows 18..19
+    ws.getRow(18).height = 13;
+    ws.getRow(19).height = 13;
     if (leftCenters.length) {
-      setBorderSide(15, vp1Center, 'right', MED_SIDE);
+      setBorderSide(18, vp1Center, 'right', MED_SIDE);
       const lMin = Math.min(vp1Center, ...leftCenters);
       const lMax = Math.max(vp1Center, ...leftCenters);
-      for (let c = lMin + 1; c <= lMax; c++) setBorderSide(15, c, 'bottom', MED_SIDE);
-      leftCenters.forEach(c => setBorderSide(16, c, 'right', MED_SIDE));
+      for (let c = lMin + 1; c <= lMax; c++) setBorderSide(18, c, 'bottom', MED_SIDE);
+      leftCenters.forEach(c => setBorderSide(19, c, 'right', MED_SIDE));
     }
     if (rightCenters.length) {
-      setBorderSide(15, vp2Center, 'right', MED_SIDE);
+      setBorderSide(18, vp2Center, 'right', MED_SIDE);
       const rMin = Math.min(vp2Center, ...rightCenters);
       const rMax = Math.max(vp2Center, ...rightCenters);
-      for (let c = rMin + 1; c <= rMax; c++) setBorderSide(15, c, 'bottom', MED_SIDE);
-      rightCenters.forEach(c => setBorderSide(16, c, 'right', MED_SIDE));
+      for (let c = rMin + 1; c <= rMax; c++) setBorderSide(18, c, 'bottom', MED_SIDE);
+      rightCenters.forEach(c => setBorderSide(19, c, 'right', MED_SIDE));
     }
 
-    // Sub-branch Boxes starting row 17
+    // Sub-branch Boxes starting row 20
     const maxMemCount = Math.max(2, ...subs.map(sb => (sb.members || []).length));
-    const sbStartRow = 17;
+    const sbStartRow = 20;
     const sbEndRow = sbStartRow + 5 + maxMemCount;
 
     for (let i = 0; i < subs.length; i++) {
@@ -11996,7 +12277,7 @@ class ScoreManagementApp {
       const c1 = subColStarts[i];
       const c2 = c1 + 2;
 
-      const writeBoxLine = (r, txt, bold = false, size = 9.5, bottomThin = false) => {
+      const writeBoxLine = (r, txt, bold = false, size = 9, bottomThin = false) => {
         ws.mergeCells(r, c1, r, c2);
         const cell = ws.getCell(r, c1);
         cell.value = txt;
@@ -12007,49 +12288,64 @@ class ScoreManagementApp {
         }
       };
 
-      writeBoxLine(sbStartRow, sb.label || `អនុ.សទី${this.toKhmerNum(i + 1)}`, true, 10, true);
-      writeBoxLine(sbStartRow + 1, 'ប្រធាន', true, 9.5);
-      writeBoxLine(sbStartRow + 2, sb.leaderName || '................', !!sb.leaderName, 9);
-      writeBoxLine(sbStartRow + 3, 'អនុប្រធាន', true, 9.5);
-      writeBoxLine(sbStartRow + 4, sb.deputyName || '................', !!sb.deputyName, 9);
-      writeBoxLine(sbStartRow + 5, 'សមាជិក', true, 9.5);
+      writeBoxLine(sbStartRow, sb.label || `អនុ.សទី${this.toKhmerNum(i + 1)}`, true, 9.5, true);
+      writeBoxLine(sbStartRow + 1, 'ប្រធាន', true, 9);
+      writeBoxLine(sbStartRow + 2, sb.leaderName || '................', !!sb.leaderName, 8.8);
+      writeBoxLine(sbStartRow + 3, 'អនុប្រធាន', true, 9);
+      writeBoxLine(sbStartRow + 4, sb.deputyName || '................', !!sb.deputyName, 8.8);
+      writeBoxLine(sbStartRow + 5, 'សមាជិក', true, 9);
 
       const mems = sb.members || [];
       for (let m = 0; m < maxMemCount; m++) {
         const name = mems[m] || '';
-        writeBoxLine(sbStartRow + 6 + m, name || '................', !!name, 9);
+        writeBoxLine(sbStartRow + 6 + m, name || '................', !!name, 8.8);
       }
       outlineBox(sbStartRow, c1, sbEndRow, c2);
     }
 
     for (let r = sbStartRow; r <= sbEndRow; r++) {
-      ws.getRow(r).height = r === sbStartRow ? 22 : 19;
+      ws.getRow(r).height = r === sbStartRow ? 21 : 17.5;
     }
 
-    // Compact signature row below diagram
+    // Compact signature row below diagram matching school template
     const sigRow = sbEndRow + 2;
     const f = data.filters || {};
-    if (f.showPrincipal) {
-      ws.mergeCells(sigRow, 1, sigRow, Math.min(7, totalCols));
-      ws.getCell(sigRow, 1).value = 'បានឃើញ និងឯកភាព';
-      ws.getCell(sigRow, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+    const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
+    let lunarText = '';
+    try { lunarText = f.showDate ? this.getKhmerLunarDate(signDateVal) : 'ថ្ងៃ…………………ខែ……………ឆ្នាំ………ព.ស…………'; } catch (_) { lunarText = ''; }
+    const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ………ឆ្នាំ២០……';
+
+    if (f.showPrincipal !== false) {
+      ws.mergeCells(sigRow, 1, sigRow, Math.min(9, totalCols));
+      ws.getCell(sigRow, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
+      ws.getCell(sigRow, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
       ws.getCell(sigRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-      ws.mergeCells(sigRow + 1, 1, sigRow + 1, Math.min(7, totalCols));
-      ws.getCell(sigRow + 1, 1).value = 'នាយក/នាយិកាសាលា';
-      ws.getCell(sigRow + 1, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+      ws.mergeCells(sigRow + 1, 1, sigRow + 1, Math.min(9, totalCols));
+      ws.getCell(sigRow + 1, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
+      ws.getCell(sigRow + 1, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
       ws.getCell(sigRow + 1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     }
-    const rightSigStart = Math.max(Math.ceil(totalCols * 0.65), 10);
+    const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
-    ws.getCell(sigRow, rightSigStart).value = 'គ្រូបន្ទុកថ្នាក់';
-    ws.getCell(sigRow, rightSigStart).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
+    ws.getCell(sigRow, rightSigStart).value = lunarText;
+    ws.getCell(sigRow, rightSigStart).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
     ws.getCell(sigRow, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells(sigRow + 1, rightSigStart, sigRow + 1, totalCols);
+    ws.getCell(sigRow + 1, rightSigStart).value = solarText;
+    ws.getCell(sigRow + 1, rightSigStart).font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
+    ws.getCell(sigRow + 1, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells(sigRow + 2, rightSigStart, sigRow + 2, totalCols);
+    ws.getCell(sigRow + 2, rightSigStart).value = 'គ្រូទទួលបន្ទុកថ្នាក់';
+    ws.getCell(sigRow + 2, rightSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 2, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     if (hm.teacherName) {
-      ws.mergeCells(sigRow + 3, rightSigStart, sigRow + 3, totalCols);
-      ws.getCell(sigRow + 3, rightSigStart).value = hm.teacherName;
-      ws.getCell(sigRow + 3, rightSigStart).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
-      ws.getCell(sigRow + 3, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.mergeCells(sigRow + 5, rightSigStart, sigRow + 5, totalCols);
+      ws.getCell(sigRow + 5, rightSigStart).value = hm.teacherName;
+      ws.getCell(sigRow + 5, rightSigStart).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
+      ws.getCell(sigRow + 5, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     }
   }
 
