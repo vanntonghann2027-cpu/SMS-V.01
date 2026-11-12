@@ -9647,6 +9647,20 @@ class ScoreManagementApp {
     return v === 'S' ? '' : v;
   }
 
+  getAttendanceNameFontPt(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return 11;
+    // Combining Khmer marks (virama + vowels/diacritics) do not expand horizontal glyph advance
+    const nonAdvancingCount = (raw.match(/[\u17B7-\u17BD\u17C6\u17C9-\u17D3\u17DD]/g) || []).length;
+    const visualUnits = raw.length - nonAdvancingCount * 0.72;
+    if (visualUnits >= 18) return 6.8;
+    if (visualUnits >= 15.5) return 7.6;
+    if (visualUnits >= 13.5) return 8.4;
+    if (visualUnits >= 11.5) return 9.4;
+    if (visualUnits >= 10) return 10.2;
+    return 11;
+  }
+
   getAttendanceGradeLabel(gradeKey) {
     const labels = {
       ALL: 'គ្រប់កម្រិតថ្នាក់',
@@ -9939,10 +9953,8 @@ class ScoreManagementApp {
       tableRowsHtml += `
         <tr class="att-student-row" data-student-id="${this.escapeReportHtml(sId)}">
           <td style="width: 38px; text-align: center; border: 1px solid #cbd5e1; padding: 4px; font-weight: 600; background: #ffffff; color: #334155; font-size: 0.82rem;">${idx + 1}</td>
-          <td style="width: 160px; min-width: 150px; text-align: left; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; white-space: nowrap; background: #ffffff; font-size: 0.88rem;">
-            ${this.escapeReportHtml(stu.khmerName || '')}
-            ${isFem ? '<span style="font-size: 0.72rem; color: #db2777; background: #fdf2f8; border-radius: 999px; padding: 0 4px; margin-left: 4px;">ស្រី</span>' : ''}
-          </td>
+          <td style="width: 165px; min-width: 155px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; text-align: left; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; white-space: nowrap; background: #ffffff; font-size: 0.88rem;">${this.escapeReportHtml(stu.khmerName || '')}</td>
+          <td style="width: 46px; min-width: 44px; text-align: center; border: 1px solid #cbd5e1; padding: 4px 2px; font-weight: 500; background: #ffffff; color: ${isFem ? '#db2777' : '#334155'}; font-size: 0.82rem; white-space: nowrap;">${this.escapeReportHtml(stu.gender || '')}</td>
           ${dayCells}
           <td class="cnt-c" style="width: 32px; text-align: center; border: 1px solid #cbd5e1; padding: 4px 2px; font-weight: 700; color: #1d4ed8; background: #ffffff; font-size: 0.85rem;">${cCount}</td>
           <td class="cnt-a" style="width: 36px; text-align: center; border: 1px solid #cbd5e1; padding: 4px 2px; font-weight: 700; color: #dc2626; background: #ffffff; font-size: 0.85rem;">${aCount}</td>
@@ -10056,14 +10068,15 @@ class ScoreManagementApp {
             <thead style="position: sticky; top: 0; z-index: 5; box-shadow: 0 1px 2px rgba(0,0,0,0.08);">
               <!-- Header Row 1 -->
               <tr>
-                <th colspan="2" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 4px; font-size: 0.86rem;">ថ្ងៃទី</th>
+                <th colspan="3" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 4px; font-size: 0.86rem;">ថ្ងៃទី</th>
                 ${dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 3px 2px; font-size: 0.82rem;">${di.day}</th>`).join('')}
                 <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 4px; font-size: 0.86rem;">សរុប</th>
               </tr>
               <!-- Header Row 2 -->
               <tr>
                 <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 3px 2px; font-size: 0.82rem; width: 38px;">ល.រ</th>
-                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 3px 8px; font-size: 0.86rem; width: 160px; text-align: center;">ថ្ងៃ</th>
+                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 3px 8px; font-size: 0.86rem; width: 165px; text-align: center;">ថ្ងៃ</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 3px 4px; font-size: 0.82rem; width: 46px; text-align: center;">ភេទ</th>
                 ${dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 0.8rem; width: 24px;">${di.dayName}</th>`).join('')}
                 <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; font-size: 0.82rem; width: 32px; padding: 2px 3px;">ច្ប</th>
                 <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; font-size: 0.78rem; width: 36px; padding: 2px 3px;">អ/ច្ប</th>
@@ -10082,7 +10095,7 @@ class ScoreManagementApp {
             បញ្ឈប់បញ្ជីត្រឹមខែនេះចំនួន: <strong>${classStudents.length}</strong> នាក់ / ស្រី <strong>${femaleCount}</strong> នាក់
           </div>
           <div style="font-size: 0.84rem; color: #64748b; font-style: italic;">
-            ${this.escapeReportHtml(rec.location || 'ស្រីស្នំ')} ថ្ងៃទី..........ខែ..........ឆ្នាំ២០២... • គ្រូទទួលបន្ទុក៖ <strong>${this.escapeReportHtml(rec.teacherName || '(មិនទាន់កំណត់)')}</strong>
+            ${this.escapeReportHtml(rec.location || 'ស្រីស្នំ')} ថ្ងៃទី..........ខែ..........ឆ្នាំ២០២... • គ្រូបន្ទុកថ្នាក់៖ <strong>${this.escapeReportHtml(rec.teacherName || '(មិនទាន់កំណត់)')}</strong>
           </div>
         </div>
       </div>
@@ -10354,7 +10367,7 @@ class ScoreManagementApp {
       location: firstPage.location,
       teacherName: firstPage.teacherName,
       filters: f,
-      columns: ['ល.រ', 'ឈ្មោះសិស្ស', ...dayInfoList.map(di => String(di.day)), 'ច្ប', 'អ/ច្ប', 'សរុប'],
+      columns: ['ល.រ', 'ឈ្មោះសិស្ស', 'ភេទ', ...dayInfoList.map(di => String(di.day)), 'ច្ប', 'អ/ច្ប', 'សរុប'],
       rows: []
     };
   }
@@ -10372,8 +10385,8 @@ class ScoreManagementApp {
     return `
       <!-- Official Kingdom Motto Header (Compact Portrait) -->
       <div style="text-align: center; margin-bottom: 1px;">
-        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11.5pt; line-height: 1.35; color: #000000;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.35; color: #000000;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 13pt; line-height: 1.35; color: #000000;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.35; color: #000000;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
         <div style="line-height: 1; margin-top: 1px;">
           <img class="doc-divider-img" src="${dividerUri}" width="80" height="11" style="height: 10px; width: auto; max-width: 145px; object-fit: contain;" alt="divider">
         </div>
@@ -10385,10 +10398,10 @@ class ScoreManagementApp {
           <td style="border: none; text-align: left; padding: 0; vertical-align: top;">
             <table class="no-border-tbl" style="width: auto; border-collapse: collapse; border: none;">
               <tr style="border: none;">
-                <td style="border: none; padding: 0; text-align: left; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9pt; line-height: 1.35; color: #000000;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</td>
+                <td style="border: none; padding: 0; text-align: left; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.32; color: #000000;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</td>
               </tr>
               <tr style="border: none;">
-                <td style="border: none; padding: 0; text-align: center; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9pt; line-height: 1.35; color: #000000;">វិទ្យាល័យ ២៨ មករា</td>
+                <td style="border: none; padding: 0; text-align: center; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.32; color: #000000;">វិទ្យាល័យ ២៨ មករា</td>
               </tr>
               <tr style="border: none;">
                 <td style="border: none; padding: 1px 0 0 0; text-align: center; line-height: 1;">
@@ -10401,11 +10414,11 @@ class ScoreManagementApp {
       </table>
 
       <!-- Centered Sheet Title -->
-      <div style="text-align: center; margin-bottom: 5px;">
-        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11.5pt; line-height: 1.35; color: #000000;">
+      <div style="text-align: center; margin-bottom: 4px;">
+        <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.32; color: #000000;">
           សម្រង់អវត្តមានសិស្សថ្នាក់ទី${esc(pageData.className || '')}
         </div>
-        <div style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 8.5pt; margin-top: 1px; color: #000000;">
+        <div style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 11pt; line-height: 1.32; margin-top: 1px; color: #000000;">
           ប្រចាំខែ ${esc(monthKhName)}  •  ឆ្នាំ ${esc(yearDisplay)}${esc(acYearDisplay)}
         </div>
       </div>
@@ -10420,12 +10433,13 @@ class ScoreManagementApp {
 
     const colgroupHtml = `
       <colgroup>
-        <col style="width: 18px;">
-        <col style="width: 104px;">
-        ${data.dayInfoList.map(() => '<col>').join('')}
         <col style="width: 22px;">
-        <col style="width: 27px;">
-        <col style="width: 25px;">
+        <col style="width: 106px;">
+        <col style="width: 32px;">
+        ${data.dayInfoList.map(() => '<col>').join('')}
+        <col style="width: 26px;">
+        <col style="width: 35px;">
+        <col style="width: 31px;">
       </colgroup>
     `;
 
@@ -10452,37 +10466,41 @@ class ScoreManagementApp {
           if (val === 'ច' || val === 'ច្ប') colorStyle = 'color: #1d4ed8; font-weight: bold;';
           else if (val === 'អ' || val === 'អ/ច្ប') colorStyle = 'color: #dc2626; font-weight: bold;';
 
-          return `<td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; font-size: 7pt; line-height: 1.18; ${bg} ${colorStyle}">${esc(val)}</td>`;
+          return `<td style="border: 1px solid #000000; padding: 1px 0; text-align: center; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.3px; ${bg} ${colorStyle}">${esc(val)}</td>`;
         }).join('');
 
         const cDisplay = isBlank ? '' : String(cCount);
         const aDisplay = isBlank ? '' : String(aCount);
         const totDisplay = isBlank ? '' : String(cCount + aCount);
+        const nameFontPt = this.getAttendanceNameFontPt(stu.khmerName || '');
 
         return `
           <tr>
-            <td style="border: 1px solid #000000; padding: 1.5px 1px; text-align: center; font-size: 7.2pt; line-height: 1.18; background-color: #ffffff;">${idx + 1}</td>
-            <td style="border: 1px solid #000000; padding: 1.5px 3px; text-align: left; font-size: 7.2pt; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background-color: #ffffff;">${esc(stu.khmerName || '')}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 1px; text-align: center; font-size: 11pt; line-height: 1.2; white-space: nowrap; background-color: #ffffff;">${idx + 1}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 3px; text-align: left; font-size: ${nameFontPt}pt; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background-color: #ffffff;">${esc(stu.khmerName || '')}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; font-size: 11pt; line-height: 1.2; white-space: nowrap; background-color: #ffffff;">${esc(stu.gender || '')}</td>
             ${dayTds}
-            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #1d4ed8; font-weight: bold; font-size: 7.2pt; line-height: 1.18; background-color: #ffffff;">${cDisplay}</td>
-            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #dc2626; font-weight: bold; font-size: 7.2pt; line-height: 1.18; background-color: #ffffff;">${aDisplay}</td>
-            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #dc2626; font-weight: bold; font-size: 7.2pt; line-height: 1.18; background-color: #fef08a;">${totDisplay}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #1d4ed8; font-weight: bold; font-size: 11pt; line-height: 1.2; white-space: nowrap; background-color: #ffffff;">${cDisplay}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #dc2626; font-weight: bold; font-size: 11pt; line-height: 1.2; white-space: nowrap; background-color: #ffffff;">${aDisplay}</td>
+            <td style="border: 1px solid #000000; padding: 1.5px 0; text-align: center; color: #dc2626; font-weight: bold; font-size: 11pt; line-height: 1.2; white-space: nowrap; background-color: #fef08a;">${totDisplay}</td>
           </tr>
         `;
       }).join('');
 
       const loc = page.location || data.location || 'ស្រីស្នំ';
-      let dateLinesHtml = `<div>${esc(loc)} ថ្ងៃទី..........ខែ..........ឆ្នាំ២០២...</div>`;
+      let lunarLine = 'ថ្ងៃ............ខែ............ឆ្នាំ............ព.ស............';
+      let solarLine = `${loc} ថ្ងៃទី..........ខែ..........ឆ្នាំ២០២...`;
       if (f.showDate && f.signDate) {
-        let lunarText = '';
-        let solarText = '';
-        try { lunarText = this.getKhmerLunarDate(f.signDate) || ''; } catch (_) { lunarText = ''; }
-        try { solarText = this.formatKhmerDocSolarDate(f.signDate, loc) || ''; } catch (_) { solarText = ''; }
-        if (lunarText || solarText) {
-          dateLinesHtml = `${lunarText ? `<div>${esc(lunarText)}</div>` : ''}${solarText ? `<div>${esc(solarText)}</div>` : ''}`;
-        }
+        try {
+          const l = this.getKhmerLunarDate(f.signDate);
+          if (l) lunarLine = l;
+        } catch (_) {}
+        try {
+          const s = this.formatKhmerDocSolarDate(f.signDate, loc);
+          if (s) solarLine = s;
+        } catch (_) {}
       }
-      const showPrincipal = !!f.showPrincipal;
+      const dateLinesHtml = `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>`;
       const teacherName = page.teacherName || '';
       const femaleNum = Number(page.femaleCount) || 0;
       const pageWrapStyle = (!isLast && !forWord)
@@ -10493,23 +10511,24 @@ class ScoreManagementApp {
         <div class="attendance-report-table-wrap att-page-sep" style="${pageWrapStyle}">
           ${headerHtml}
 
-          <table class="att-print-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 7pt; text-align: center; border: 1.2px solid #000000;">
+          <table class="att-print-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 11pt; text-align: center; border: 1.2px solid #000000;">
             ${colgroupHtml}
             <thead>
               <!-- Header Row 1 -->
               <tr>
-                <th colspan="2" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px; font-size: 8pt;">ថ្ងៃទី</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7pt;">${di.day}</th>`).join('')}
-                <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.5pt;">សរុប</th>
+                <th colspan="3" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ថ្ងៃទី</th>
+                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.35px;">${di.day}</th>`).join('')}
+                <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
               </tr>
               <!-- Header Row 2 -->
               <tr>
-                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 6.8pt;">ល.រ</th>
-                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 4px; font-size: 7.8pt; text-align: center;">ថ្ងៃ</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 6.8pt;">${esc(di.dayName)}</th>`).join('')}
-                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 6.8pt;">ច្ប</th>
-                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 6.4pt;">អ/ច្ប</th>
-                <th style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 6.8pt;">សរុប</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ល.រ</th>
+                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 4px; font-size: 11pt; line-height: 1.2; white-space: nowrap; text-align: center;">ថ្ងៃ</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ភេទ</th>
+                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.35px;">${esc(di.dayName)}</th>`).join('')}
+                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ច្ប</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.3px;">អ/ច្ប</th>
+                <th style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
               </tr>
             </thead>
             <tbody>
@@ -10520,26 +10539,24 @@ class ScoreManagementApp {
           <!-- Bottom Stop Line & Signature Block -->
           <table class="no-border-tbl" style="width: 100%; border-collapse: collapse; border: none; margin-top: 6px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
             <tr style="border: none;">
-              <td style="border: none; text-align: left; vertical-align: top; width: 55%; padding: 0;">
+              <td style="border: none; text-align: left; vertical-align: top; width: 52%; padding: 0; font-size: 11pt; line-height: 1.4;">
                 <table style="width: auto; border-collapse: collapse; border: 1px solid #000000; background: #ffffff;">
                   <tr>
-                    <td style="border: 1px solid #000000; padding: 3px 10px; font-weight: bold; font-size: 8.2pt; text-align: left;">
+                    <td style="border: 1px solid #000000; padding: 3px 10px; font-weight: bold; font-size: 11pt; text-align: left;">
                       បញ្ឈប់បញ្ជីត្រឹមខែនេះចំនួន: ${pageStudents.length.toString().padStart(2, '0')} នាក់ / ស្រី ${femaleNum.toString().padStart(2, '0')} នាក់
                     </td>
                   </tr>
                 </table>
-                ${showPrincipal ? `
-                  <div style="margin-top: 8px; margin-left: 18px; text-align: center; width: 200px; font-size: 8.5pt; line-height: 1.45;">
-                    <div>បានឃើញ និងឯកភាព</div>
-                    <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9pt;">នាយកសាលា</div>
-                  </div>
-                ` : ''}
+                <div style="padding-top: 66pt; margin-left: 16px; text-align: center; width: 220px; font-size: 11pt; line-height: 1.45;">
+                  <div>បានឃើញ និង ឯកភាព</div>
+                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; margin-top: 2px;">នាយកសាលា</div>
+                </div>
               </td>
-              <td style="border: none; text-align: center; vertical-align: top; width: 45%; padding: 0; font-size: 8.5pt; line-height: 1.45;">
+              <td style="border: none; text-align: center; vertical-align: top; width: 48%; padding: 0; font-size: 11pt; line-height: 1.45;">
                 ${dateLinesHtml}
-                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9pt; margin-top: 2px;">គ្រូទទួលបន្ទុក</div>
-                <div style="height: 34px;"></div>
-                ${teacherName ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9pt;">${esc(teacherName)}</div>` : ''}
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; margin-top: 2px;">គ្រូបន្ទុកថ្នាក់</div>
+                <div style="height: 36pt;"></div>
+                ${teacherName ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt;">${esc(teacherName)}</div>` : ''}
               </td>
             </tr>
           </table>
@@ -10621,37 +10638,38 @@ class ScoreManagementApp {
       });
 
       const daysCount = data.daysCount;
-      const totalCols = 5 + daysCount;
+      const totalCols = 6 + daysCount;
       const lastColLetter = getColLetter(totalCols);
-      const colCDaysEnd = getColLetter(2 + daysCount);
-      const colC = getColLetter(3 + daysCount);
-      const colA = getColLetter(4 + daysCount);
-      const colTotal = getColLetter(5 + daysCount);
+      const colCDaysEnd = getColLetter(3 + daysCount);
+      const colC = getColLetter(4 + daysCount);
+      const colA = getColLetter(5 + daysCount);
+      const colTotal = getColLetter(6 + daysCount);
 
-      // Compact Column Widths for A4 Portrait Fit
-      ws.getColumn(1).width = 4.0;
-      ws.getColumn(2).width = 18.0;
+      // Compact Column Widths for A4 Portrait Fit (including ភេទ column)
+      ws.getColumn(1).width = 4.2;
+      ws.getColumn(2).width = 20.0;
+      ws.getColumn(3).width = 5.5;
       for (let d = 1; d <= daysCount; d++) {
-        ws.getColumn(2 + d).width = 3.1;
+        ws.getColumn(3 + d).width = 3.3;
       }
-      ws.getColumn(3 + daysCount).width = 4.2;
-      ws.getColumn(4 + daysCount).width = 5.0;
-      ws.getColumn(5 + daysCount).width = 5.5;
+      ws.getColumn(4 + daysCount).width = 4.6;
+      ws.getColumn(5 + daysCount).width = 5.8;
+      ws.getColumn(6 + daysCount).width = 5.8;
 
-      // Row 1-3: Official Kingdom Motto Header (Centered)
+      // Row 1-3: Official Kingdom Motto Header (Centered - Keep Motto 13pt / 11pt)
       ws.mergeCells(`A1:${lastColLetter}1`);
       const kingdomCell = ws.getCell('A1');
       kingdomCell.value = 'ព្រះរាជាណាចក្រកម្ពុជា';
-      kingdomCell.font = { name: FONT_MUOL, size: 11.5, color: { argb: 'FF000000' } };
+      kingdomCell.font = { name: FONT_MUOL, size: 13, color: { argb: 'FF000000' } };
       kingdomCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(1).height = 20;
+      ws.getRow(1).height = 22;
 
       ws.mergeCells(`A2:${lastColLetter}2`);
       const mottoCell = ws.getCell('A2');
       mottoCell.value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
-      mottoCell.font = { name: FONT_MUOL, size: 10, color: { argb: 'FF000000' } };
+      mottoCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
       mottoCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(2).height = 18;
+      ws.getRow(2).height = 20;
 
       ws.getRow(3).height = 12;
       if (dividerImgId !== null) {
@@ -10662,25 +10680,25 @@ class ScoreManagementApp {
       }
 
       // Row 4-6: Left Ministry & School Header
-      const leftHdrEndCol = getColLetter(Math.min(totalCols, 10));
+      const leftHdrEndCol = getColLetter(Math.min(totalCols, 12));
       ws.mergeCells(`A4:${leftHdrEndCol}4`);
       const minCell = ws.getCell('A4');
       minCell.value = 'មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប';
-      minCell.font = { name: FONT_MUOL, size: 9, color: { argb: 'FF000000' } };
+      minCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
       minCell.alignment = { horizontal: 'left', vertical: 'middle' };
-      ws.getRow(4).height = 17;
+      ws.getRow(4).height = 19;
 
       ws.mergeCells(`A5:${leftHdrEndCol}5`);
       const schCell = ws.getCell('A5');
       schCell.value = 'វិទ្យាល័យ ២៨ មករា';
-      schCell.font = { name: FONT_MUOL, size: 9, color: { argb: 'FF000000' } };
+      schCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
       schCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(5).height = 17;
+      ws.getRow(5).height = 19;
 
       ws.getRow(6).height = 11;
       if (dividerImgId !== null) {
         ws.addImage(dividerImgId, {
-          tl: { col: 1.3, row: 5.05 },
+          tl: { col: 1.5, row: 5.05 },
           ext: { width: 110, height: 9 }
         });
       }
@@ -10689,82 +10707,88 @@ class ScoreManagementApp {
       ws.mergeCells(`A7:${lastColLetter}7`);
       const titleCell = ws.getCell('A7');
       titleCell.value = `សម្រង់អវត្តមានសិស្សថ្នាក់ទី${clsName}`;
-      titleCell.font = { name: FONT_MUOL, size: 11.5, color: { argb: 'FF000000' } };
+      titleCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
       titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
       ws.getRow(7).height = 22;
 
       ws.mergeCells(`A8:${lastColLetter}8`);
       const subCell = ws.getCell('A8');
       subCell.value = `ប្រចាំខែ ${monthKhName}  •  ឆ្នាំ ${this.toKhmerNum(data.year)}${acYearDisplay}`;
-      subCell.font = { name: FONT_SIEMREAP, size: 8.5, color: { argb: 'FF000000' } };
+      subCell.font = { name: FONT_SIEMREAP, size: 11, color: { argb: 'FF000000' } };
       subCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      ws.getRow(8).height = 16;
+      ws.getRow(8).height = 18;
 
-      // Row 9 (Header Row 1): ថ្ងៃទី (A9:B9), Day numbers 1..daysCount, សរុប (over 3 right cols)
+      // Row 9 (Header Row 1): ថ្ងៃទី (A9:C9), Day numbers 1..daysCount, សរុប (over 3 right cols)
       const hdrRow1 = 9;
       const hdrRow2 = 10;
-      ws.getRow(hdrRow1).height = 18;
-      ws.getRow(hdrRow2).height = 18;
+      ws.getRow(hdrRow1).height = 20;
+      ws.getRow(hdrRow2).height = 20;
 
-      ws.mergeCells(`A${hdrRow1}:B${hdrRow1}`);
+      ws.mergeCells(`A${hdrRow1}:C${hdrRow1}`);
       const dayHeadCell = ws.getCell(`A${hdrRow1}`);
       dayHeadCell.value = 'ថ្ងៃទី';
-      dayHeadCell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FF000000' } };
+      dayHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
       dayHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFACC15' } };
       dayHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       for (let d = 1; d <= daysCount; d++) {
-        const cell = ws.getCell(hdrRow1, 2 + d);
+        const cell = ws.getCell(hdrRow1, 3 + d);
         cell.value = d;
-        cell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF000000' } };
+        cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFACC15' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       }
 
-      ws.mergeCells(hdrRow1, 3 + daysCount, hdrRow1, 5 + daysCount);
+      ws.mergeCells(hdrRow1, 4 + daysCount, hdrRow1, 6 + daysCount);
       const totHeadCell = ws.getCell(`${colC}${hdrRow1}`);
       totHeadCell.value = 'សរុប';
-      totHeadCell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FFDC2626' } };
+      totHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
       totHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
       totHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-      // Row 10 (Header Row 2): ល.រ, ថ្ងៃ, Khmer day names, ច្ប, អ/ច្ប, សរុប
+      // Row 10 (Header Row 2): ល.រ, ថ្ងៃ, ភេទ, Khmer day names, ច្ប, អ/ច្ប, សរុប
       const noHeadCell = ws.getCell(`A${hdrRow2}`);
       noHeadCell.value = 'ល.រ';
-      noHeadCell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF000000' } };
+      noHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
       noHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       noHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const dowHeadCell = ws.getCell(`B${hdrRow2}`);
       dowHeadCell.value = 'ថ្ងៃ';
-      dowHeadCell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FF1D4ED8' } };
+      dowHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
       dowHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       dowHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
+      const genderHeadCell = ws.getCell(`C${hdrRow2}`);
+      genderHeadCell.value = 'ភេទ';
+      genderHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
+      genderHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
+      genderHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
       for (let d = 1; d <= daysCount; d++) {
         const di = data.dayInfoList[d - 1];
-        const cell = ws.getCell(hdrRow2, 2 + d);
+        const cell = ws.getCell(hdrRow2, 3 + d);
         cell.value = di ? di.dayName : '';
-        cell.font = { name: FONT_SIEMREAP, size: 7.5, bold: true, color: { argb: 'FF000000' } };
+        cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: (di && di.isSunday) ? 'FFFEF08A' : 'FFBBF7D0' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       }
 
       const cHeadCell = ws.getCell(`${colC}${hdrRow2}`);
       cHeadCell.value = 'ច្ប';
-      cHeadCell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF1D4ED8' } };
+      cHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
       cHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       cHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const aHeadCell = ws.getCell(`${colA}${hdrRow2}`);
       aHeadCell.value = 'អ/ច្ប';
-      aHeadCell.font = { name: FONT_SIEMREAP, size: 7.5, bold: true, color: { argb: 'FF000000' } };
+      aHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
       aHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       aHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const totSubHeadCell = ws.getCell(`${colTotal}${hdrRow2}`);
       totSubHeadCell.value = 'សរុប';
-      totSubHeadCell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FFDC2626' } };
+      totSubHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
       totSubHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
       totSubHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
@@ -10774,35 +10798,40 @@ class ScoreManagementApp {
       const startDataRow = hdrRow2 + 1;
       pageStudents.forEach((stu, idx) => {
         const rNum = startDataRow + idx;
-        ws.getRow(rNum).height = 16;
+        ws.getRow(rNum).height = 18.5;
         const sId = String(stu.id || '').trim();
         const stuRec = (pageRec.records && pageRec.records[sId]) || {};
 
         const cellNo = ws.getCell(rNum, 1);
         cellNo.value = idx + 1;
         cellNo.alignment = { horizontal: 'center', vertical: 'middle' };
-        cellNo.font = { name: FONT_SIEMREAP, size: 8 };
+        cellNo.font = { name: FONT_SIEMREAP, size: 11 };
 
         const cellName = ws.getCell(rNum, 2);
         cellName.value = stu.khmerName || '';
-        cellName.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
-        cellName.font = { name: FONT_SIEMREAP, size: 8.5 };
+        cellName.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, shrinkToFit: true };
+        cellName.font = { name: FONT_SIEMREAP, size: this.getAttendanceNameFontPt(stu.khmerName || '') };
+
+        const cellGender = ws.getCell(rNum, 3);
+        cellGender.value = stu.gender || '';
+        cellGender.alignment = { horizontal: 'center', vertical: 'middle' };
+        cellGender.font = { name: FONT_SIEMREAP, size: 11 };
 
         for (let d = 1; d <= daysCount; d++) {
           const di = data.dayInfoList[d - 1];
           const val = isBlank ? '' : this.normalizeAttendanceCellMark(stuRec[d]);
-          const cell = ws.getCell(rNum, 2 + d);
+          const cell = ws.getCell(rNum, 3 + d);
           cell.value = val;
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
           if (di && di.isSunday) {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
           }
           if (val === 'ច' || val === 'ច្ប') {
-            cell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF1D4ED8' } };
+            cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
           } else if (val === 'អ' || val === 'អ/ច្ប') {
-            cell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FFDC2626' } };
+            cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
           } else {
-            cell.font = { name: FONT_SIEMREAP, size: 8 };
+            cell.font = { name: FONT_SIEMREAP, size: 11 };
           }
         }
 
@@ -10810,20 +10839,20 @@ class ScoreManagementApp {
         if (isBlank) {
           cellC.value = '';
         } else {
-          cellC.value = { formula: `COUNTIF(C${rNum}:${colCDaysEnd}${rNum}, "ច*")` };
+          cellC.value = { formula: `COUNTIF(D${rNum}:${colCDaysEnd}${rNum}, "ច*")` };
           cellC.numFmt = '0';
         }
-        cellC.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF1D4ED8' } };
+        cellC.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
         cellC.alignment = { horizontal: 'center', vertical: 'middle' };
 
         const cellA = ws.getCell(`${colA}${rNum}`);
         if (isBlank) {
           cellA.value = '';
         } else {
-          cellA.value = { formula: `COUNTIF(C${rNum}:${colCDaysEnd}${rNum}, "អ*")` };
+          cellA.value = { formula: `COUNTIF(D${rNum}:${colCDaysEnd}${rNum}, "អ*")` };
           cellA.numFmt = '0';
         }
-        cellA.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FFDC2626' } };
+        cellA.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
         cellA.alignment = { horizontal: 'center', vertical: 'middle' };
 
         const cellTot = ws.getCell(`${colTotal}${rNum}`);
@@ -10833,7 +10862,7 @@ class ScoreManagementApp {
           cellTot.value = { formula: `SUM(${colC}${rNum}:${colA}${rNum})` };
           cellTot.numFmt = '0';
         }
-        cellTot.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FFDC2626' } };
+        cellTot.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
         cellTot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
         cellTot.alignment = { horizontal: 'center', vertical: 'middle' };
       });
@@ -10852,67 +10881,74 @@ class ScoreManagementApp {
       const loc = page.location || data.location || 'ស្រីស្នំ';
       const femaleNum = Number(page.femaleCount) || 0;
       const footerRow1 = endDataRow + 2;
-      ws.mergeCells(`A${footerRow1}:G${footerRow1}`);
+      ws.getRow(footerRow1).height = 20;
+      ws.mergeCells(`A${footerRow1}:I${footerRow1}`);
       const stopCell = ws.getCell(`A${footerRow1}`);
       stopCell.value = `បញ្ឈប់បញ្ជីត្រឹមខែនេះចំនួន: ${pageStudents.length.toString().padStart(2, '0')} នាក់ / ស្រី ${femaleNum.toString().padStart(2, '0')} នាក់`;
-      stopCell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true };
-      for (let c = 1; c <= 7; c++) {
+      stopCell.font = { name: FONT_SIEMREAP, size: 11, bold: true };
+      for (let c = 1; c <= 9; c++) {
         ws.getCell(footerRow1, c).border = thinBorder;
       }
       stopCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-      const sigColStart = getColLetter(Math.max(1, totalCols - 10));
+      const sigColStart = getColLetter(Math.max(10, totalCols - 10));
+      let lunarDisplayText = 'ថ្ងៃ............ខែ............ឆ្នាំ............ព.ស............';
       let dateDisplayText = `${loc} ថ្ងៃទី..........ខែ..........ឆ្នាំ២០២...`;
-      let sigStartRow = footerRow1;
       if (f.showDate && f.signDate) {
-        let lunarText = '';
-        let solarText = '';
-        try { lunarText = this.getKhmerLunarDate(f.signDate) || ''; } catch (_) { lunarText = ''; }
-        try { solarText = this.formatKhmerDocSolarDate(f.signDate, loc) || ''; } catch (_) { solarText = ''; }
-        if (lunarText) {
-          ws.mergeCells(`${sigColStart}${footerRow1}:${lastColLetter}${footerRow1}`);
-          const lCell = ws.getCell(`${sigColStart}${footerRow1}`);
-          lCell.value = lunarText;
-          lCell.font = { name: FONT_SIEMREAP, size: 8.5 };
-          lCell.alignment = { horizontal: 'center', vertical: 'middle' };
-          sigStartRow = footerRow1 + 1;
-        }
-        if (solarText) dateDisplayText = solarText;
+        try {
+          const l = this.getKhmerLunarDate(f.signDate);
+          if (l) lunarDisplayText = l;
+        } catch (_) {}
+        try {
+          const s = this.formatKhmerDocSolarDate(f.signDate, loc);
+          if (s) dateDisplayText = s;
+        } catch (_) {}
       }
 
-      ws.mergeCells(`${sigColStart}${sigStartRow}:${lastColLetter}${sigStartRow}`);
-      const dateCell = ws.getCell(`${sigColStart}${sigStartRow}`);
+      ws.mergeCells(`${sigColStart}${footerRow1}:${lastColLetter}${footerRow1}`);
+      const lCell = ws.getCell(`${sigColStart}${footerRow1}`);
+      lCell.value = lunarDisplayText;
+      lCell.font = { name: FONT_SIEMREAP, size: 11 };
+      lCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+      const footerRowSolar = footerRow1 + 1;
+      ws.getRow(footerRowSolar).height = 19;
+      ws.mergeCells(`${sigColStart}${footerRowSolar}:${lastColLetter}${footerRowSolar}`);
+      const dateCell = ws.getCell(`${sigColStart}${footerRowSolar}`);
       dateCell.value = dateDisplayText;
-      dateCell.font = { name: FONT_SIEMREAP, size: 8.5 };
+      dateCell.font = { name: FONT_SIEMREAP, size: 11 };
       dateCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-      const footerRowRole = sigStartRow + 1;
+      const footerRowRole = footerRow1 + 2;
+      ws.getRow(footerRowRole).height = 20;
       ws.mergeCells(`${sigColStart}${footerRowRole}:${lastColLetter}${footerRowRole}`);
       const roleCell = ws.getCell(`${sigColStart}${footerRowRole}`);
-      roleCell.value = 'គ្រូទទួលបន្ទុក';
-      roleCell.font = { name: FONT_MUOL, size: 8.5, color: { argb: 'FF000000' } };
+      roleCell.value = 'គ្រូបន្ទុកថ្នាក់';
+      roleCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
       roleCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-      if (f.showPrincipal) {
-        ws.mergeCells(`B${footerRowRole}:G${footerRowRole}`);
-        const pSeen = ws.getCell(`B${footerRowRole}`);
-        pSeen.value = 'បានឃើញ និងឯកភាព';
-        pSeen.font = { name: FONT_SIEMREAP, size: 8.5 };
-        pSeen.alignment = { horizontal: 'center', vertical: 'middle' };
+      // Principal signature placed 3 rows below គ្រូបន្ទុកថ្នាក់
+      const footerRowPrincipal = footerRowRole + 3;
+      ws.getRow(footerRowPrincipal).height = 19;
+      ws.mergeCells(`B${footerRowPrincipal}:I${footerRowPrincipal}`);
+      const pSeen = ws.getCell(`B${footerRowPrincipal}`);
+      pSeen.value = 'បានឃើញ និង ឯកភាព';
+      pSeen.font = { name: FONT_SIEMREAP, size: 11 };
+      pSeen.alignment = { horizontal: 'center', vertical: 'middle' };
 
-        ws.mergeCells(`B${footerRowRole + 1}:G${footerRowRole + 1}`);
-        const pTitle = ws.getCell(`B${footerRowRole + 1}`);
-        pTitle.value = 'នាយកសាលា';
-        pTitle.font = { name: FONT_MUOL, size: 8.5, color: { argb: 'FF000000' } };
-        pTitle.alignment = { horizontal: 'center', vertical: 'middle' };
-      }
+      ws.getRow(footerRowPrincipal + 1).height = 20;
+      ws.mergeCells(`B${footerRowPrincipal + 1}:I${footerRowPrincipal + 1}`);
+      const pTitle = ws.getCell(`B${footerRowPrincipal + 1}`);
+      pTitle.value = 'នាយកសាលា';
+      pTitle.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
+      pTitle.alignment = { horizontal: 'center', vertical: 'middle' };
 
       if (page.teacherName) {
         const footerRowTeacher = footerRowRole + 3;
         ws.mergeCells(`${sigColStart}${footerRowTeacher}:${lastColLetter}${footerRowTeacher}`);
         const tNameCell = ws.getCell(`${sigColStart}${footerRowTeacher}`);
         tNameCell.value = page.teacherName;
-        tNameCell.font = { name: FONT_MUOL, size: 8.5, color: { argb: 'FF000000' } };
+        tNameCell.font = { name: FONT_MUOL, size: 11, color: { argb: 'FF000000' } };
         tNameCell.alignment = { horizontal: 'center', vertical: 'middle' };
       }
     });
@@ -10962,12 +10998,12 @@ class ScoreManagementApp {
     @page Section1 {
       size: 210mm 297mm;
       mso-page-orientation: portrait;
-      margin: 0.25in 0.22in 0.25in 0.22in;
+      margin: 0.22in 0.2in 0.22in 0.2in;
       mso-header-margin: 0.15in;
       mso-footer-margin: 0.15in;
     }
     div.Section1 { page: Section1; }
-    body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 7.2pt; color: #000000; }
+    body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 11pt; color: #000000; }
     .att-print-table { border-collapse: collapse; width: 100%; table-layout: fixed; text-align: center; }
     .att-print-table th, .att-print-table td { border: 1px solid #000000; }
     .no-border-tbl, .no-border-tbl td, .no-border-tbl th { border: none !important; }
@@ -13433,6 +13469,8 @@ class ScoreManagementApp {
         @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: ${data.isMonthlyAttendance ? '6mm 6mm' : '8mm 8mm'}; }
         .att-page-sep { page-break-after: always; }
         .att-page-sep:last-child { page-break-after: auto; }
+        .att-print-table thead { display: table-header-group; }
+        .att-print-table tr { page-break-inside: avoid; break-inside: avoid; }
         @media print {
           .att-page-sep { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         }
