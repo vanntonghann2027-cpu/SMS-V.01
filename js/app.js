@@ -6935,7 +6935,7 @@ class ScoreManagementApp {
           {
             key: 'class_branch_committee',
             label: 'គណៈកម្មាធិការសាខាថ្នាក់',
-            desc: 'រចនាសម្ព័ន្ធ និងបញ្ជីរាយនាមគណៈកម្មាធិការសាខាថ្នាក់ (ទីប្រឹក្សា, ប្រធាន, អនុប្រធានទី១-២, អនុ.សទី១-៦)',
+            desc: 'រចនាសម្ព័ន្ធ និងបញ្ជីរាយនាមគណៈកម្មាធិការសាខាថ្នាក់ (ទីប្រឹក្សា, ប្រធាន, អនុប្រធានទី១-២, អនុសាខាទី១-៦)',
             options: [
               { v: 'diagram', label: 'ទម្រង់ដ្យាក្រាមរចនាសម្ព័ន្ធ', hint: 'ដ្យាក្រាមរចនាសម្ព័ន្ធគណៈកម្មាធិការតាមគម្រូផ្លូវការ' },
               { v: 'table', label: 'ទម្រង់បញ្ជីរាយនាម (តារាង)', hint: 'តារាងបញ្ជីរាយនាម ភេទ ថ្ងៃកំណើត តួនាទី និងលេខទូរស័ព្ទ' }
@@ -8368,7 +8368,8 @@ class ScoreManagementApp {
       rec.subBranches = this.getHomeroomDefaultSubBranches(6);
     } else {
       rec.subBranches.forEach((sb, i) => {
-        if (!sb.label) sb.label = `អនុ.សទី${this.toKhmerNum(i + 1)}`;
+        if (!sb.label) sb.label = `អនុសាខាទី${this.toKhmerNum(i + 1)}`;
+        else sb.label = String(sb.label).replace(/^អនុ\.សទី/, 'អនុសាខាទី');
         if (sb.leaderId === undefined) sb.leaderId = '';
         if (sb.leaderName === undefined) sb.leaderName = '';
         if (sb.deputyId === undefined) sb.deputyId = '';
@@ -8433,7 +8434,7 @@ class ScoreManagementApp {
     pushSlot('អនុប្រធានទី២ (សិស្ស)', rec.vicePresident2Id, rec.vicePresident2Name);
 
     (rec.subBranches || []).forEach((sb, idx) => {
-      const lbl = sb.label || `អនុ.សទី${this.toKhmerNum(idx + 1)}`;
+      const lbl = sb.label || `អនុសាខាទី${this.toKhmerNum(idx + 1)}`;
       pushSlot(`ប្រធាន (${lbl})`, sb.leaderId, sb.leaderName);
       pushSlot(`អនុប្រធាន (${lbl})`, sb.deputyId, sb.deputyName);
       (sb.members || []).forEach(m => {
@@ -8483,7 +8484,7 @@ class ScoreManagementApp {
     const sbCards = block.querySelectorAll('.hr-subbranch-card[data-sb-idx]');
     if (sbCards.length > 0) {
       rec.subBranches = Array.from(sbCards).map((card, i) => {
-        const label = (card.querySelector('.hr-sb-label-input')?.value || `អនុ.សទី${this.toKhmerNum(i + 1)}`).trim();
+        const label = (card.querySelector('.hr-sb-label-input')?.value || `អនុសាខាទី${this.toKhmerNum(i + 1)}`).trim();
         const leaderId = (card.querySelector('.hr-sb-leader-select')?.value || '').trim();
         const deputyId = (card.querySelector('.hr-sb-deputy-select')?.value || '').trim();
         const memSelects = card.querySelectorAll('.hr-sb-member-select');
@@ -8805,10 +8806,10 @@ class ScoreManagementApp {
 
       bodyContent = `
         <!-- Centered Kingdom Top Header -->
-        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; line-height:1.45;">
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:12.5pt; line-height:1.45;">
           <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
           <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-          <div style="margin-top:1pt;"><img src="${dividerUri}" width="150" height="11" alt="divider"></div>
+          <div style="margin-top:1pt;"><img src="${dividerUri}" width="160" height="12" alt="divider"></div>
         </div>
 
         <!-- Left School Header -->
@@ -8919,7 +8920,7 @@ class ScoreManagementApp {
         <!-- Footer Signatures -->
         <table style="width:100%; border-collapse:collapse; border:none; margin-top:12pt;">
           <tr>
-            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:0;">
+            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:36pt 0 0 0;">
               <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
               <div style="font-size:8.8pt; margin-top:2pt;">ហត្ថលេខា</div>
@@ -9294,7 +9295,7 @@ class ScoreManagementApp {
         this.collectHomeroomInputsFromDom();
         const nextNum = rec.subBranches.length + 1;
         rec.subBranches.push({
-          label: `អនុ.សទី${this.toKhmerNum(nextNum)}`,
+          label: `អនុសាខាទី${this.toKhmerNum(nextNum)}`,
           leaderId: '',
           leaderName: '',
           deputyId: '',
@@ -10451,7 +10452,7 @@ class ScoreManagementApp {
       vicePresident2Name: vp2.name,
       vicePresident2Phone: vp2.phone,
       subBranches: (rec.subBranches || []).map((sb, idx) => ({
-        label: sb.label || `អនុ.សទី${this.toKhmerNum(idx + 1)}`,
+        label: sb.label || `អនុសាខាទី${this.toKhmerNum(idx + 1)}`,
         leaderName: resolvePerson(sb.leaderId, sb.leaderName).name,
         deputyName: resolvePerson(sb.deputyId, sb.deputyName).name,
         members: (sb.members || []).map(m => resolvePerson(m.studentId, m.name).name)
@@ -10563,10 +10564,10 @@ class ScoreManagementApp {
       <div class="homeroom-diagram-sheet" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
         <!-- Centered Kingdom Top Header -->
         <div style="text-align: center; margin-bottom: 4px;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.5;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.5;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12.5pt; line-height: 1.5;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12.5pt; line-height: 1.5;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
           <div style="line-height: 1; margin-top: 2px;">
-            <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 11px; width: auto; max-width: 155px; object-fit: contain;" alt="divider">
+            <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 12px; width: auto; max-width: 165px; object-fit: contain;" alt="divider">
           </div>
         </div>
 
@@ -11495,7 +11496,7 @@ class ScoreManagementApp {
         <div class="homeroom-footer-wrapper" style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
           <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.5; text-align: center;">
             <tr style="border: none;">
-              <td style="border: none; width: 46%; padding: 0 4px; vertical-align: top;">
+              <td style="border: none; width: 46%; padding: 42px 4px 0 4px; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
                 <div style="font-size: 9pt; margin-top: 2px;">ហត្ថលេខា</div>
@@ -12439,14 +12440,14 @@ class ScoreManagementApp {
     const hdrRightStart = Math.max(12, totalCols - 8);
     ws.mergeCells(1, hdrRightStart, 1, totalCols);
     ws.getCell(1, hdrRightStart).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
-    ws.getCell(1, hdrRightStart).font = { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK };
+    ws.getCell(1, hdrRightStart).font = { name: FONT_MUOL, size: 12, color: TEXT_BLACK };
     ws.getCell(1, hdrRightStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
     ws.mergeCells(1, 1, 1, 8);
     ws.getCell(1, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា';
     ws.getCell(1, 1).font = { name: FONT_MUOL, size: 10, color: TEXT_BLACK };
     ws.getCell(1, 1).alignment = { horizontal: 'left', vertical: 'middle' };
-    ws.getRow(1).height = 19;
+    ws.getRow(1).height = 21;
 
     ws.mergeCells(2, 1, 2, 8);
     ws.getCell(2, 1).value = 'ខេត្តសៀមរាប';
@@ -12455,9 +12456,9 @@ class ScoreManagementApp {
 
     ws.mergeCells(2, hdrRightStart, 2, totalCols);
     ws.getCell(2, hdrRightStart).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
-    ws.getCell(2, hdrRightStart).font = { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK };
+    ws.getCell(2, hdrRightStart).font = { name: FONT_MUOL, size: 12, color: TEXT_BLACK };
     ws.getCell(2, hdrRightStart).alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.getRow(2).height = 19;
+    ws.getRow(2).height = 21;
 
     ws.mergeCells(3, 1, 3, 8);
     ws.getCell(3, 1).value = 'វិទ្យាល័យ ២៨ មករា';
@@ -12631,7 +12632,7 @@ class ScoreManagementApp {
         }
       };
 
-      writeBoxLine(sbStartRow, sb.label || `អនុ.សទី${this.toKhmerNum(i + 1)}`, true, 9.5, true);
+      writeBoxLine(sbStartRow, sb.label || `អនុសាខាទី${this.toKhmerNum(i + 1)}`, true, 9.5, true);
       writeBoxLine(sbStartRow + 1, 'ប្រធាន', true, 9);
       writeBoxLine(sbStartRow + 2, sb.leaderName || '................', !!sb.leaderName, 8.8);
       writeBoxLine(sbStartRow + 3, 'អនុប្រធាន', true, 9);
@@ -12659,15 +12660,15 @@ class ScoreManagementApp {
     const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ………ឆ្នាំ២០……';
 
     if (f.showPrincipal !== false) {
-      ws.mergeCells(sigRow, 1, sigRow, Math.min(9, totalCols));
-      ws.getCell(sigRow, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
-      ws.getCell(sigRow, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-      ws.getCell(sigRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.mergeCells(sigRow + 3, 1, sigRow + 3, Math.min(9, totalCols));
+      ws.getCell(sigRow + 3, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
+      ws.getCell(sigRow + 3, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+      ws.getCell(sigRow + 3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-      ws.mergeCells(sigRow + 1, 1, sigRow + 1, Math.min(9, totalCols));
-      ws.getCell(sigRow + 1, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
-      ws.getCell(sigRow + 1, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-      ws.getCell(sigRow + 1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.mergeCells(sigRow + 4, 1, sigRow + 4, Math.min(9, totalCols));
+      ws.getCell(sigRow + 4, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
+      ws.getCell(sigRow + 4, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+      ws.getCell(sigRow + 4, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     }
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
