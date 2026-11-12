@@ -8783,15 +8783,20 @@ class ScoreManagementApp {
       ];
       const colGroupHtml = `<colgroup>${colWidths.map(w => `<col style="width:${w};">`).join('')}</colgroup>`;
 
-      const subBoxTd = (sb) => {
+      const subBoxTd = (sb, idx) => {
+        const pal = this.getHomeroomSubBranchColors(idx);
         const lines = this.formatHomeroomBranchLines(sb);
         const listHtml = lines.length
-          ? lines.map(line => `<div style="font-size:8.4pt; line-height:1.48; text-align:left; margin:1pt 0;">${esc(line)}</div>`).join('')
+          ? lines.map(item => `
+              <div style="font-size:${item.fontPt}pt; line-height:1.45; text-align:left; margin:1.5pt 0; white-space:nowrap;">
+                <span style="background-color:#2563eb; color:#ffffff; font-size:7pt; font-weight:bold; padding:0 2.5pt;">${item.num}</span>&nbsp;<span>${esc(item.name)}</span>
+              </div>
+            `).join('')
           : `<div style="font-size:8.4pt; line-height:1.5; text-align:center; color:#64748b;">................<br>................</div>`;
         return `
           <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:215pt; background:#ffffff;">
-            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.6pt; text-align:center; background:#f1f5f9; border-bottom:1pt solid #000000; padding:4pt 2pt; margin-bottom:3pt;">${esc(sb.label)}</div>
-            <div style="padding:2pt 4pt;">${listHtml}</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.6pt; text-align:center; background-color:${pal.bg}; color:${pal.fg}; border-bottom:1pt solid #000000; padding:4pt 2pt; margin-bottom:3pt;">${esc(sb.label)}</div>
+            <div style="padding:2pt 3pt;">${listHtml}</div>
           </td>
         `;
       };
@@ -8901,17 +8906,17 @@ class ScoreManagementApp {
 
           <!-- Row 3: 6 Tall Sub-branch Boxes -->
           <tr>
-            ${subBoxTd(subs[0])}
+            ${subBoxTd(subs[0], 0)}
             <td style="border:none;"></td>
-            ${subBoxTd(subs[1])}
+            ${subBoxTd(subs[1], 1)}
             <td style="border:none;"></td>
-            ${subBoxTd(subs[2])}
+            ${subBoxTd(subs[2], 2)}
             <td colspan="2" style="border:none;"></td>
-            ${subBoxTd(subs[3])}
+            ${subBoxTd(subs[3], 3)}
             <td style="border:none;"></td>
-            ${subBoxTd(subs[4])}
+            ${subBoxTd(subs[4], 4)}
             <td style="border:none;"></td>
-            ${subBoxTd(subs[5])}
+            ${subBoxTd(subs[5], 5)}
           </tr>
         </table>
 
@@ -10504,6 +10509,27 @@ class ScoreManagementApp {
     };
   }
 
+  getHomeroomSubBranchColors(idx) {
+    const palette = [
+      { bg: '#dbeafe', fg: '#1e3a8a', argb: 'FFDBEAFE' }, // 1: Blue
+      { bg: '#d1fae5', fg: '#065f46', argb: 'FFD1FAE5' }, // 2: Emerald
+      { bg: '#fef3c7', fg: '#92400e', argb: 'FFFEF3C7' }, // 3: Amber
+      { bg: '#ede9fe', fg: '#5b21b6', argb: 'FFEDE9FE' }, // 4: Violet
+      { bg: '#ffe4e6', fg: '#9f1239', argb: 'FFFFE4E6' }, // 5: Rose
+      { bg: '#cffafe', fg: '#155e75', argb: 'FFCFFAFE' }  // 6: Cyan
+    ];
+    return palette[idx % palette.length];
+  }
+
+  getHomeroomNameFontPt(text) {
+    const len = String(text || '').trim().length;
+    if (len >= 22) return 6.0;
+    if (len >= 19) return 6.6;
+    if (len >= 16) return 7.1;
+    if (len >= 14) return 7.6;
+    return 8.3;
+  }
+
   formatHomeroomBranchLines(sb) {
     const toCircledNum = (n) => {
       if (n >= 1 && n <= 20) return String.fromCharCode(0x245F + n);
@@ -10520,7 +10546,13 @@ class ScoreManagementApp {
     return items.map((p, idx) => {
       const raw = String(p.name || '').trim();
       const display = (p.gender === 'ស្រី' && !/^ក\.\s*/.test(raw)) ? `ក. ${raw}` : raw;
-      return `${toCircledNum(idx + 1)} ${display}`;
+      return {
+        num: idx + 1,
+        circled: toCircledNum(idx + 1),
+        name: display,
+        text: `${toCircledNum(idx + 1)} ${display}`,
+        fontPt: this.getHomeroomNameFontPt(display)
+      };
     });
   }
 
@@ -10570,23 +10602,29 @@ class ScoreManagementApp {
       return `<div style="font-size: 8pt; color: #1e293b; line-height: 1.2;">Tel: ${p ? esc(p) : '..................'}</div>`;
     };
 
-    const makeSubBox = (sb) => {
+    const makeSubBox = (sb, idx) => {
+      const pal = this.getHomeroomSubBranchColors(idx);
       const lines = this.formatHomeroomBranchLines(sb);
       const listHtml = lines.length
-        ? lines.map(line => `<div style="font-size: 8.4pt; line-height: 1.5; color: #000; text-align: left; word-break: break-word;">${esc(line)}</div>`).join('')
+        ? lines.map(item => `
+            <div style="display: flex; align-items: center; gap: 3px; line-height: 1.42; color: #000; white-space: nowrap; overflow: hidden;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; min-width: 13px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 6.8pt; font-weight: 700; line-height: 1;">${item.num}</span>
+              <span style="font-size: ${item.fontPt}pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
+            </div>
+          `).join('')
         : `<div style="font-size: 8.4pt; line-height: 1.5; color: #94a3b8; text-align: center;">................<br>................</div>`;
       return `
-        <div style="border: 1.5px solid #0f172a; border-radius: 4px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 238px;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; background: #f1f5f9; border-bottom: 1.2px solid #0f172a; padding: 5px 3px;">${esc(sb.label)}</div>
-          <div style="padding: 5px 5px; display: flex; flex-direction: column; gap: 2px;">
+        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 238px;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; background: ${pal.bg}; color: ${pal.fg}; border-bottom: 1.2px solid #0f172a; padding: 5px 3px;">${esc(sb.label)}</div>
+          <div style="padding: 5px 4px; display: flex; flex-direction: column; gap: 2.5px;">
             ${listHtml}
           </div>
         </div>
       `;
     };
 
-    const leftBoxesHtml = subs.slice(0, leftCount).map(makeSubBox).join('');
-    const rightBoxesHtml = subs.slice(leftCount).map(makeSubBox).join('');
+    const leftBoxesHtml = subs.slice(0, leftCount).map((sb, i) => makeSubBox(sb, i)).join('');
+    const rightBoxesHtml = subs.slice(leftCount).map((sb, i) => makeSubBox(sb, leftCount + i)).join('');
 
     return `
       <div class="homeroom-diagram-sheet" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
@@ -12647,6 +12685,7 @@ class ScoreManagementApp {
 
     for (let i = 0; i < subs.length; i++) {
       const sb = subs[i];
+      const pal = this.getHomeroomSubBranchColors(i);
       const lines = allSubLines[i] || [];
       const c1 = subColStarts[i];
       const c2 = c1 + 2;
@@ -12654,19 +12693,29 @@ class ScoreManagementApp {
       ws.mergeCells(sbStartRow, c1, sbStartRow, c2);
       const hCell = ws.getCell(sbStartRow, c1);
       hCell.value = sb.label || `អនុសាខាទី${this.toKhmerNum(i + 1)}`;
-      hCell.font = { name: FONT_MUOL, size: 9, color: TEXT_BLACK };
+      hCell.font = { name: FONT_MUOL, size: 9, color: { argb: 'FF' + pal.fg.slice(1).toUpperCase() } };
       hCell.alignment = { horizontal: 'center', vertical: 'middle' };
-      hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      hCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: pal.argb } };
       for (let cc = c1; cc <= c2; cc++) setBorderSide(sbStartRow, cc, 'bottom', THIN_SIDE);
 
       for (let m = 0; m < maxLineCount; m++) {
         const r = sbStartRow + 1 + m;
         ws.mergeCells(r, c1, r, c2);
         const cell = ws.getCell(r, c1);
-        const txt = lines[m] || '';
-        cell.value = txt || (m < 2 ? '................' : '');
-        cell.font = { name: FONT_SIEMREAP, size: 8.8, color: TEXT_BLACK };
-        cell.alignment = { horizontal: txt ? 'left' : 'center', vertical: 'middle', indent: txt ? 1 : 0, wrapText: true };
+        const item = lines[m];
+        if (item) {
+          cell.value = {
+            richText: [
+              { text: `${item.circled} `, font: { name: FONT_SIEMREAP, size: item.fontPt, bold: true, color: { argb: 'FF2563EB' } } },
+              { text: item.name, font: { name: FONT_SIEMREAP, size: item.fontPt, color: TEXT_BLACK } }
+            ]
+          };
+          cell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1, shrinkToFit: true };
+        } else {
+          cell.value = m < 2 ? '................' : '';
+          cell.font = { name: FONT_SIEMREAP, size: 8.8, color: TEXT_BLACK };
+          cell.alignment = { horizontal: 'center', vertical: 'middle' };
+        }
       }
       outlineBox(sbStartRow, c1, sbEndRow, c2);
     }
