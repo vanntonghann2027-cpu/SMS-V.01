@@ -7577,6 +7577,8 @@ class ScoreManagementApp {
     if (btnPDF) btnPDF.addEventListener('click', () => this.exportReportPDF());
     const btnExcel = document.getElementById('btnReportExcel');
     if (btnExcel) btnExcel.addEventListener('click', () => this.exportReportExcel());
+    const btnWord = document.getElementById('btnReportWord');
+    if (btnWord) btnWord.addEventListener('click', () => this.exportHomeroomWord(false));
 
     // PDF Toolbar buttons
     this.pdfZoom = 1.0;
@@ -7685,6 +7687,8 @@ class ScoreManagementApp {
     if (genericOptsRow) genericOptsRow.style.display = (!isStudy && !isLibrary) ? 'flex' : 'none';
     if (libraryBlock) libraryBlock.style.display = isLibrary ? 'flex' : 'none';
     if (homeroomBlock) homeroomBlock.style.display = isHomeroom ? 'flex' : 'none';
+    const btnReportWord = document.getElementById('btnReportWord');
+    if (btnReportWord) btnReportWord.style.display = isHomeroom ? 'inline-flex' : 'none';
     if (optionsHead) {
       optionsHead.textContent = isStudy
         ? 'កំណត់រចនាសម្ព័ន្ធរបាយការណ៍'
@@ -8321,7 +8325,7 @@ class ScoreManagementApp {
 
   getHomeroomDefaultSubBranches(count = 6) {
     return Array.from({ length: count }, (_, i) => ({
-      label: `អនុ.សទី${this.toKhmerNum(i + 1)}`,
+      label: `អនុសាខាទី${this.toKhmerNum(i + 1)}`,
       leaderId: '',
       leaderName: '',
       deputyId: '',
@@ -8661,6 +8665,350 @@ class ScoreManagementApp {
     this.showToast(`បានទាញយកឯកសារគម្រូ ${title} ជោគជ័យ!`, 'success');
   }
 
+  downloadHomeroomTemplateWord(clsName, itemKey = 'class_branch_committee') {
+    const isMgmt = itemKey === 'class_mgmt_committee';
+    const title = isMgmt
+      ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
+      : 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់';
+    const blankSubBranches = this.getHomeroomDefaultSubBranches(6).map(sb => ({
+      label: sb.label,
+      leaderName: '',
+      deputyName: '',
+      members: ['', '']
+    }));
+
+    const templateData = {
+      filters: { ...(this.getReportFilters() || {}), classVal: clsName || '', showDate: false, showPrincipal: true, signTeacher: true },
+      title,
+      isHomeroomCommittee: true,
+      isDiagram: true,
+      diagramData: {
+        teacherName: '',
+        teacherPhone: '',
+        presidentName: '',
+        presidentPhone: '',
+        vicePresident1Name: '',
+        vicePresident1Phone: '',
+        vicePresident2Name: '',
+        vicePresident2Phone: '',
+        subBranches: blankSubBranches
+      },
+      homeroomMeta: {
+        className: clsName && clsName !== 'ALL' ? clsName : '......',
+        teacherName: '',
+        teacherPhone: '',
+        classTotal: 0,
+        classFemale: 0,
+        itemKey
+      }
+    };
+    this.exportHomeroomWord(true, templateData);
+  }
+
+  buildHomeroomWordHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const hm = data.homeroomMeta || {};
+    const dd = data.diagramData || {};
+    const f = data.filters || {};
+    const dividerUri = this.getKhmerHeaderDivider();
+    const clsName = hm.className || '......';
+    const yearKh = this.toKhmerNum(this.activeYear || '2026-2027');
+
+    const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
+    let lunarText = '';
+    try { lunarText = f.showDate ? this.getKhmerLunarDate(signDateVal) : ''; } catch (_) { lunarText = ''; }
+    const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : '';
+    const lunarDisplay = lunarText || 'ថ្ងៃ………………….ខែ…………………ឆ្នាំ………ព.ស…………';
+    const solarDisplay = solarText || 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ…………ឆ្នាំ២០….';
+
+    let bodyContent = '';
+    if (!data.isDiagram) {
+      // Table mode Word document
+      const tableHtml = this.buildReportTableHtml(data);
+      const stopLine = hm.memberTotal > 0
+        ? `បានបញ្ឈប់ត្រឹមលេខរៀងទី ${esc(this.toKhmerNum(hm.memberTotal))} ស្រី ${esc(this.toKhmerNum(hm.memberFemale))} នាក់`
+        : `បានបញ្ឈប់ត្រឹមលេខរៀងទី............ស្រី.............`;
+      bodyContent = `
+        <table style="width:100%; border-collapse:collapse; border:none;">
+          <tr>
+            <td style="width:48%; border:none; vertical-align:top; font-family:'Khmer OS Muol Light','Moul',serif; font-size:10pt; line-height:1.45;">
+              <div>មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+              <div>វិទ្យាល័យ ២៨ មករា</div>
+            </td>
+            <td style="width:52%; border:none; text-align:center; vertical-align:top; font-family:'Khmer OS Muol Light','Moul',serif; font-size:10.5pt; line-height:1.45;">
+              <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+              <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+              <div><img src="${dividerUri}" width="145" height="11" alt="divider"></div>
+            </td>
+          </tr>
+        </table>
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:12pt; margin:8pt 0 2pt;">${esc(data.title)}</div>
+        <div style="text-align:center; font-size:10pt; margin-bottom:8pt;">ថ្នាក់ទី «${esc(clsName)}» | ឆ្នាំសិក្សា ${esc(yearKh)}</div>
+        ${tableHtml}
+        <div style="margin-top:8pt; font-size:9.5pt;">${stopLine}</div>
+        <table style="width:100%; border-collapse:collapse; border:none; margin-top:10pt;">
+          <tr>
+            <td style="width:46%; border:none; text-align:center; vertical-align:top; font-size:9.5pt;">
+              <div>បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+              <div style="margin-top:2pt;">ហត្ថលេខា</div>
+            </td>
+            <td style="width:54%; border:none; text-align:center; vertical-align:top; font-size:9pt;">
+              <div>${esc(lunarDisplay)}</div>
+              <div>${esc(solarDisplay)}</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+              <div style="height:28pt;"></div>
+              ${hm.teacherName ? `<div style="font-weight:bold;">${esc(hm.teacherName)}</div>` : ''}
+            </td>
+          </tr>
+        </table>
+      `;
+    } else {
+      // Portrait A4 Org Chart Diagram in Word-safe 24-column HTML table
+      const subs = (Array.isArray(dd.subBranches) && dd.subBranches.length)
+        ? dd.subBranches.slice(0, 6)
+        : this.getHomeroomDefaultSubBranches(6);
+      while (subs.length < 6) {
+        subs.push({ label: `អនុសាខាទី${this.toKhmerNum(subs.length + 1)}`, leaderName: '', deputyName: '', members: [] });
+      }
+
+      const colWidths = [
+        '4.9%', '4.9%', '4.9%', '1.8%',
+        '4.9%', '4.9%', '4.9%', '1.8%',
+        '4.9%', '4.9%', '4.9%', '2.3%',
+        '2.3%', '4.9%', '4.9%', '4.9%',
+        '1.8%', '4.9%', '4.9%', '4.9%',
+        '1.8%', '4.9%', '4.9%', '4.9%'
+      ];
+      const colGroupHtml = `<colgroup>${colWidths.map(w => `<col style="width:${w};">`).join('')}</colgroup>`;
+
+      const subBoxTd = (sb) => {
+        const names = [sb.leaderName, sb.deputyName, ...(sb.members || [])]
+          .map(n => String(n || '').trim())
+          .filter(Boolean);
+        const listHtml = names.length
+          ? names.map(n => `<div style="font-size:8.2pt; line-height:1.4; text-align:left; margin:1pt 0;">${esc(n)}</div>`).join('')
+          : `<div style="font-size:8.2pt; line-height:1.5; text-align:center; color:#64748b;">................<br>................</div>`;
+        return `
+          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:5pt 3pt; height:215pt; background:#ffffff;">
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.5pt; text-align:center; margin-bottom:4pt;">${esc(sb.label)}</div>
+            ${listHtml}
+          </td>
+        `;
+      };
+
+      const boldName = (v) => String(v || '').trim()
+        ? `<div style="font-weight:bold; font-size:9pt; line-height:1.3;">${esc(v)}</div>`
+        : `<div style="font-size:8.5pt; color:#64748b;">................</div>`;
+
+      const telLine = (p) => `<div style="font-size:7.8pt; line-height:1.2;">Tel: ${String(p || '').trim() ? esc(p) : '..................'}</div>`;
+
+      bodyContent = `
+        <!-- Centered Kingdom Top Header -->
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; line-height:1.45;">
+          <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="margin-top:1pt;"><img src="${dividerUri}" width="150" height="11" alt="divider"></div>
+        </div>
+
+        <!-- Left School Header -->
+        <table style="width:100%; border-collapse:collapse; border:none; margin-top:2pt;">
+          <tr>
+            <td style="width:48%; border:none; text-align:center; vertical-align:top; padding:0;">
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:center;">វិទ្យាល័យ ២៨ មករា</div>
+              <div style="text-align:center; margin-top:1pt;"><img src="${dividerUri}" width="125" height="10" alt="divider"></div>
+            </td>
+            <td style="width:52%; border:none;"></td>
+          </tr>
+        </table>
+
+        <!-- Title -->
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:12pt; margin:6pt 0 2pt;">${esc(data.title)}</div>
+        <div style="text-align:center; font-size:8.8pt; margin-bottom:8pt;">
+          ថ្នាក់ទី «${esc(clsName)}» &nbsp;|&nbsp; ឆ្នាំសិក្សា ${esc(yearKh)}
+        </div>
+
+        <!-- 24-column Word-safe Org Chart Table -->
+        <table style="width:100%; border-collapse:collapse; table-layout:fixed; border:none;">
+          ${colGroupHtml}
+          <!-- Row 1: Advisor <-> Dashed Arrows <-> President -->
+          <tr>
+            <td colspan="5" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
+              <div style="font-size:8.8pt;">ទីប្រឹក្សា</div>
+              ${boldName(dd.teacherName)}
+              ${telLine(dd.teacherPhone)}
+            </td>
+            <td colspan="4" style="border:none; vertical-align:middle; padding:0;">
+              <table style="width:100%; border-collapse:collapse; border:none;">
+                <tr><td style="height:10pt; border:none;"></td></tr>
+                <tr><td style="border:none; border-bottom:1.5pt dashed #000000; text-align:right; font-size:8pt; line-height:1; padding:0;">&#9654;</td></tr>
+                <tr><td style="height:8pt; border:none;"></td></tr>
+                <tr><td style="border:none; border-bottom:1.5pt dashed #000000; text-align:left; font-size:8pt; line-height:1; padding:0;">&#9664;</td></tr>
+                <tr><td style="height:10pt; border:none;"></td></tr>
+              </table>
+            </td>
+            <td colspan="6" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
+              <div style="font-size:9pt;">ប្រធាន</div>
+              ${boldName(dd.presidentName)}
+              ${telLine(dd.presidentPhone)}
+            </td>
+            <td colspan="9" style="border:none;"></td>
+          </tr>
+
+          <!-- T-Connector 1: President (col 12|13) down to VP1 (col 6) & VP2 (col 19) -->
+          <tr>
+            <td colspan="12" style="height:10pt; border:none; border-right:1.5pt solid #000000;"></td>
+            <td colspan="12" style="height:10pt; border:none;"></td>
+          </tr>
+          <tr>
+            <td colspan="5" style="height:10pt; border:none;"></td>
+            <td colspan="14" style="height:10pt; border:none; border-top:1.5pt solid #000000; border-left:1.5pt solid #000000; border-right:1.5pt solid #000000;"></td>
+            <td colspan="5" style="height:10pt; border:none;"></td>
+          </tr>
+
+          <!-- Row 2: VP1 & VP2 -->
+          <tr>
+            <td colspan="2" style="border:none;"></td>
+            <td colspan="7" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
+              <div style="font-size:8.8pt;">អនុប្រធានសាខាទី១</div>
+              ${boldName(dd.vicePresident1Name)}
+              ${telLine(dd.vicePresident1Phone)}
+            </td>
+            <td colspan="6" style="border:none;"></td>
+            <td colspan="7" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
+              <div style="font-size:8.8pt;">អនុប្រធានសាខាទី២</div>
+              ${boldName(dd.vicePresident2Name)}
+              ${telLine(dd.vicePresident2Phone)}
+            </td>
+            <td colspan="2" style="border:none;"></td>
+          </tr>
+
+          <!-- T-Connector 2: VP1 -> Sub1..3 & VP2 -> Sub4..6 -->
+          <tr>
+            <td colspan="5" style="height:10pt; border:none; border-right:1.5pt solid #000000;"></td>
+            <td colspan="13" style="height:10pt; border:none; border-right:1.5pt solid #000000;"></td>
+            <td colspan="6" style="height:10pt; border:none;"></td>
+          </tr>
+          <tr>
+            <td colspan="1" style="height:10pt; border:none;"></td>
+            <td colspan="4" style="height:10pt; border:none; border-top:1.5pt solid #000000; border-left:1.5pt solid #000000; border-right:1.5pt solid #000000;"></td>
+            <td colspan="4" style="height:10pt; border:none; border-top:1.5pt solid #000000; border-right:1.5pt solid #000000;"></td>
+            <td colspan="5" style="height:10pt; border:none;"></td>
+            <td colspan="4" style="height:10pt; border:none; border-top:1.5pt solid #000000; border-left:1.5pt solid #000000; border-right:1.5pt solid #000000;"></td>
+            <td colspan="4" style="height:10pt; border:none; border-top:1.5pt solid #000000; border-right:1.5pt solid #000000;"></td>
+            <td colspan="2" style="height:10pt; border:none;"></td>
+          </tr>
+
+          <!-- Row 3: 6 Tall Sub-branch Boxes -->
+          <tr>
+            ${subBoxTd(subs[0])}
+            <td style="border:none;"></td>
+            ${subBoxTd(subs[1])}
+            <td style="border:none;"></td>
+            ${subBoxTd(subs[2])}
+            <td colspan="2" style="border:none;"></td>
+            ${subBoxTd(subs[3])}
+            <td style="border:none;"></td>
+            ${subBoxTd(subs[4])}
+            <td style="border:none;"></td>
+            ${subBoxTd(subs[5])}
+          </tr>
+        </table>
+
+        <!-- Footer Signatures -->
+        <table style="width:100%; border-collapse:collapse; border:none; margin-top:12pt;">
+          <tr>
+            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:0;">
+              <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+              <div style="font-size:8.8pt; margin-top:2pt;">ហត្ថលេខា</div>
+            </td>
+            <td style="width:54%; border:none; text-align:center; vertical-align:top; padding:0;">
+              <div style="font-size:8.4pt;">${esc(lunarDisplay)}</div>
+              <div style="font-size:8.4pt;">${esc(solarDisplay)}</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+              <div style="height:24pt;"></div>
+              ${hm.teacherName ? `<div style="font-weight:bold; font-size:8.8pt;">${esc(hm.teacherName)}</div>` : ''}
+            </td>
+          </tr>
+        </table>
+      `;
+    }
+
+    return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta charset="UTF-8">
+  <title>${esc(data.title)}</title>
+  <!--[if gte mso 9]>
+  <xml>
+    <w:WordDocument>
+      <w:View>Print</w:View>
+      <w:Zoom>100</w:Zoom>
+      <w:DoNotOptimizeForBrowser/>
+    </w:WordDocument>
+  </xml>
+  <![endif]-->
+  <style>
+    @page Section1 {
+      size: 210mm 297mm;
+      margin: 10mm 10mm 10mm 10mm;
+      mso-header-margin: 5mm;
+      mso-footer-margin: 5mm;
+      mso-paper-source: 0;
+    }
+    div.Section1 { page: Section1; }
+    body {
+      font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;
+      color: #000000;
+      margin: 0;
+      padding: 0;
+    }
+    .doc-table { width: 100%; border-collapse: collapse; }
+    .doc-table th, .doc-table td { border: 1pt solid #000000; padding: 3pt 4pt; font-size: 9.5pt; }
+    .doc-table th { background: #f8fafc; font-weight: bold; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="Section1">
+    ${bodyContent}
+  </div>
+</body>
+</html>`;
+  }
+
+  exportHomeroomWord(isTemplate = false, customData = null) {
+    if (!isTemplate && this.reportState && this.reportState.group === 'report_homeroom') {
+      this.collectHomeroomInputsFromDom();
+    }
+    const data = customData || this.buildReportData();
+    const hm = data.homeroomMeta || {};
+    const clsName = hm.className || '';
+    const htmlStr = this.buildHomeroomWordHtml(data);
+
+    const safeTitle = String(data.title || 'រចនាសម្ព័ន្ធគណៈកម្មាធិការថ្នាក់').replace(/[\\/:*?"<>|]/g, '_');
+    const prefix = isTemplate ? 'គម្រូ_' : '';
+    const suffix = clsName && clsName !== '......' ? `_${clsName}` : '';
+    const fileName = `${prefix}${safeTitle}${suffix}.doc`;
+
+    const blob = new Blob(['\ufeff', htmlStr], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 250);
+
+    this.showToast(`បានទាញយកឯកសារ Word (${fileName}) ជោគជ័យ!`, 'success');
+  }
+
   renderHomeroomCommitteeView() {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
@@ -8782,10 +9130,11 @@ class ScoreManagementApp {
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 6px;">
             <button type="button" id="hrAutoGenBtn" class="btn btn-primary btn-sm" style="padding: 6px 12px; font-size: 0.82rem; background: #0f766e; border-color: #0f766e;">⚡ បែងចែកស្វ័យប្រវត្តិ (Auto Generate)</button>
-            <button type="button" id="hrDownloadTemplateBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">📥 ទាញយកគម្រូ</button>
+            <button type="button" id="hrDownloadTemplateBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">📥 ទាញយកគម្រូ (Word)</button>
+            <button type="button" id="hrDownloadWordBtn" class="btn btn-primary btn-sm" style="padding: 6px 10px; font-size: 0.82rem; background: #1d4ed8; border-color: #1d4ed8;">📄 ទាញយក Word</button>
             <button type="button" id="hrPreviewQuickBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">👁️ មើលជាមុន</button>
-            <button type="button" id="hrAddSubBranchBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">+ បន្ថែមអនុ.ស</button>
-            <button type="button" id="hrResetRolesBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">🔄 កំណត់ ៦ អនុ.ស ស្ដង់ដារ</button>
+            <button type="button" id="hrAddSubBranchBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">+ បន្ថែមអនុសាខា</button>
+            <button type="button" id="hrResetRolesBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem;">🔄 កំណត់ ៦ អនុសាខា</button>
             <button type="button" id="hrSaveBtn" class="btn btn-primary btn-sm" style="padding: 6px 12px; font-size: 0.82rem;">💾 រក្សាទុក</button>
             <button type="button" id="hrClearMembersBtn" class="btn btn-secondary btn-sm" style="padding: 6px 10px; font-size: 0.82rem; color: #b91c1c; border-color: #fecaca;">🗑️ សម្អាតឈ្មោះ</button>
           </div>
@@ -8925,7 +9274,14 @@ class ScoreManagementApp {
     const dlTplBtn = block.querySelector('#hrDownloadTemplateBtn');
     if (dlTplBtn) {
       dlTplBtn.addEventListener('click', () => {
-        this.downloadHomeroomTemplateExcel(clsName, itemKey);
+        this.downloadHomeroomTemplateWord(clsName, itemKey);
+      });
+    }
+
+    const dlWordBtn = block.querySelector('#hrDownloadWordBtn');
+    if (dlWordBtn) {
+      dlWordBtn.addEventListener('click', () => {
+        this.exportHomeroomWord(false);
       });
     }
 
@@ -10186,22 +10542,16 @@ class ScoreManagementApp {
     };
 
     const makeSubBox = (sb) => {
-      const memSlots = (sb.members && sb.members.length ? sb.members : ['', '']).map(m => fmtName(m)).join('');
+      const names = [sb.leaderName, sb.deputyName, ...(sb.members || [])]
+        .map(n => String(n || '').trim())
+        .filter(Boolean);
+      const listHtml = names.length
+        ? names.map(n => `<div style="font-size: 8.3pt; line-height: 1.42; color: #000; text-align: left; word-break: break-word;">${esc(n)}</div>`).join('')
+        : `<div style="font-size: 8.3pt; line-height: 1.5; color: #94a3b8; text-align: center;">................<br>................</div>`;
       return `
-        <div style="border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 5px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; min-height: 185px;">
-          <div style="font-weight: 700; font-size: 9.5pt; border-bottom: 1px dotted #cbd5e1; padding-bottom: 2px;">${esc(sb.label)}</div>
-          <div style="margin-top: 1px;">
-            <div style="font-size: 8.5pt; font-weight: 700;">ប្រធាន</div>
-            ${fmtName(sb.leaderName)}
-          </div>
-          <div style="margin-top: 1px;">
-            <div style="font-size: 8.5pt; font-weight: 700;">អនុប្រធាន</div>
-            ${fmtName(sb.deputyName)}
-          </div>
-          <div style="margin-top: 1px;">
-            <div style="font-size: 8.5pt; font-weight: 700;">សមាជិក</div>
-            ${memSlots}
-          </div>
+        <div style="border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 6px 4px; display: flex; flex-direction: column; gap: 3px; min-height: 235px;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; margin-bottom: 3px;">${esc(sb.label)}</div>
+          ${listHtml}
         </div>
       `;
     };
@@ -10211,28 +10561,28 @@ class ScoreManagementApp {
 
     return `
       <div class="homeroom-diagram-sheet" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
-        <!-- Top MoEYS & Kingdom Header -->
-        <table style="width: 100%; border-collapse: collapse; border: none; margin: 0 0 2px 0;">
-          <tr style="border: none;">
-            <td style="border: none; width: 45%; padding: 0; vertical-align: bottom; text-align: left;">
-              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4;">មន្ទីរអប់រំ យុវជន និងកីឡា</div>
-              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4; padding-left: 1em;">ខេត្តសៀមរាប</div>
-              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4;">វិទ្យាល័យ ២៨ មករា</div>
-            </td>
-            <td style="border: none; width: 55%; padding: 0; text-align: right; vertical-align: top;">
-              <div style="display: inline-block; text-align: center; min-width: 210px;">
-                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; line-height: 1.45;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; line-height: 1.45;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-                <div style="line-height: 1; margin-top: 1px;">
-                  <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 11px; width: auto; max-width: 145px; object-fit: contain;" alt="divider">
-                </div>
-              </div>
-            </td>
-          </tr>
-        </table>
-
+        <!-- Centered Kingdom Top Header -->
         <div style="text-align: center; margin-bottom: 4px;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 13.5pt; line-height: 1.35;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.5;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.5;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="line-height: 1; margin-top: 2px;">
+            <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 11px; width: auto; max-width: 155px; object-fit: contain;" alt="divider">
+          </div>
+        </div>
+
+        <!-- Left School Header -->
+        <div style="text-align: left; margin-bottom: 4px;">
+          <div style="display: inline-block; text-align: center;">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45; text-align: left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45;">វិទ្យាល័យ ២៨ មករា</div>
+            <div style="line-height: 1; margin-top: 1px;">
+              <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 10px; width: auto; max-width: 130px; object-fit: contain;" alt="divider">
+            </div>
+          </div>
+        </div>
+
+        <div style="text-align: center; margin-bottom: 8px;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12pt; line-height: 1.4;">
             ${esc(data.title)}
           </div>
           <div style="font-size: 9pt; margin-top: 1px;">
@@ -10241,67 +10591,66 @@ class ScoreManagementApp {
         </div>
 
         <!-- Top 2 Levels + Connectors -->
-        <div style="position: relative; width: 100%; height: 242px; margin: 2px auto 0 auto;">
-          <svg viewBox="0 0 1000 242" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
+        <div style="position: relative; width: 100%; height: 222px; margin: 0 auto;">
+          <svg viewBox="0 0 1000 222" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;">
             <!-- Dashed bidirectional arrows between Advisor and President -->
-            <line x1="204" y1="34" x2="386" y2="34" stroke="#000" stroke-width="2" stroke-dasharray="8 6"/>
-            <polyline points="381,28 391,34 381,40" fill="none" stroke="#000" stroke-width="2"/>
-            <line x1="214" y1="62" x2="394" y2="62" stroke="#000" stroke-width="2" stroke-dasharray="8 6"/>
-            <polyline points="219,56 209,62 219,68" fill="none" stroke="#000" stroke-width="2"/>
+            <line x1="262" y1="30" x2="352" y2="30" stroke="#000" stroke-width="1.8" stroke-dasharray="7 5"/>
+            <polyline points="347,25 356,30 347,35" fill="none" stroke="#000" stroke-width="1.8"/>
+            <line x1="270" y1="54" x2="358" y2="54" stroke="#000" stroke-width="1.8" stroke-dasharray="7 5"/>
+            <polyline points="275,49 266,54 275,59" fill="none" stroke="#000" stroke-width="1.8"/>
 
             <!-- President down to VP1 & VP2 -->
-            <line x1="500" y1="90" x2="500" y2="108" stroke="#000" stroke-width="2.2"/>
-            <line x1="250" y1="108" x2="750" y2="108" stroke="#000" stroke-width="2.2"/>
-            <line x1="250" y1="108" x2="250" y2="124" stroke="#000" stroke-width="2.2"/>
-            <line x1="750" y1="108" x2="750" y2="124" stroke="#000" stroke-width="2.2"/>
+            <line x1="500" y1="80" x2="500" y2="96" stroke="#000" stroke-width="1.8"/>
+            <line x1="250" y1="96" x2="750" y2="96" stroke="#000" stroke-width="1.8"/>
+            <line x1="250" y1="96" x2="250" y2="112" stroke="#000" stroke-width="1.8"/>
+            <line x1="750" y1="96" x2="750" y2="112" stroke="#000" stroke-width="1.8"/>
 
             <!-- VP1 down to left sub-branches -->
-            <line x1="250" y1="208" x2="250" y2="224" stroke="#000" stroke-width="2.2"/>
-            <line x1="${leftBarMin}" y1="224" x2="${leftBarMax}" y2="224" stroke="#000" stroke-width="2.2"/>
-            ${leftLayouts.map(l => `<line x1="${l.center}" y1="224" x2="${l.center}" y2="242" stroke="#000" stroke-width="2.2"/>`).join('')}
+            <line x1="250" y1="190" x2="250" y2="206" stroke="#000" stroke-width="1.8"/>
+            <line x1="${leftBarMin}" y1="206" x2="${leftBarMax}" y2="206" stroke="#000" stroke-width="1.8"/>
+            ${leftLayouts.map(l => `<line x1="${l.center}" y1="206" x2="${l.center}" y2="222" stroke="#000" stroke-width="1.8"/>`).join('')}
 
             <!-- VP2 down to right sub-branches -->
-            <line x1="750" y1="208" x2="750" y2="224" stroke="#000" stroke-width="2.2"/>
-            <line x1="${rightBarMin}" y1="224" x2="${rightBarMax}" y2="224" stroke="#000" stroke-width="2.2"/>
-            ${rightLayouts.map(l => `<line x1="${l.center}" y1="224" x2="${l.center}" y2="242" stroke="#000" stroke-width="2.2"/>`).join('')}
+            <line x1="750" y1="190" x2="750" y2="206" stroke="#000" stroke-width="1.8"/>
+            <line x1="${rightBarMin}" y1="206" x2="${rightBarMax}" y2="206" stroke="#000" stroke-width="1.8"/>
+            ${rightLayouts.map(l => `<line x1="${l.center}" y1="206" x2="${l.center}" y2="222" stroke="#000" stroke-width="1.8"/>`).join('')}
           </svg>
 
           <!-- Advisor Box (Top Left) -->
-          <div style="position: absolute; left: 1.8%; width: 18.6%; top: 2px; height: 92px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 9pt; font-weight: 700;">ទីប្រឹក្សា</div>
-            <div style="font-size: 8.5pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+          <div style="position: absolute; left: 3.5%; width: 22.5%; top: 2px; height: 80px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt;">ទីប្រឹក្សា</div>
             ${fmtName(dd.teacherName, '................')}
             ${fmtTel(dd.teacherPhone)}
           </div>
 
           <!-- President Box (Top Center) -->
-          <div style="position: absolute; left: 39.5%; width: 21%; top: 2px; height: 88px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 9.5pt; font-weight: 700;">ប្រធាន (សិស្ស)</div>
+          <div style="position: absolute; left: 36%; width: 28%; top: 2px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9pt;">ប្រធាន</div>
             ${fmtName(dd.presidentName, '................')}
             ${fmtTel(dd.presidentPhone)}
           </div>
 
           <!-- Vice President 1 Box -->
-          <div style="position: absolute; left: 15%; width: 20%; top: 124px; height: 84px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 9.2pt; font-weight: 700;">អនុប្រធានសាខាទី១</div>
+          <div style="position: absolute; left: 10%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt;">អនុប្រធានសាខាទី១</div>
             ${fmtName(dd.vicePresident1Name, '................')}
             ${fmtTel(dd.vicePresident1Phone)}
           </div>
 
           <!-- Vice President 2 Box -->
-          <div style="position: absolute; left: 65%; width: 20%; top: 124px; height: 84px; border: 2px solid #000; background: #fff; box-sizing: border-box; padding: 4px 5px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 9.2pt; font-weight: 700;">អនុប្រធានសាខាទី២</div>
+          <div style="position: absolute; left: 60%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt;">អនុប្រធានសាខាទី២</div>
             ${fmtName(dd.vicePresident2Name, '................')}
             ${fmtTel(dd.vicePresident2Phone)}
           </div>
         </div>
 
-        <!-- Level 3 Sub-branch Boxes (Auto-expanding grid aligned directly under SVG drops) -->
-        <div style="display: flex; justify-content: space-between; align-items: stretch; gap: 2.4%; padding: 0 1%;">
-          <div style="width: 47.8%; display: grid; grid-template-columns: repeat(${Math.max(1, leftCount)}, 1fr); gap: 8px;">
+        <!-- Level 3 Tall Vertical Sub-branch Boxes -->
+        <div style="display: flex; justify-content: space-between; align-items: stretch; gap: 1.6%; padding: 0;">
+          <div style="width: 49.2%; display: grid; grid-template-columns: repeat(${Math.max(1, leftCount)}, 1fr); gap: 5px;">
             ${leftBoxesHtml}
           </div>
-          <div style="width: 47.8%; display: grid; grid-template-columns: repeat(${Math.max(1, rightCount)}, 1fr); gap: 8px;">
+          <div style="width: 49.2%; display: grid; grid-template-columns: repeat(${Math.max(1, rightCount)}, 1fr); gap: 5px;">
             ${rightBoxesHtml}
           </div>
         </div>
@@ -11140,27 +11489,25 @@ class ScoreManagementApp {
     const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : '';
 
     if (data.isDiagram) {
-      if (!f.showPrincipal && !f.showDate && !f.signTeacher) return '';
+      const lunarDisplay = (f.showDate && lunarText) ? lunarText : 'ថ្ងៃ………………….ខែ…………………ឆ្នាំ………ព.ស…………';
+      const solarDisplay = (f.showDate && solarText) ? solarText : 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ…………ឆ្នាំ២០….';
       return `
-        <div class="homeroom-footer-wrapper" style="margin-top: 8px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
-          <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.45; text-align: center;">
+        <div class="homeroom-footer-wrapper" style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
+          <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.5; text-align: center;">
             <tr style="border: none;">
-              <td style="border: none; width: 44%; padding: 0 4px; vertical-align: top;">
-                ${f.showPrincipal ? `
-                  <div style="font-size: 9.5pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
-                  <div style="height: 32px;"></div>
-                ` : ''}
+              <td style="border: none; width: 46%; padding: 0 4px; vertical-align: top;">
+                <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+                <div style="font-size: 9pt; margin-top: 2px;">ហត្ថលេខា</div>
+                <div style="height: 28px;"></div>
               </td>
-              <td style="border: none; width: 12%;"></td>
-              <td style="border: none; width: 44%; padding: 0 4px; vertical-align: top;">
-                ${(f.showDate || f.signTeacher) ? `
-                  ${lunarText ? `<div style="font-size: 8.8pt; white-space: nowrap;">${esc(lunarText)}</div>` : ''}
-                  ${solarText ? `<div style="font-size: 8.8pt; white-space: nowrap;">${esc(solarText)}</div>` : ''}
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; margin-top: 2px;">គ្រូទទួលបន្ទុកថ្នាក់</div>
-                  <div style="height: 28px;"></div>
-                  ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9.2pt;">${esc(hm.teacherName)}</div>` : ''}
-                ` : ''}
+              <td style="border: none; width: 4%;"></td>
+              <td style="border: none; width: 50%; padding: 0 4px; vertical-align: top;">
+                <div style="font-size: 8.6pt; white-space: nowrap;">${esc(lunarDisplay)}</div>
+                <div style="font-size: 8.6pt; white-space: nowrap;">${esc(solarDisplay)}</div>
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; margin-top: 2px;">គ្រូទទួលបន្ទុកថ្នាក់</div>
+                <div style="height: 24px;"></div>
+                ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9pt;">${esc(hm.teacherName)}</div>` : ''}
               </td>
             </tr>
           </table>
@@ -11215,12 +11562,10 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
     if (!card || !body) return;
 
-    // Homeroom Diagram is Landscape A4; Homeroom Table & Grade 7 are Portrait A4
-    const isLandscape = data.isGrade7
+    // Homeroom Committees (both Diagram & Table) & Grade 7 are Portrait A4
+    const isLandscape = (data.isGrade7 || data.isHomeroomCommittee)
       ? false
-      : (data.isHomeroomCommittee
-        ? !!data.isDiagram
-        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
+      : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7));
     body.className = 'pdf-a4-sheet' + (isLandscape ? ' landscape' : '');
 
     // Signatures / Footer
@@ -11320,12 +11665,10 @@ class ScoreManagementApp {
     const f = data.filters;
     const esc = v => this.escapeReportHtml(v);
 
-    // Homeroom Diagram is Landscape A4; Homeroom Table & Grade 7 are Portrait A4
-    const isLandscape = data.isGrade7
+    // Homeroom Committees (both Diagram & Table) & Grade 7 are Portrait A4
+    const isLandscape = (data.isGrade7 || data.isHomeroomCommittee)
       ? false
-      : (data.isHomeroomCommittee
-        ? !!data.isDiagram
-        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
+      : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7));
 
     let signHtml = '';
     if (data.isBookLending) {
