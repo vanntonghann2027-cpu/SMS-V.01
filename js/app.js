@@ -8980,13 +8980,13 @@ class ScoreManagementApp {
         const lines = this.formatHomeroomBranchLines(sb);
         const listHtml = lines.length
           ? lines.map(item => `
-              <div style="font-size:${item.fontPt}pt; line-height:1.45; text-align:left; margin:1.5pt 0; white-space:nowrap;">
-                <span style="background-color:#2563eb; color:#ffffff; font-size:7pt; font-weight:bold; padding:0 2.5pt;">${item.num}</span>&nbsp;<span>${esc(item.name)}</span>
+              <div style="font-size:${item.fontPt}pt; line-height:1.55; text-align:left; margin:3.5pt 0; white-space:nowrap;">
+                <span style="background-color:#2563eb; color:#ffffff; font-size:6.5pt; font-weight:bold; padding:0 2.5pt;">${item.num}</span>&nbsp;<span>${esc(item.name)}</span>
               </div>
             `).join('')
           : `<div style="font-size:8.4pt; line-height:1.5; text-align:center; color:#64748b;">................<br>................</div>`;
         return `
-          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:215pt; background:#ffffff;">
+          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:225pt; background:#ffffff;">
             <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.6pt; text-align:center; background-color:${pal.bg}; color:${pal.fg}; border-bottom:1pt solid #000000; padding:4pt 2pt; margin-bottom:3pt;">${esc(sb.label)}</div>
             <div style="padding:2pt 3pt;">${listHtml}</div>
           </td>
@@ -9119,6 +9119,10 @@ class ScoreManagementApp {
               <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
               <div style="font-size:8.8pt; margin-top:2pt;">ហត្ថលេខា</div>
+              <div style="padding-top:32pt;">
+                <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
+                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
+              </div>
             </td>
             <td style="width:54%; border:none; text-align:center; vertical-align:top; padding:0;">
               <div style="font-size:8.4pt;">${esc(lunarDisplay)}</div>
@@ -12264,6 +12268,7 @@ class ScoreManagementApp {
 
   getHomeroomNameFontPt(text) {
     const len = String(text || '').trim().length;
+    if (len >= 25) return 5.5;
     if (len >= 22) return 6.0;
     if (len >= 19) return 6.6;
     if (len >= 16) return 7.1;
@@ -12348,16 +12353,16 @@ class ScoreManagementApp {
       const lines = this.formatHomeroomBranchLines(sb);
       const listHtml = lines.length
         ? lines.map(item => `
-            <div style="display: flex; align-items: center; gap: 3px; line-height: 1.42; color: #000; white-space: nowrap; overflow: hidden;">
-              <span style="display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; min-width: 13px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 6.8pt; font-weight: 700; line-height: 1;">${item.num}</span>
-              <span style="font-size: ${item.fontPt}pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
+            <div style="display: flex; align-items: center; gap: 3.5px; line-height: 1.65; padding: 1px 0; color: #000; white-space: nowrap; overflow: visible;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; min-width: 12px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 6.5pt; font-weight: 700; line-height: 1;">${item.num}</span>
+              <span style="min-width: 0; font-size: ${item.fontPt}pt; padding: 1.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
             </div>
           `).join('')
         : `<div style="font-size: 8.4pt; line-height: 1.5; color: #94a3b8; text-align: center;">................<br>................</div>`;
       return `
-        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 238px;">
+        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 268px;">
           <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; background: ${pal.bg}; color: ${pal.fg}; border-bottom: 1.2px solid #0f172a; padding: 5px 3px;">${esc(sb.label)}</div>
-          <div style="padding: 5px 4px; display: flex; flex-direction: column; gap: 2.5px;">
+          <div style="padding: 6px 3px; display: flex; flex-direction: column; gap: 6px;">
             ${listHtml}
           </div>
         </div>
@@ -13307,7 +13312,10 @@ class ScoreManagementApp {
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
                 <div style="font-size: 9pt; margin-top: 2px;">ហត្ថលេខា</div>
-                <div style="height: 28px;"></div>
+                <div style="padding-top: 40px;">
+                  <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
+                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
+                </div>
               </td>
               <td style="border: none; width: 4%;"></td>
               <td style="border: none; width: 50%; padding: 0 4px; vertical-align: top;">
@@ -14487,7 +14495,7 @@ class ScoreManagementApp {
     }
 
     for (let r = sbStartRow; r <= sbEndRow; r++) {
-      ws.getRow(r).height = r === sbStartRow ? 21 : 17.5;
+      ws.getRow(r).height = r === sbStartRow ? 22 : 21;
     }
 
     // Compact signature row below diagram matching school template
@@ -14498,17 +14506,31 @@ class ScoreManagementApp {
     try { lunarText = f.showDate ? this.getKhmerLunarDate(signDateVal) : 'ថ្ងៃ…………………ខែ……………ឆ្នាំ………ព.ស…………'; } catch (_) { lunarText = ''; }
     const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ………ឆ្នាំ២០……';
 
-    if (f.showPrincipal !== false) {
-      ws.mergeCells(sigRow + 3, 1, sigRow + 3, Math.min(9, totalCols));
-      ws.getCell(sigRow + 3, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
-      ws.getCell(sigRow + 3, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-      ws.getCell(sigRow + 3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    const leftSigEndCol = Math.min(9, totalCols);
+    ws.mergeCells(sigRow + 3, 1, sigRow + 3, leftSigEndCol);
+    ws.getCell(sigRow + 3, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
+    ws.getCell(sigRow + 3, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-      ws.mergeCells(sigRow + 4, 1, sigRow + 4, Math.min(9, totalCols));
-      ws.getCell(sigRow + 4, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
-      ws.getCell(sigRow + 4, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-      ws.getCell(sigRow + 4, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    }
+    ws.mergeCells(sigRow + 4, 1, sigRow + 4, leftSigEndCol);
+    ws.getCell(sigRow + 4, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
+    ws.getCell(sigRow + 4, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 4, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells(sigRow + 5, 1, sigRow + 5, leftSigEndCol);
+    ws.getCell(sigRow + 5, 1).value = 'ហត្ថលេខា';
+    ws.getCell(sigRow + 5, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 5, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells(sigRow + 8, 1, sigRow + 8, leftSigEndCol);
+    ws.getCell(sigRow + 8, 1).value = 'បានឃើញ និង ឯកភាព';
+    ws.getCell(sigRow + 8, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 8, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells(sigRow + 9, 1, sigRow + 9, leftSigEndCol);
+    ws.getCell(sigRow + 9, 1).value = 'នាយកសាលា';
+    ws.getCell(sigRow + 9, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 9, 1).alignment = { horizontal: 'center', vertical: 'middle' };
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
     ws.getCell(sigRow, rightSigStart).value = lunarText;
