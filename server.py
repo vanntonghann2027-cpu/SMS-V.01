@@ -572,6 +572,21 @@ def export_to_sqlite(data_dict, db_path):
             secret_code TEXT,
             PRIMARY KEY (grade_key, room_number, subject_code)
         );
+        CREATE TABLE IF NOT EXISTS student_attendance_meta (
+            record_key TEXT PRIMARY KEY,
+            year TEXT,
+            class_name TEXT,
+            month INTEGER,
+            location TEXT,
+            teacher_name TEXT
+        );
+        CREATE TABLE IF NOT EXISTS student_attendance (
+            record_key TEXT,
+            student_id TEXT,
+            day_num INTEGER,
+            status TEXT,
+            PRIMARY KEY (record_key, student_id, day_num)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
             key TEXT PRIMARY KEY,
             value TEXT
@@ -659,8 +674,44 @@ def export_to_sqlite(data_dict, db_path):
     if rss_rows:
         c.executemany('INSERT OR REPLACE INTO room_subject_secrets VALUES (?,?,?,?)', rss_rows)
 
+    att_map = data_dict.get('studentAttendance', {})
+    att_meta_rows = []
+    att_rows = []
+    if isinstance(att_map, dict):
+        for r_key, rec in att_map.items():
+            if not isinstance(rec, dict):
+                continue
+            y_val = str(rec.get('year', ''))
+            c_val = str(rec.get('className', ''))
+            try:
+                m_val = int(rec.get('month', 11) or 11)
+            except Exception:
+                m_val = 11
+            loc_val = str(rec.get('location', ''))
+            t_val = str(rec.get('teacherName', ''))
+            att_meta_rows.append((str(r_key), y_val, c_val, m_val, loc_val, t_val))
+            recs = rec.get('records', {})
+            if isinstance(recs, dict):
+                for s_id, days_dict in recs.items():
+                    if not isinstance(days_dict, dict):
+                        continue
+                    for d_key, mark in days_dict.items():
+                        m_str = str(mark or '').strip()
+                        if not m_str or m_str == 'S':
+                            continue
+                        try:
+                            d_num = int(d_key)
+                        except Exception:
+                            continue
+                        att_rows.append((str(r_key), str(s_id), d_num, m_str))
+    if att_meta_rows:
+        c.executemany('INSERT OR REPLACE INTO student_attendance_meta VALUES (?,?,?,?,?,?)', att_meta_rows)
+    if att_rows:
+        c.executemany('INSERT OR REPLACE INTO student_attendance VALUES (?,?,?,?)', att_rows)
+
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('full_state', json.dumps(data_dict, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('room_subject_secrets', json.dumps(rss, ensure_ascii=False)))
+    c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
     conn.commit()
     conn.close()
 

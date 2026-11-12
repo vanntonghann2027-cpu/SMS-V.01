@@ -841,6 +841,11 @@ button {
   min-height: 210mm;
   padding: 14mm 16mm 16mm 16mm;
 }
+.pdf-a4-sheet.att-portrait-sheet {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 8mm 7mm 10mm 7mm;
+}
 
 /* Official Cambodian Document Typography Inside Preview */
 .doc-header-grid {
