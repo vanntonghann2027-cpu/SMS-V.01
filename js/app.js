@@ -735,6 +735,7 @@ class ScoreManagementApp {
     this.studentAttendance = {};
     this.currentAttendanceMonth = 11;
     this.currentAttendanceYear = null;
+    this.attendanceShowSundays = true;
     this.sqliteDb = null;
     this._voiceSecretListeningActive = true;
     this._currentVoiceSecretActiveInput = null;
@@ -1119,6 +1120,7 @@ class ScoreManagementApp {
     this.bookLending = parsed.bookLending || {};
     this.homeroomCommittees = parsed.homeroomCommittees || {};
     this.studentAttendance = parsed.studentAttendance || {};
+    this.attendanceShowSundays = parsed.attendanceShowSundays !== false;
 
     // Active Class resolution & sync
     let targetGrade = parsed.activeClass;
@@ -1250,6 +1252,7 @@ class ScoreManagementApp {
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
       studentAttendance: this.studentAttendance || {},
+      attendanceShowSundays: this.attendanceShowSundays !== false,
       deletedStudents: this.deletedStudents || [],
       _restoreEpoch: this._restoreEpoch || null,
       updatedAt: new Date().toISOString()
@@ -9647,6 +9650,28 @@ class ScoreManagementApp {
     return v === 'S' ? '' : v;
   }
 
+  /** Build month day entries, optionally filtering out Sundays while tracking month totals. */
+  buildAttendanceDayInfoList(yNum, mNum, showSundays = true) {
+    const daysInMonth = new Date(yNum, mNum, 0).getDate();
+    const dayInfoList = [];
+    let sundaysCount = 0;
+    const dayNames = this.getKhmerDayShortNames();
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dow = new Date(yNum, mNum - 1, d).getDay();
+      const isSunday = (dow === 0);
+      if (isSunday) sundaysCount++;
+      if (showSundays || !isSunday) {
+        dayInfoList.push({ day: d, dayName: dayNames[dow], isSunday });
+      }
+    }
+    return {
+      daysInMonth,
+      sundaysCount,
+      schoolDaysCount: daysInMonth - sundaysCount,
+      dayInfoList
+    };
+  }
+
   getAttendanceNameFontPt(text) {
     const raw = String(text || '').trim();
     if (!raw) return 11;
@@ -9732,6 +9757,8 @@ class ScoreManagementApp {
     const yInp = block.querySelector('#attYearInput');
     const locInp = block.querySelector('#attLocationInput');
     const tInp = block.querySelector('#attTeacherInput');
+    const sunChk = block.querySelector('#attShowSundaysChk');
+    if (sunChk) this.attendanceShowSundays = !!sunChk.checked;
 
     const f = this.getReportFilters();
     const selVal = (clsSel && clsSel.value && clsSel.value !== 'ALL') ? clsSel.value : '';
@@ -9853,18 +9880,13 @@ class ScoreManagementApp {
     const curYear = this.resolveAttendanceYear(f);
     this.currentAttendanceYear = curYear;
 
+    const showSundays = (typeof f.showSundays === 'boolean')
+      ? f.showSundays
+      : (this.attendanceShowSundays !== false);
+    this.attendanceShowSundays = showSundays;
+
     const rec = this.getAttendanceRecord(curYear, clsName, curMonth);
-    const daysInMonth = new Date(curYear, curMonth, 0).getDate();
-    const dayInfoList = [];
-    let sundaysCount = 0;
-    const dayNames = this.getKhmerDayShortNames();
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dow = new Date(curYear, curMonth - 1, d).getDay();
-      const isSunday = (dow === 0);
-      if (isSunday) sundaysCount++;
-      dayInfoList.push({ day: d, dayName: dayNames[dow], isSunday });
-    }
-    const schoolDaysCount = daysInMonth - sundaysCount;
+    const { daysInMonth, sundaysCount, schoolDaysCount, dayInfoList } = this.buildAttendanceDayInfoList(curYear, curMonth, showSundays);
     const femaleCount = classStudents.filter(s => s.gender === 'ស្រី').length;
 
     const gradeOptionList = [
@@ -10045,6 +10067,11 @@ class ScoreManagementApp {
             <label style="font-size: 0.84rem; font-weight: 600; color: #475569;">គ្រូទទួលបន្ទុក៖</label>
             <input type="text" id="attTeacherInput" value="${this.escapeReportHtml(rec.teacherName || '')}" placeholder="ឈ្មោះគ្រូបន្ទុកថ្នាក់" class="form-control" style="width: 135px; padding: 4px 8px; font-size: 0.88rem; height: 32px;">
           </div>
+
+          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: #334155; cursor: pointer; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 10px; height: 32px; user-select: none;">
+            <input type="checkbox" id="attShowSundaysChk" ${showSundays ? 'checked' : ''} style="width: 15px; height: 15px; cursor: pointer;">
+            <span>បង្ហាញថ្ងៃអាទិត្យ (អា)</span>
+          </label>
         </div>
 
         ${classSwitcherHtml}
@@ -10058,7 +10085,9 @@ class ScoreManagementApp {
           <div style="display: flex; gap: 10px; font-size: 0.8rem;">
             <span><span style="display: inline-block; width: 12px; height: 12px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ច = ច្បាប់ (ច្ប)</span>
             <span><span style="display: inline-block; width: 12px; height: 12px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> អ = អត់ច្បាប់ (អ/ច្ប)</span>
-            <span><span style="display: inline-block; width: 12px; height: 12px; background: #fef9c3; border: 1px solid #fde047; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ពណ៌លឿង = ថ្ងៃអាទិត្យ (អា)</span>
+            ${showSundays
+              ? '<span><span style="display: inline-block; width: 12px; height: 12px; background: #fef9c3; border: 1px solid #fde047; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ពណ៌លឿង = ថ្ងៃអាទិត្យ (អា)</span>'
+              : '<span style="color: #64748b;">ថ្ងៃអាទិត្យ៖ បានលាក់ (បង្ហាញតែ ចន្ទ–សៅរ៍)</span>'}
           </div>
         </div>
 
@@ -10202,6 +10231,19 @@ class ScoreManagementApp {
       });
     }
 
+    // 5b. Show/Hide Sundays checkbox:
+    const sunChk = block.querySelector('#attShowSundaysChk');
+    if (sunChk) {
+      sunChk.addEventListener('change', () => {
+        this.collectAttendanceInputsFromDom();
+        this.attendanceShowSundays = !!sunChk.checked;
+        this.saveState(false, 800);
+        this.renderAttendanceDataEntryView();
+        const pCard = document.getElementById('reportPreviewCard');
+        if (pCard && pCard.style.display !== 'none') this.previewReport();
+      });
+    }
+
     // 6. Action buttons:
     const btnClear = block.querySelector('#attBtnClearAll');
     if (btnClear) {
@@ -10304,17 +10346,10 @@ class ScoreManagementApp {
     const yNum = this.resolveAttendanceYear(f);
     const mNum = this.currentAttendanceMonth || 11;
     const attendanceMode = (option === 'blank') ? 'blank' : 'data';
-    const daysInMonth = new Date(yNum, mNum, 0).getDate();
-    const dayInfoList = [];
-    let sundaysCount = 0;
-    const dayNames = this.getKhmerDayShortNames();
-    for (let d = 1; d <= daysInMonth; d++) {
-      const dow = new Date(yNum, mNum - 1, d).getDay();
-      const isSunday = (dow === 0);
-      if (isSunday) sundaysCount++;
-      dayInfoList.push({ day: d, dayName: dayNames[dow], isSunday });
-    }
-    const schoolDaysCount = daysInMonth - sundaysCount;
+    const showSundays = (f && typeof f.showSundays === 'boolean')
+      ? f.showSundays
+      : (this.attendanceShowSundays !== false);
+    const { daysInMonth, sundaysCount, schoolDaysCount, dayInfoList } = this.buildAttendanceDayInfoList(yNum, mNum, showSundays);
 
     const pages = targetClasses.map(clsName => {
       const classStudents = this.getAttendanceClassStudents(clsName);
@@ -10357,7 +10392,9 @@ class ScoreManagementApp {
       year: yNum,
       month: mNum,
       className: firstPage.className,
-      daysCount: daysInMonth,
+      daysCount: dayInfoList.length,
+      calendarDaysCount: daysInMonth,
+      showSundays: showSundays,
       dayInfoList: dayInfoList,
       sundaysCount: sundaysCount,
       schoolDaysCount: schoolDaysCount,
@@ -10434,12 +10471,12 @@ class ScoreManagementApp {
     const colgroupHtml = `
       <colgroup>
         <col style="width: 24px;">
-        <col style="width: 104px;">
+        <col style="width: 102px;">
         <col style="width: 32px;">
         ${data.dayInfoList.map(() => '<col>').join('')}
-        <col style="width: 27px;">
-        <col style="width: 38px;">
-        <col style="width: 32px;">
+        <col style="width: 28px;">
+        <col style="width: 40px;">
+        <col style="width: 36px;">
       </colgroup>
     `;
 
@@ -10516,19 +10553,19 @@ class ScoreManagementApp {
             <thead>
               <!-- Header Row 1 -->
               <tr>
-                <th colspan="3" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ថ្ងៃទី</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.8pt; line-height: 1.25; white-space: nowrap;">${di.day}</th>`).join('')}
-                <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
+                <th colspan="3" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2.5px 1px; font-size: 11pt; line-height: 1.38; white-space: nowrap;">ថ្ងៃទី</th>
+                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2.5px 0; font-size: 7.8pt; line-height: 1.3; white-space: nowrap;">${di.day}</th>`).join('')}
+                <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2.5px 0; font-size: 10pt; line-height: 1.42; white-space: nowrap;">សរុប</th>
               </tr>
               <!-- Header Row 2 -->
               <tr>
-                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ល.រ</th>
-                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 4px; font-size: 11pt; line-height: 1.2; white-space: nowrap; text-align: center;">ថ្ងៃ</th>
-                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ភេទ</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.2pt; line-height: 1.3; white-space: nowrap;">${esc(di.dayName)}</th>`).join('')}
-                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ច្ប</th>
-                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.3px;">អ/ច្ប</th>
-                <th style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 10pt; line-height: 1.38; white-space: nowrap;">ល.រ</th>
+                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 4px; font-size: 11pt; line-height: 1.38; white-space: nowrap; text-align: center;">ថ្ងៃ</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 10.5pt; line-height: 1.38; white-space: nowrap;">ភេទ</th>
+                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.2pt; line-height: 1.35; white-space: nowrap;">${esc(di.dayName)}</th>`).join('')}
+                <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 9.5pt; line-height: 1.4; white-space: nowrap;">ច្ប</th>
+                <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 9.5pt; line-height: 1.4; white-space: nowrap;">អ/ច្ប</th>
+                <th style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 9.5pt; line-height: 1.4; white-space: nowrap;">សរុប</th>
               </tr>
             </thead>
             <tbody>
@@ -10547,7 +10584,12 @@ class ScoreManagementApp {
                     </td>
                   </tr>
                 </table>
-                <div style="padding-top: 66pt; margin-left: 16px; text-align: center; width: 220px; font-size: 11pt; line-height: 1.45;">
+                <div style="margin-top: 4pt; text-align: left; font-size: 11pt; line-height: 1.4;">
+                  <span style="font-weight: bold;">កំណត់សម្គាល់៖</span>
+                  <span style="color: #1d4ed8; font-weight: bold; margin-left: 6px;">ច</span> = ច្បាប់
+                  <span style="color: #dc2626; font-weight: bold; margin-left: 12px;">អ</span> = អត់ច្បាប់
+                </div>
+                <div style="padding-top: 46pt; margin-left: 16px; text-align: center; width: 220px; font-size: 11pt; line-height: 1.45;">
                   <div>បានឃើញ និង ឯកភាព</div>
                   <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; margin-top: 2px;">នាយកសាលា</div>
                 </div>
@@ -10652,9 +10694,9 @@ class ScoreManagementApp {
       for (let d = 1; d <= daysCount; d++) {
         ws.getColumn(3 + d).width = 3.3;
       }
-      ws.getColumn(4 + daysCount).width = 4.8;
-      ws.getColumn(5 + daysCount).width = 6.2;
-      ws.getColumn(6 + daysCount).width = 5.8;
+      ws.getColumn(4 + daysCount).width = 5.0;
+      ws.getColumn(5 + daysCount).width = 6.5;
+      ws.getColumn(6 + daysCount).width = 6.2;
 
       // Row 1-3: Official Kingdom Motto Header (Centered - Keep Motto 13pt / 11pt)
       ws.mergeCells(`A1:${lastColLetter}1`);
@@ -10718,11 +10760,11 @@ class ScoreManagementApp {
       subCell.alignment = { horizontal: 'center', vertical: 'middle' };
       ws.getRow(8).height = 18;
 
-      // Row 9 (Header Row 1): ថ្ងៃទី (A9:C9), Day numbers 1..daysCount, សរុប (over 3 right cols)
+      // Row 9 (Header Row 1): ថ្ងៃទី (A9:C9), Day numbers, សរុប (over 3 right cols)
       const hdrRow1 = 9;
       const hdrRow2 = 10;
-      ws.getRow(hdrRow1).height = 20;
-      ws.getRow(hdrRow2).height = 21;
+      ws.getRow(hdrRow1).height = 22;
+      ws.getRow(hdrRow2).height = 22;
 
       ws.mergeCells(`A${hdrRow1}:C${hdrRow1}`);
       const dayHeadCell = ws.getCell(`A${hdrRow1}`);
@@ -10732,8 +10774,9 @@ class ScoreManagementApp {
       dayHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       for (let d = 1; d <= daysCount; d++) {
+        const di = data.dayInfoList[d - 1];
         const cell = ws.getCell(hdrRow1, 3 + d);
-        cell.value = d;
+        cell.value = di ? di.day : d;
         cell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FF000000' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFACC15' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -10742,7 +10785,7 @@ class ScoreManagementApp {
       ws.mergeCells(hdrRow1, 4 + daysCount, hdrRow1, 6 + daysCount);
       const totHeadCell = ws.getCell(`${colC}${hdrRow1}`);
       totHeadCell.value = 'សរុប';
-      totHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
+      totHeadCell.font = { name: FONT_SIEMREAP, size: 10.5, bold: true, color: { argb: 'FFDC2626' } };
       totHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
       totHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
@@ -10776,19 +10819,19 @@ class ScoreManagementApp {
 
       const cHeadCell = ws.getCell(`${colC}${hdrRow2}`);
       cHeadCell.value = 'ច្ប';
-      cHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
+      cHeadCell.font = { name: FONT_SIEMREAP, size: 10, bold: true, color: { argb: 'FF1D4ED8' } };
       cHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       cHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const aHeadCell = ws.getCell(`${colA}${hdrRow2}`);
       aHeadCell.value = 'អ/ច្ប';
-      aHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
+      aHeadCell.font = { name: FONT_SIEMREAP, size: 10, bold: true, color: { argb: 'FF000000' } };
       aHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBBF7D0' } };
       aHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const totSubHeadCell = ws.getCell(`${colTotal}${hdrRow2}`);
       totSubHeadCell.value = 'សរុប';
-      totSubHeadCell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
+      totSubHeadCell.font = { name: FONT_SIEMREAP, size: 10, bold: true, color: { argb: 'FFDC2626' } };
       totSubHeadCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF08A' } };
       totSubHeadCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
@@ -10819,7 +10862,8 @@ class ScoreManagementApp {
 
         for (let d = 1; d <= daysCount; d++) {
           const di = data.dayInfoList[d - 1];
-          const val = isBlank ? '' : this.normalizeAttendanceCellMark(stuRec[d]);
+          const dayNum = di ? di.day : d;
+          const val = isBlank ? '' : this.normalizeAttendanceCellMark(stuRec[dayNum]);
           const cell = ws.getCell(rNum, 3 + d);
           cell.value = val;
           cell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -10912,7 +10956,20 @@ class ScoreManagementApp {
       lCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
       const footerRowSolar = footerRow1 + 1;
-      ws.getRow(footerRowSolar).height = 19;
+      ws.getRow(footerRowSolar).height = 20;
+      ws.mergeCells(`A${footerRowSolar}:I${footerRowSolar}`);
+      const noteCell = ws.getCell(`A${footerRowSolar}`);
+      noteCell.value = {
+        richText: [
+          { text: 'កំណត់សម្គាល់៖ ', font: { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } } },
+          { text: 'ច', font: { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } } },
+          { text: ' = ច្បាប់   ', font: { name: FONT_SIEMREAP, size: 11, color: { argb: 'FF000000' } } },
+          { text: 'អ', font: { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } } },
+          { text: ' = អត់ច្បាប់', font: { name: FONT_SIEMREAP, size: 11, color: { argb: 'FF000000' } } }
+        ]
+      };
+      noteCell.alignment = { horizontal: 'left', vertical: 'middle' };
+
       ws.mergeCells(`${sigColStart}${footerRowSolar}:${lastColLetter}${footerRowSolar}`);
       const dateCell = ws.getCell(`${sigColStart}${footerRowSolar}`);
       dateCell.value = dateDisplayText;
@@ -11110,11 +11167,17 @@ class ScoreManagementApp {
     const showSubjectRank = !!(document.getElementById('chkShowSubjectRank') || {}).checked;
     const showSubjectRankMention = !!(document.getElementById('chkShowSubjectRankMention') || {}).checked;
     const showAbsence = !!(document.getElementById('chkShowAbsence') || {}).checked;
+    const attBlock = document.getElementById('attendanceReportOptionsBlock');
+    const sunChk = attBlock && typeof attBlock.querySelector === 'function'
+      ? attBlock.querySelector('#attShowSundaysChk')
+      : null;
+    const showSundays = sunChk ? !!sunChk.checked : (this.attendanceShowSundays !== false);
 
     return {
       gradeKey, classVal, program, period, showDate, signDate, showPrincipal,
       signTeacher, teacherRole, targetType, scaleType, nameDisplay, grouping,
-      showClassAvg, showClassAvgMention, showSubjectRank, showSubjectRankMention, showAbsence
+      showClassAvg, showClassAvgMention, showSubjectRank, showSubjectRankMention, showAbsence,
+      showSundays
     };
   }
 
