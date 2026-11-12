@@ -8838,8 +8838,8 @@ class ScoreManagementApp {
           ${colGroupHtml}
           <!-- Row 1: Advisor <-> Dashed Arrows <-> President -->
           <tr>
-            <td colspan="5" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
-              <div style="font-size:8.8pt;">ទីប្រឹក្សា</div>
+            <td colspan="5" style="border:1.5pt solid #000000; background-color:#fef3c7; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
+              <div style="font-size:8.8pt; color:#78350f; font-weight:bold;">ទីប្រឹក្សា</div>
               ${boldName(dd.teacherName)}
               ${telLine(dd.teacherPhone)}
             </td>
@@ -8852,8 +8852,8 @@ class ScoreManagementApp {
                 <tr><td style="height:10pt; border:none;"></td></tr>
               </table>
             </td>
-            <td colspan="6" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
-              <div style="font-size:9pt;">ប្រធាន</div>
+            <td colspan="6" style="border:1.5pt solid #000000; background-color:#dbeafe; text-align:center; vertical-align:middle; padding:4pt 3pt; height:54pt;">
+              <div style="font-size:9pt; color:#1e3a8a; font-weight:bold;">ប្រធាន</div>
               ${boldName(dd.presidentName)}
               ${telLine(dd.presidentPhone)}
             </td>
@@ -8874,14 +8874,14 @@ class ScoreManagementApp {
           <!-- Row 2: VP1 & VP2 -->
           <tr>
             <td colspan="2" style="border:none;"></td>
-            <td colspan="7" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
-              <div style="font-size:8.8pt;">អនុប្រធានសាខាទី១</div>
+            <td colspan="7" style="border:1.5pt solid #000000; background-color:#d1fae5; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
+              <div style="font-size:8.8pt; color:#065f46; font-weight:bold;">អនុប្រធានសាខាទី១</div>
               ${boldName(dd.vicePresident1Name)}
               ${telLine(dd.vicePresident1Phone)}
             </td>
             <td colspan="6" style="border:none;"></td>
-            <td colspan="7" style="border:1.5pt solid #000000; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
-              <div style="font-size:8.8pt;">អនុប្រធានសាខាទី២</div>
+            <td colspan="7" style="border:1.5pt solid #000000; background-color:#ede9fe; text-align:center; vertical-align:middle; padding:4pt 3pt; height:50pt;">
+              <div style="font-size:8.8pt; color:#5b21b6; font-weight:bold;">អនុប្រធានសាខាទី២</div>
               ${boldName(dd.vicePresident2Name)}
               ${telLine(dd.vicePresident2Phone)}
             </td>
@@ -10684,29 +10684,29 @@ class ScoreManagementApp {
           </svg>
 
           <!-- Advisor Box (Top Left) -->
-          <div style="position: absolute; left: 3.5%; width: 22.5%; top: 2px; height: 80px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 8.8pt;">ទីប្រឹក្សា</div>
+          <div style="position: absolute; left: 3.5%; width: 22.5%; top: 2px; height: 80px; border: 1.5px solid #0f172a; border-radius: 5px; background: #fef3c7; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt; color: #78350f; font-weight: 700;">ទីប្រឹក្សា</div>
             ${fmtName(dd.teacherName, '................')}
             ${fmtTel(dd.teacherPhone)}
           </div>
 
           <!-- President Box (Top Center) -->
-          <div style="position: absolute; left: 36%; width: 28%; top: 2px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 9pt;">ប្រធាន</div>
+          <div style="position: absolute; left: 36%; width: 28%; top: 2px; height: 78px; border: 1.5px solid #0f172a; border-radius: 5px; background: #dbeafe; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 9pt; color: #1e3a8a; font-weight: 700;">ប្រធាន</div>
             ${fmtName(dd.presidentName, '................')}
             ${fmtTel(dd.presidentPhone)}
           </div>
 
           <!-- Vice President 1 Box -->
-          <div style="position: absolute; left: 10%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 8.8pt;">អនុប្រធានសាខាទី១</div>
+          <div style="position: absolute; left: 10%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #0f172a; border-radius: 5px; background: #d1fae5; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt; color: #065f46; font-weight: 700;">អនុប្រធានសាខាទី១</div>
             ${fmtName(dd.vicePresident1Name, '................')}
             ${fmtTel(dd.vicePresident1Phone)}
           </div>
 
           <!-- Vice President 2 Box -->
-          <div style="position: absolute; left: 60%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #000; background: #fff; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
-            <div style="font-size: 8.8pt;">អនុប្រធានសាខាទី២</div>
+          <div style="position: absolute; left: 60%; width: 30%; top: 112px; height: 78px; border: 1.5px solid #0f172a; border-radius: 5px; background: #ede9fe; box-sizing: border-box; padding: 4px; text-align: center; display: flex; flex-direction: column; justify-content: center; gap: 1px;">
+            <div style="font-size: 8.8pt; color: #5b21b6; font-weight: 700;">អនុប្រធានសាខាទី២</div>
             ${fmtName(dd.vicePresident2Name, '................')}
             ${fmtTel(dd.vicePresident2Phone)}
           </div>
@@ -12478,7 +12478,7 @@ class ScoreManagementApp {
       margins: { left: 0.3, right: 0.3, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
     };
 
-    const outlineBox = (r1, c1, r2, c2) => {
+    const outlineBox = (r1, c1, r2, c2, fillArgb = null) => {
       for (let r = r1; r <= r2; r++) {
         for (let c = c1; c <= c2; c++) {
           const cell = ws.getCell(r, c);
@@ -12488,6 +12488,9 @@ class ScoreManagementApp {
           if (c === c1) b.left = MED_SIDE;
           if (c === c2) b.right = MED_SIDE;
           cell.border = b;
+          if (fillArgb) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+          }
         }
       }
     };
@@ -12571,7 +12574,7 @@ class ScoreManagementApp {
     ws.getCell(11, 1).value = `Tel: ${dd.teacherPhone || '..................'}`;
     ws.getCell(11, 1).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
     ws.getCell(11, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-    outlineBox(7, 1, 11, advEnd);
+    outlineBox(7, 1, 11, advEnd, 'FFFEF3C7');
 
     // President box centered (rows 7..11)
     const midCol = Math.ceil(totalCols / 2);
@@ -12591,7 +12594,7 @@ class ScoreManagementApp {
     ws.getCell(11, presStart).value = `Tel: ${dd.presidentPhone || '..................'}`;
     ws.getCell(11, presStart).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
     ws.getCell(11, presStart).alignment = { horizontal: 'center', vertical: 'middle' };
-    outlineBox(7, presStart, 11, presEnd);
+    outlineBox(7, presStart, 11, presEnd, 'FFDBEAFE');
 
     // Dashed bidirectional arrows between Advisor & President
     for (let c = advEnd + 1; c < presStart; c++) {
@@ -12641,7 +12644,7 @@ class ScoreManagementApp {
     ws.getCell(17, vp1Start).value = `Tel: ${dd.vicePresident1Phone || '..................'}`;
     ws.getCell(17, vp1Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
     ws.getCell(17, vp1Start).alignment = { horizontal: 'center', vertical: 'middle' };
-    outlineBox(14, vp1Start, 17, vp1End);
+    outlineBox(14, vp1Start, 17, vp1End, 'FFD1FAE5');
 
     // VP2 Box (rows 14..17)
     ws.mergeCells(14, vp2Start, 14, vp2End);
@@ -12656,7 +12659,7 @@ class ScoreManagementApp {
     ws.getCell(17, vp2Start).value = `Tel: ${dd.vicePresident2Phone || '..................'}`;
     ws.getCell(17, vp2Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
     ws.getCell(17, vp2Start).alignment = { horizontal: 'center', vertical: 'middle' };
-    outlineBox(14, vp2Start, 17, vp2End);
+    outlineBox(14, vp2Start, 17, vp2End, 'FFEDE9FE');
     for (let r = 14; r <= 17; r++) ws.getRow(r).height = 16;
 
     // Sub-branch Connector rows 18..19
