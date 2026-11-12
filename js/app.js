@@ -10433,13 +10433,13 @@ class ScoreManagementApp {
 
     const colgroupHtml = `
       <colgroup>
-        <col style="width: 22px;">
-        <col style="width: 106px;">
+        <col style="width: 24px;">
+        <col style="width: 104px;">
         <col style="width: 32px;">
         ${data.dayInfoList.map(() => '<col>').join('')}
-        <col style="width: 26px;">
-        <col style="width: 35px;">
-        <col style="width: 31px;">
+        <col style="width: 27px;">
+        <col style="width: 38px;">
+        <col style="width: 32px;">
       </colgroup>
     `;
 
@@ -10466,7 +10466,7 @@ class ScoreManagementApp {
           if (val === 'ច' || val === 'ច្ប') colorStyle = 'color: #1d4ed8; font-weight: bold;';
           else if (val === 'អ' || val === 'អ/ច្ប') colorStyle = 'color: #dc2626; font-weight: bold;';
 
-          return `<td style="border: 1px solid #000000; padding: 1px 0; text-align: center; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.3px; ${bg} ${colorStyle}">${esc(val)}</td>`;
+          return `<td style="border: 1px solid #000000; padding: 1px 0; text-align: center; font-size: 8.5pt; line-height: 1.25; white-space: nowrap; ${bg} ${colorStyle}">${esc(val)}</td>`;
         }).join('');
 
         const cDisplay = isBlank ? '' : String(cCount);
@@ -10517,7 +10517,7 @@ class ScoreManagementApp {
               <!-- Header Row 1 -->
               <tr>
                 <th colspan="3" style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 1px; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ថ្ងៃទី</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.35px;">${di.day}</th>`).join('')}
+                ${data.dayInfoList.map(di => `<th style="background-color: #facc15; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.8pt; line-height: 1.25; white-space: nowrap;">${di.day}</th>`).join('')}
                 <th colspan="3" style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
               </tr>
               <!-- Header Row 2 -->
@@ -10525,7 +10525,7 @@ class ScoreManagementApp {
                 <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ល.រ</th>
                 <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 4px; font-size: 11pt; line-height: 1.2; white-space: nowrap; text-align: center;">ថ្ងៃ</th>
                 <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ភេទ</th>
-                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.35px;">${esc(di.dayName)}</th>`).join('')}
+                ${data.dayInfoList.map(di => `<th style="background-color: ${di.isSunday ? '#fef08a' : '#bbf7d0'}; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 7.2pt; line-height: 1.3; white-space: nowrap;">${esc(di.dayName)}</th>`).join('')}
                 <th style="background-color: #bbf7d0; color: #1d4ed8; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">ច្ប</th>
                 <th style="background-color: #bbf7d0; color: #000000; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap; letter-spacing: -0.3px;">អ/ច្ប</th>
                 <th style="background-color: #fef08a; color: #dc2626; font-weight: bold; border: 1px solid #000000; padding: 2px 0; font-size: 11pt; line-height: 1.2; white-space: nowrap;">សរុប</th>
@@ -10652,8 +10652,8 @@ class ScoreManagementApp {
       for (let d = 1; d <= daysCount; d++) {
         ws.getColumn(3 + d).width = 3.3;
       }
-      ws.getColumn(4 + daysCount).width = 4.6;
-      ws.getColumn(5 + daysCount).width = 5.8;
+      ws.getColumn(4 + daysCount).width = 4.8;
+      ws.getColumn(5 + daysCount).width = 6.2;
       ws.getColumn(6 + daysCount).width = 5.8;
 
       // Row 1-3: Official Kingdom Motto Header (Centered - Keep Motto 13pt / 11pt)
@@ -10722,7 +10722,7 @@ class ScoreManagementApp {
       const hdrRow1 = 9;
       const hdrRow2 = 10;
       ws.getRow(hdrRow1).height = 20;
-      ws.getRow(hdrRow2).height = 20;
+      ws.getRow(hdrRow2).height = 21;
 
       ws.mergeCells(`A${hdrRow1}:C${hdrRow1}`);
       const dayHeadCell = ws.getCell(`A${hdrRow1}`);
@@ -10734,7 +10734,7 @@ class ScoreManagementApp {
       for (let d = 1; d <= daysCount; d++) {
         const cell = ws.getCell(hdrRow1, 3 + d);
         cell.value = d;
-        cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
+        cell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: { argb: 'FF000000' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFACC15' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       }
@@ -10769,7 +10769,7 @@ class ScoreManagementApp {
         const di = data.dayInfoList[d - 1];
         const cell = ws.getCell(hdrRow2, 3 + d);
         cell.value = di ? di.dayName : '';
-        cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF000000' } };
+        cell.font = { name: FONT_SIEMREAP, size: 8, bold: true, color: { argb: 'FF000000' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: (di && di.isSunday) ? 'FFFEF08A' : 'FFBBF7D0' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
       }
@@ -10827,11 +10827,11 @@ class ScoreManagementApp {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
           }
           if (val === 'ច' || val === 'ច្ប') {
-            cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FF1D4ED8' } };
+            cell.font = { name: FONT_SIEMREAP, size: 9, bold: true, color: { argb: 'FF1D4ED8' } };
           } else if (val === 'អ' || val === 'អ/ច្ប') {
-            cell.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: 'FFDC2626' } };
+            cell.font = { name: FONT_SIEMREAP, size: 9, bold: true, color: { argb: 'FFDC2626' } };
           } else {
-            cell.font = { name: FONT_SIEMREAP, size: 11 };
+            cell.font = { name: FONT_SIEMREAP, size: 9 };
           }
         }
 
