@@ -8595,10 +8595,13 @@ class ScoreManagementApp {
         teacherPhone: '',
         presidentId: '',
         presidentName: '',
+        presidentPhone: '',
         vicePresident1Id: '',
         vicePresident1Name: '',
+        vicePresident1Phone: '',
         vicePresident2Id: '',
         vicePresident2Name: '',
+        vicePresident2Phone: '',
         subBranches: this.getHomeroomDefaultSubBranches(6)
       };
     }
@@ -8607,10 +8610,13 @@ class ScoreManagementApp {
     if (rec.teacherPhone === undefined) rec.teacherPhone = '';
     if (rec.presidentId === undefined) rec.presidentId = '';
     if (rec.presidentName === undefined) rec.presidentName = '';
+    if (rec.presidentPhone === undefined) rec.presidentPhone = '';
     if (rec.vicePresident1Id === undefined) rec.vicePresident1Id = '';
     if (rec.vicePresident1Name === undefined) rec.vicePresident1Name = '';
+    if (rec.vicePresident1Phone === undefined) rec.vicePresident1Phone = '';
     if (rec.vicePresident2Id === undefined) rec.vicePresident2Id = '';
     if (rec.vicePresident2Name === undefined) rec.vicePresident2Name = '';
+    if (rec.vicePresident2Phone === undefined) rec.vicePresident2Phone = '';
     if (!Array.isArray(rec.subBranches) || rec.subBranches.length === 0) {
       rec.subBranches = this.getHomeroomDefaultSubBranches(6);
     } else {
@@ -8663,7 +8669,7 @@ class ScoreManagementApp {
   getHomeroomCommitteeFlatMembers(rec, clsName) {
     const classStudents = this.getHomeroomClassStudents(clsName);
     const out = [];
-    const pushSlot = (role, sid, fallbackName) => {
+    const pushSlot = (role, sid, fallbackName, overridePhone = '') => {
       const p = this.resolveHomeroomPerson(sid, fallbackName, classStudents);
       out.push({
         role,
@@ -8671,14 +8677,14 @@ class ScoreManagementApp {
         name: p.name,
         gender: p.gender,
         dob: p.dob,
-        phone: p.phone,
+        phone: String(overridePhone || p.phone || '').trim(),
         note: ''
       });
     };
 
-    pushSlot('ប្រធាន (សិស្ស)', rec.presidentId, rec.presidentName);
-    pushSlot('អនុប្រធានទី១ (សិស្ស)', rec.vicePresident1Id, rec.vicePresident1Name);
-    pushSlot('អនុប្រធានទី២ (សិស្ស)', rec.vicePresident2Id, rec.vicePresident2Name);
+    pushSlot('ប្រធាន (សិស្ស)', rec.presidentId, rec.presidentName, rec.presidentPhone);
+    pushSlot('អនុប្រធានទី១ (សិស្ស)', rec.vicePresident1Id, rec.vicePresident1Name, rec.vicePresident1Phone);
+    pushSlot('អនុប្រធានទី២ (សិស្ស)', rec.vicePresident2Id, rec.vicePresident2Name, rec.vicePresident2Phone);
 
     (rec.subBranches || []).forEach((sb, idx) => {
       const lbl = sb.label || `អនុសាខាទី${this.toKhmerNum(idx + 1)}`;
@@ -8717,6 +8723,9 @@ class ScoreManagementApp {
     const presSel = block.querySelector('#hrPresidentSelect');
     const vp1Sel = block.querySelector('#hrVp1Select');
     const vp2Sel = block.querySelector('#hrVp2Select');
+    const pPhone = block.querySelector('#homeroomPresidentPhoneInput');
+    const vp1Phone = block.querySelector('#homeroomVp1PhoneInput');
+    const vp2Phone = block.querySelector('#homeroomVp2PhoneInput');
     if (presSel) {
       rec.presidentId = presSel.value.trim();
       rec.presidentName = getStuName(rec.presidentId);
@@ -8729,6 +8738,9 @@ class ScoreManagementApp {
       rec.vicePresident2Id = vp2Sel.value.trim();
       rec.vicePresident2Name = getStuName(rec.vicePresident2Id);
     }
+    if (pPhone) rec.presidentPhone = pPhone.value.trim();
+    if (vp1Phone) rec.vicePresident1Phone = vp1Phone.value.trim();
+    if (vp2Phone) rec.vicePresident2Phone = vp2Phone.value.trim();
 
     const sbCards = block.querySelectorAll('.hr-subbranch-card[data-sb-idx]');
     if (sbCards.length > 0) {
@@ -9057,7 +9069,11 @@ class ScoreManagementApp {
         ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; line-height:1.35;">${esc(v)}</div>`
         : `<div style="font-size:8.5pt; color:#64748b;">................</div>`;
 
-      const telLine = (p) => `<div style="font-size:7.8pt; line-height:1.2;">Tel: ${String(p || '').trim() ? esc(p) : '..................'}</div>`;
+      const telLine = (p) => {
+        const val = String(p || '').trim();
+        if (!val) return '';
+        return `<div style="font-size:7.8pt; line-height:1.2;"><span class="homeroom-phone-icon" style="font-family:'Segoe UI Symbol','Apple Symbols','DejaVu Sans',sans-serif;">&#9742;</span> ${esc(val)}</div>`;
+      };
 
       bodyContent = `
         <!-- Centered Kingdom Top Header -->
@@ -9341,6 +9357,67 @@ class ScoreManagementApp {
       return opts;
     };
 
+    const presInfo = this.resolveHomeroomPerson(rec.presidentId, rec.presidentName, classStudents);
+    const vp1Info = this.resolveHomeroomPerson(rec.vicePresident1Id, rec.vicePresident1Name, classStudents);
+    const vp2Info = this.resolveHomeroomPerson(rec.vicePresident2Id, rec.vicePresident2Name, classStudents);
+    const stuPhonePlaceholder = (info) => (info && info.phone)
+      ? `☎ ${info.phone} (ពីព័ត៌មានសិស្ស)`
+      : '☎ លេខទូរស័ព្ទ (ឧ. 012 345 678)';
+
+    const stuLeaders = [
+      {
+        label: 'ប្រធាន (សិស្ស)',
+        labelColor: '#1e3a8a',
+        selectBorder: '1.5px solid #93c5fd',
+        selectId: 'hrPresidentSelect',
+        selectedId: rec.presidentId,
+        placeholder: `-- ជ្រើសរើសប្រធាន (${this.toKhmerNum(classStudents.length)} នាក់) --`,
+        phoneId: 'homeroomPresidentPhoneInput',
+        phoneVal: rec.presidentPhone,
+        phoneLabel: 'លេខទូរស័ព្ទប្រធាន',
+        info: presInfo
+      },
+      {
+        label: 'អនុប្រធានទី១ (សិស្ស)',
+        labelColor: '#1e40af',
+        selectBorder: '1px solid #cbd5e1',
+        selectId: 'hrVp1Select',
+        selectedId: rec.vicePresident1Id,
+        placeholder: '-- ជ្រើសរើសអនុប្រធានទី១ --',
+        phoneId: 'homeroomVp1PhoneInput',
+        phoneVal: rec.vicePresident1Phone,
+        phoneLabel: 'លេខទូរស័ព្ទអនុប្រធានទី១',
+        info: vp1Info
+      },
+      {
+        label: 'អនុប្រធានទី២ (សិស្ស)',
+        labelColor: '#5b21b6',
+        selectBorder: '1px solid #cbd5e1',
+        selectId: 'hrVp2Select',
+        selectedId: rec.vicePresident2Id,
+        placeholder: '-- ជ្រើសរើសអនុប្រធានទី២ --',
+        phoneId: 'homeroomVp2PhoneInput',
+        phoneVal: rec.vicePresident2Phone,
+        phoneLabel: 'លេខទូរស័ព្ទអនុប្រធានទី២',
+        info: vp2Info
+      }
+    ];
+    const stuLeadersHtml = stuLeaders.map(item => `
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div>
+          <label style="display: block; font-size: 0.78rem; font-weight: 700; color: ${item.labelColor}; margin-bottom: 3px;">${item.label}</label>
+          <select id="${item.selectId}" class="hr-lead-select" style="width: 100%; padding: 6px 8px; border: ${item.selectBorder}; border-radius: 7px; font-size: 0.84rem; font-family: inherit; background: #fff;">
+            ${buildStuOptions(item.selectedId, item.placeholder)}
+          </select>
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.75rem; font-weight: 600; color: #475569; margin-bottom: 2px;">${item.phoneLabel}</label>
+          <input type="text" id="${item.phoneId}" value="${esc(item.phoneVal)}" placeholder="${esc(stuPhonePlaceholder(item.info))}"
+            style="width: 100%; padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.82rem; font-family: inherit;">
+        </div>
+      </div>
+    `).join('');
+
     const splitIdx = Math.ceil((rec.subBranches || []).length / 2);
     const subBranchCardsHtml = (rec.subBranches || []).map((sb, sbIdx) => {
       const underVp = sbIdx < splitIdx ? 'ក្រោម អនុប្រធានទី១' : 'ក្រោម អនុប្រធានទី២';
@@ -9433,24 +9510,9 @@ class ScoreManagementApp {
               <input type="text" id="homeroomYouthTeacherNameInput" value="${esc(this.getHomeroomYouthTeacherName())}" placeholder="គោត្តនាម និងនាមគ្រូ..."
                 style="width: 100%; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; font-family: inherit;">
             </div>
-            <div>
-              <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 3px;">ប្រធាន (សិស្ស)</label>
-              <select id="hrPresidentSelect" class="hr-lead-select" style="width: 100%; padding: 6px 8px; border: 1.5px solid #93c5fd; border-radius: 7px; font-size: 0.84rem; font-family: inherit; background: #fff;">
-                ${buildStuOptions(rec.presidentId, `-- ជ្រើសរើសប្រធាន (${this.toKhmerNum(classStudents.length)} នាក់) --`)}
-              </select>
-            </div>
-            <div>
-              <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e40af; margin-bottom: 3px;">អនុប្រធានទី១ (សិស្ស)</label>
-              <select id="hrVp1Select" class="hr-lead-select" style="width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; font-family: inherit; background: #fff;">
-                ${buildStuOptions(rec.vicePresident1Id, '-- ជ្រើសរើសអនុប្រធានទី១ --')}
-              </select>
-            </div>
-            <div>
-              <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #5b21b6; margin-bottom: 3px;">អនុប្រធានទី២ (សិស្ស)</label>
-              <select id="hrVp2Select" class="hr-lead-select" style="width: 100%; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; font-family: inherit; background: #fff;">
-                ${buildStuOptions(rec.vicePresident2Id, '-- ជ្រើសរើសអនុប្រធានទី២ --')}
-              </select>
-            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 10px;">
+            ${stuLeadersHtml}
           </div>
         </div>
 
@@ -9481,12 +9543,17 @@ class ScoreManagementApp {
       refreshPreviewIfOpen();
     };
 
-    const tNameEl = block.querySelector('#homeroomTeacherNameInput');
-    const tPhoneEl = block.querySelector('#homeroomTeacherPhoneInput');
-    const yNameEl = block.querySelector('#homeroomYouthTeacherNameInput');
-    if (tNameEl) tNameEl.addEventListener('input', onTextInput);
-    if (tPhoneEl) tPhoneEl.addEventListener('input', onTextInput);
-    if (yNameEl) yNameEl.addEventListener('input', onTextInput);
+    [
+      '#homeroomTeacherNameInput',
+      '#homeroomTeacherPhoneInput',
+      '#homeroomYouthTeacherNameInput',
+      '#homeroomPresidentPhoneInput',
+      '#homeroomVp1PhoneInput',
+      '#homeroomVp2PhoneInput'
+    ].forEach(sel => {
+      const el = block.querySelector(sel);
+      if (el) el.addEventListener('input', onTextInput);
+    });
 
     block.querySelectorAll('select.hr-lead-select, select.hr-sb-leader-select, select.hr-sb-deputy-select, select.hr-sb-member-select').forEach(sel => {
       sel.addEventListener('change', onSelectChanged);
@@ -9621,10 +9688,13 @@ class ScoreManagementApp {
       clearBtn.addEventListener('click', () => {
         rec.presidentId = '';
         rec.presidentName = '';
+        rec.presidentPhone = '';
         rec.vicePresident1Id = '';
         rec.vicePresident1Name = '';
+        rec.vicePresident1Phone = '';
         rec.vicePresident2Id = '';
         rec.vicePresident2Name = '';
+        rec.vicePresident2Phone = '';
         rec.subBranches = (rec.subBranches || []).map(sb => ({
           ...sb,
           leaderId: '',
@@ -12275,11 +12345,11 @@ class ScoreManagementApp {
       teacherName: rec.teacherName || '',
       teacherPhone: rec.teacherPhone || '',
       presidentName: pres.name,
-      presidentPhone: pres.phone,
+      presidentPhone: String(rec.presidentPhone || pres.phone || '').trim(),
       vicePresident1Name: vp1.name,
-      vicePresident1Phone: vp1.phone,
+      vicePresident1Phone: String(rec.vicePresident1Phone || vp1.phone || '').trim(),
       vicePresident2Name: vp2.name,
-      vicePresident2Phone: vp2.phone,
+      vicePresident2Phone: String(rec.vicePresident2Phone || vp2.phone || '').trim(),
       subBranches: (rec.subBranches || []).map((sb, idx) => {
         const leader = resolvePerson(sb.leaderId, sb.leaderName);
         const deputy = resolvePerson(sb.deputyId, sb.deputyName);
@@ -12428,7 +12498,8 @@ class ScoreManagementApp {
 
     const fmtTel = (phone) => {
       const p = String(phone || '').trim();
-      return `<div style="font-size: 8pt; color: #1e293b; line-height: 1.2;">Tel: ${p ? esc(p) : '..................'}</div>`;
+      if (!p) return '';
+      return `<div style="font-size: 8pt; color: #1e293b; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 3px;"><svg class="homeroom-phone-icon" viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true" style="display: inline-block; flex-shrink: 0;"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg><span>${esc(p)}</span></div>`;
     };
 
     const makeSubBox = (sb, idx) => {
@@ -14487,22 +14558,28 @@ class ScoreManagementApp {
     ws.getRow(5).height = 18;
     ws.getRow(6).height = 7;
 
+    const fillLeadNameAndPhone = (nameStartRow, phoneRow, cStart, cEnd, nameVal, phoneVal) => {
+      const cleanPhone = String(phoneVal || '').trim();
+      const nameEndRow = cleanPhone ? phoneRow - 1 : phoneRow;
+      ws.mergeCells(nameStartRow, cStart, nameEndRow, cEnd);
+      ws.getCell(nameStartRow, cStart).value = nameVal || '....................';
+      ws.getCell(nameStartRow, cStart).font = { name: nameVal ? FONT_MUOL : FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+      ws.getCell(nameStartRow, cStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      if (cleanPhone) {
+        ws.mergeCells(phoneRow, cStart, phoneRow, cEnd);
+        ws.getCell(phoneRow, cStart).value = `☎ ${cleanPhone}`;
+        ws.getCell(phoneRow, cStart).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+        ws.getCell(phoneRow, cStart).alignment = { horizontal: 'center', vertical: 'middle' };
+      }
+    };
+
     // Advisor box (cols 1..4, rows 7..11)
     const advEnd = Math.min(4, totalCols);
     ws.mergeCells(7, 1, 8, advEnd);
     ws.getCell(7, 1).value = 'ទីប្រឹក្សា\nគ្រូទទួលបន្ទុកថ្នាក់';
     ws.getCell(7, 1).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
     ws.getCell(7, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
-    ws.mergeCells(9, 1, 10, advEnd);
-    ws.getCell(9, 1).value = dd.teacherName || '....................';
-    ws.getCell(9, 1).font = { name: dd.teacherName ? FONT_MUOL : FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(9, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
-    ws.mergeCells(11, 1, 11, advEnd);
-    ws.getCell(11, 1).value = `Tel: ${dd.teacherPhone || '..................'}`;
-    ws.getCell(11, 1).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
-    ws.getCell(11, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    fillLeadNameAndPhone(9, 11, 1, advEnd, dd.teacherName, dd.teacherPhone);
     outlineBox(7, 1, 11, advEnd, 'FFFEF3C7');
 
     // President box centered (rows 7..11)
@@ -14513,16 +14590,7 @@ class ScoreManagementApp {
     ws.getCell(7, presStart).value = 'ប្រធាន (សិស្ស)';
     ws.getCell(7, presStart).font = { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK };
     ws.getCell(7, presStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
-    ws.mergeCells(9, presStart, 10, presEnd);
-    ws.getCell(9, presStart).value = dd.presidentName || '....................';
-    ws.getCell(9, presStart).font = { name: dd.presidentName ? FONT_MUOL : FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(9, presStart).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-
-    ws.mergeCells(11, presStart, 11, presEnd);
-    ws.getCell(11, presStart).value = `Tel: ${dd.presidentPhone || '..................'}`;
-    ws.getCell(11, presStart).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
-    ws.getCell(11, presStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    fillLeadNameAndPhone(9, 11, presStart, presEnd, dd.presidentName, dd.presidentPhone);
     outlineBox(7, presStart, 11, presEnd, 'FFDBEAFE');
 
     // Dashed bidirectional arrows between Advisor & President
@@ -14565,14 +14633,7 @@ class ScoreManagementApp {
     ws.getCell(14, vp1Start).value = 'អនុប្រធានសាខាទី១';
     ws.getCell(14, vp1Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
     ws.getCell(14, vp1Start).alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.mergeCells(15, vp1Start, 16, vp1End);
-    ws.getCell(15, vp1Start).value = dd.vicePresident1Name || '....................';
-    ws.getCell(15, vp1Start).font = { name: dd.vicePresident1Name ? FONT_MUOL : FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(15, vp1Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.mergeCells(17, vp1Start, 17, vp1End);
-    ws.getCell(17, vp1Start).value = `Tel: ${dd.vicePresident1Phone || '..................'}`;
-    ws.getCell(17, vp1Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
-    ws.getCell(17, vp1Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    fillLeadNameAndPhone(15, 17, vp1Start, vp1End, dd.vicePresident1Name, dd.vicePresident1Phone);
     outlineBox(14, vp1Start, 17, vp1End, 'FFD1FAE5');
 
     // VP2 Box (rows 14..17)
@@ -14580,14 +14641,7 @@ class ScoreManagementApp {
     ws.getCell(14, vp2Start).value = 'អនុប្រធានសាខាទី២';
     ws.getCell(14, vp2Start).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
     ws.getCell(14, vp2Start).alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.mergeCells(15, vp2Start, 16, vp2End);
-    ws.getCell(15, vp2Start).value = dd.vicePresident2Name || '....................';
-    ws.getCell(15, vp2Start).font = { name: dd.vicePresident2Name ? FONT_MUOL : FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(15, vp2Start).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    ws.mergeCells(17, vp2Start, 17, vp2End);
-    ws.getCell(17, vp2Start).value = `Tel: ${dd.vicePresident2Phone || '..................'}`;
-    ws.getCell(17, vp2Start).font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
-    ws.getCell(17, vp2Start).alignment = { horizontal: 'center', vertical: 'middle' };
+    fillLeadNameAndPhone(15, 17, vp2Start, vp2End, dd.vicePresident2Name, dd.vicePresident2Phone);
     outlineBox(14, vp2Start, 17, vp2End, 'FFEDE9FE');
     for (let r = 14; r <= 17; r++) ws.getRow(r).height = 16;
 
