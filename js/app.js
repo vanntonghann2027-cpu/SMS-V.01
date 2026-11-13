@@ -8980,13 +8980,13 @@ class ScoreManagementApp {
         const lines = this.formatHomeroomBranchLines(sb);
         const listHtml = lines.length
           ? lines.map(item => `
-              <div style="font-size:${item.fontPt}pt; line-height:1.55; text-align:left; margin:3.5pt 0; white-space:nowrap;">
+              <div style="font-size:${item.fontPt}pt; line-height:1.45; text-align:left; margin:2pt 0; white-space:nowrap;">
                 <span style="background-color:#2563eb; color:#ffffff; font-size:6.5pt; font-weight:bold; padding:0 2.5pt;">${item.num}</span>&nbsp;<span>${esc(item.name)}</span>
               </div>
             `).join('')
           : `<div style="font-size:8.4pt; line-height:1.5; text-align:center; color:#64748b;">................<br>................</div>`;
         return `
-          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:225pt; background:#ffffff;">
+          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:218pt; background:#ffffff;">
             <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.6pt; text-align:center; background-color:${pal.bg}; color:${pal.fg}; border-bottom:1pt solid #000000; padding:4pt 2pt; margin-bottom:3pt;">${esc(sb.label)}</div>
             <div style="padding:2pt 3pt;">${listHtml}</div>
           </td>
@@ -9115,21 +9115,24 @@ class ScoreManagementApp {
         <!-- Footer Signatures -->
         <table style="width:100%; border-collapse:collapse; border:none; margin-top:12pt;">
           <tr>
-            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:36pt 0 0 0;">
+            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:32pt 0 0 0;">
               <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
-              <div style="font-size:8.8pt; margin-top:2pt;">ហត្ថលេខា</div>
-              <div style="padding-top:32pt;">
-                <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
-                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
-              </div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">ហត្ថលេខា</div>
             </td>
-            <td style="width:54%; border:none; text-align:center; vertical-align:top; padding:0;">
+            <td style="width:4%; border:none;"></td>
+            <td style="width:50%; border:none; text-align:center; vertical-align:top; padding:0;">
               <div style="font-size:8.4pt;">${esc(lunarDisplay)}</div>
               <div style="font-size:8.4pt;">${esc(solarDisplay)}</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
               <div style="height:24pt;"></div>
               ${hm.teacherName ? `<div style="font-weight:bold; font-size:8.8pt;">${esc(hm.teacherName)}</div>` : ''}
+            </td>
+          </tr>
+          <tr>
+            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:20pt 0 0 36pt;">
+              <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
             </td>
           </tr>
         </table>
@@ -12353,16 +12356,16 @@ class ScoreManagementApp {
       const lines = this.formatHomeroomBranchLines(sb);
       const listHtml = lines.length
         ? lines.map(item => `
-            <div style="display: flex; align-items: center; gap: 3.5px; line-height: 1.65; padding: 1px 0; color: #000; white-space: nowrap; overflow: visible;">
+            <div style="display: flex; align-items: center; gap: 3px; line-height: 1.45; color: #000; white-space: nowrap; overflow: visible;">
               <span style="display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; min-width: 12px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 6.5pt; font-weight: 700; line-height: 1;">${item.num}</span>
-              <span style="min-width: 0; font-size: ${item.fontPt}pt; padding: 1.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
+              <span style="min-width: 0; font-size: ${item.fontPt}pt; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
             </div>
           `).join('')
         : `<div style="font-size: 8.4pt; line-height: 1.5; color: #94a3b8; text-align: center;">................<br>................</div>`;
       return `
-        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 268px;">
+        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 240px;">
           <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; background: ${pal.bg}; color: ${pal.fg}; border-bottom: 1.2px solid #0f172a; padding: 5px 3px;">${esc(sb.label)}</div>
-          <div style="padding: 6px 3px; display: flex; flex-direction: column; gap: 6px;">
+          <div style="padding: 5px 3px; display: flex; flex-direction: column; gap: 2px;">
             ${listHtml}
           </div>
         </div>
@@ -13308,14 +13311,10 @@ class ScoreManagementApp {
         <div class="homeroom-footer-wrapper" style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
           <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.5; text-align: center;">
             <tr style="border: none;">
-              <td style="border: none; width: 46%; padding: 42px 4px 0 4px; vertical-align: top;">
+              <td style="border: none; width: 46%; padding: 36px 4px 0 4px; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
-                <div style="font-size: 9pt; margin-top: 2px;">ហត្ថលេខា</div>
-                <div style="padding-top: 40px;">
-                  <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
-                  <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
-                </div>
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; margin-top: 2px;">ហត្ថលេខា</div>
               </td>
               <td style="border: none; width: 4%;"></td>
               <td style="border: none; width: 50%; padding: 0 4px; vertical-align: top;">
@@ -13324,6 +13323,12 @@ class ScoreManagementApp {
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; margin-top: 2px;">គ្រូទទួលបន្ទុកថ្នាក់</div>
                 <div style="height: 24px;"></div>
                 ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9pt;">${esc(hm.teacherName)}</div>` : ''}
+              </td>
+            </tr>
+            <tr style="border: none;">
+              <td colspan="3" style="border: none; padding: 24px 0 0 6%; text-align: center; vertical-align: top;">
+                <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
+                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
               </td>
             </tr>
           </table>
@@ -14495,7 +14500,7 @@ class ScoreManagementApp {
     }
 
     for (let r = sbStartRow; r <= sbEndRow; r++) {
-      ws.getRow(r).height = r === sbStartRow ? 22 : 21;
+      ws.getRow(r).height = r === sbStartRow ? 21 : 18.5;
     }
 
     // Compact signature row below diagram matching school template
@@ -14519,18 +14524,20 @@ class ScoreManagementApp {
 
     ws.mergeCells(sigRow + 5, 1, sigRow + 5, leftSigEndCol);
     ws.getCell(sigRow + 5, 1).value = 'ហត្ថលេខា';
-    ws.getCell(sigRow + 5, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 5, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
     ws.getCell(sigRow + 5, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 8, 1, sigRow + 8, leftSigEndCol);
-    ws.getCell(sigRow + 8, 1).value = 'បានឃើញ និង ឯកភាព';
-    ws.getCell(sigRow + 8, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 8, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    const centerSigStart = Math.max(1, Math.round(totalCols * 0.35));
+    const centerSigEnd = Math.min(totalCols, Math.round(totalCols * 0.75));
+    ws.mergeCells(sigRow + 8, centerSigStart, sigRow + 8, centerSigEnd);
+    ws.getCell(sigRow + 8, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
+    ws.getCell(sigRow + 8, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 8, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 9, 1, sigRow + 9, leftSigEndCol);
-    ws.getCell(sigRow + 9, 1).value = 'នាយកសាលា';
-    ws.getCell(sigRow + 9, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 9, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 9, centerSigStart, sigRow + 9, centerSigEnd);
+    ws.getCell(sigRow + 9, centerSigStart).value = 'នាយកសាលា';
+    ws.getCell(sigRow + 9, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 9, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
     ws.getCell(sigRow, rightSigStart).value = lunarText;
