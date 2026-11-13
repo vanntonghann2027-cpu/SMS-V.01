@@ -9565,19 +9565,49 @@ class ScoreManagementApp {
         if (!m) return '';
         const hasRasterPhoto = m.img && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(m.img);
         const photoHtml = hasRasterPhoto
-          ? `<img src="${m.img}" width="64" height="76" style="border:1pt solid #93c5fd;" />`
-          : `<div style="width:64px; height:76px; line-height:76px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:8pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
+          ? `<img src="${m.img}" width="50" height="60" style="border:1pt solid #93c5fd;" />`
+          : `<div style="width:50px; height:60px; line-height:60px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:7.5pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
         const phoneRow = String(m.phone || '').trim()
-          ? `<div style="font-size:8.2pt; color:#334155; margin-top:2pt;">&#9742; ${esc(m.phone)}</div>`
+          ? `<div style="font-size:7.8pt; color:#334155; margin-top:1.5pt;">&#9742; ${esc(m.phone)}</div>`
           : '';
         return `
-          <div style="border:1.5pt solid #1e3a8a; background:${tint}; padding:4pt 3pt; text-align:center; width:108pt; margin:0 auto;">
-            <div style="font-size:8.2pt; font-weight:bold; color:#1e3a8a; margin-bottom:2pt;">${esc(m.role || 'សមាជិក')}</div>
-            <div style="margin:2pt 0;">${photoHtml}</div>
-            <div style="font-size:8.8pt; font-weight:bold; color:#0f172a; margin-top:2pt;">${esc(m.name || '................')}</div>
-            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.5pt; color:#dc2626; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
-            ${phoneRow}
-          </div>
+          <table align="center" style="width:94pt; border-collapse:collapse; border:none; margin:0 auto;">
+            <tr>
+              <td style="border:1.5pt solid #1e3a8a; background:${tint}; padding:2.5pt 2pt; text-align:center;">
+                <div style="font-size:7.8pt; font-weight:bold; color:#1e3a8a; margin-bottom:1.5pt;">${esc(m.role || 'សមាជិក')}</div>
+                <div style="margin:1.5pt 0;">${photoHtml}</div>
+                <div style="font-size:8.3pt; font-weight:bold; color:#0f172a; margin-top:1.5pt;">${esc(m.name || '................')}</div>
+                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8pt; color:#dc2626; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
+                ${phoneRow}
+              </td>
+            </tr>
+          </table>
+        `;
+      };
+
+      const makeWordBranchConnector = (colCount) => {
+        if (colCount <= 1) {
+          return `<div style="text-align:center; font-family:Arial,sans-serif; font-size:12pt; color:#1d4ed8; font-weight:bold; line-height:1;">&#8595;</div>`;
+        }
+        const halfCols = colCount * 2;
+        const pct = (50 / colCount).toFixed(3);
+        const dropCells = Array.from({ length: halfCols }, (_, k) => {
+          const topBorder = (k >= 1 && k <= halfCols - 2) ? 'border-top:1.5pt solid #1d4ed8;' : 'border-top:none;';
+          const rightBorder = (k % 2 === 0) ? 'border-right:1.5pt solid #1d4ed8;' : 'border-right:none;';
+          return `<td style="width:${pct}%; border-left:none; border-bottom:none; ${topBorder} ${rightBorder} padding:0; height:6pt; font-size:1pt; line-height:6pt;">&nbsp;</td>`;
+        }).join('');
+        const arrowCells = Array.from({ length: colCount }, () =>
+          `<td colspan="2" style="border:none; text-align:center; padding:0; font-family:Arial,sans-serif; font-size:9pt; line-height:0.9; color:#1d4ed8; font-weight:bold;">&#9660;</td>`
+        ).join('');
+        return `
+          <table style="width:${((colCount / 5) * 100).toFixed(1)}%; table-layout:fixed; border-collapse:collapse; border:none; margin:0 auto;">
+            <tr>
+              <td colspan="${colCount}" style="border:none; border-right:1.5pt solid #1d4ed8; padding:0; height:6pt; font-size:1pt; line-height:6pt;">&nbsp;</td>
+              <td colspan="${colCount}" style="border:none; padding:0; height:6pt; font-size:1pt; line-height:6pt;">&nbsp;</td>
+            </tr>
+            <tr>${dropCells}</tr>
+            <tr>${arrowCells}</tr>
+          </table>
         `;
       };
 
@@ -9588,16 +9618,43 @@ class ScoreManagementApp {
       for (let i = 0; i < botMems.length; i += 5) {
         botRows.push(botMems.slice(i, i + 5));
       }
-      const botTablesHtml = botRows.map(rowArr => `
-        <table style="width:100%; border-collapse:collapse; border:none; margin-top:8pt;">
-          <tr>
-            ${rowArr.map(m => `<td style="border:none; width:${Math.floor(100 / Math.max(1, rowArr.length))}%; vertical-align:top; text-align:center; padding:2pt;">${makeWordCard(m, '#ffffff')}</td>`).join('')}
-          </tr>
-        </table>
-      `).join('');
+
+      let botTablesHtml = '';
+      if (botRows.length > 0) {
+        const firstCount = botRows[0].length;
+        const branchConnHtml = makeWordBranchConnector(firstCount);
+        if (botRows.length === 1 && firstCount < 5) {
+          botTablesHtml = `
+            ${branchConnHtml}
+            <table style="width:${((firstCount / 5) * 100).toFixed(1)}%; table-layout:fixed; border-collapse:collapse; border:none; margin:0 auto;">
+              <tr style="page-break-inside:avoid;">
+                ${botRows[0].map(m => `<td style="border:none; width:${Math.floor(100 / firstCount)}%; vertical-align:top; text-align:center; padding:0 1pt;">${makeWordCard(m, '#ffffff')}</td>`).join('')}
+              </tr>
+            </table>
+          `;
+        } else {
+          const allGridRowsHtml = botRows.map((rowArr, rIdx) => {
+            const arrowRow = rIdx > 0
+              ? `<tr>${Array.from({ length: 5 }, (_, c) => rowArr[c]
+                ? `<td style="border:none; width:20%; text-align:center; padding:1pt 0; font-family:Arial,sans-serif; font-size:13pt; line-height:1.05; color:#1d4ed8; font-weight:bold;">&#8595;</td>`
+                : `<td style="border:none; width:20%; padding:0;">&nbsp;</td>`).join('')}</tr>`
+              : '';
+            const cardsRow = `<tr style="page-break-inside:avoid;">${Array.from({ length: 5 }, (_, c) => rowArr[c]
+              ? `<td style="border:none; width:20%; vertical-align:top; text-align:center; padding:0 1pt;">${makeWordCard(rowArr[c], '#ffffff')}</td>`
+              : `<td style="border:none; width:20%; padding:0;">&nbsp;</td>`).join('')}</tr>`;
+            return arrowRow + cardsRow;
+          }).join('');
+          botTablesHtml = `
+            ${branchConnHtml}
+            <table style="width:100%; table-layout:fixed; border-collapse:collapse; border:none; margin:0;">
+              ${allGridRowsHtml}
+            </table>
+          `;
+        }
+      }
 
       const dossierRowsHtml = members.map((m, idx) => `
-        <div style="border-bottom:1pt dashed #cbd5e1; padding:4pt 0; margin-bottom:4pt; font-size:11pt; line-height:1.55;">
+        <div style="border-bottom:1pt dashed #cbd5e1; padding:2.5pt 0; margin-bottom:2.5pt; font-size:11pt; line-height:1.38; page-break-inside:avoid;">
           <div style="font-size:11pt; color:#0f172a;">
             <strong>${esc(this.toKhmerNum(idx + 1))}. ឈ្មោះ៖ ${esc(m.name || '................')}</strong>
             &nbsp;&nbsp; ភេទ៖ ${esc(m.gender || '...')}
@@ -9617,53 +9674,50 @@ class ScoreManagementApp {
         const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
         const tds = monthCols.map(m => {
           const checked = mSet.has(m);
-          return `<td style="border:1pt solid #4c1d95; text-align:center; padding:3pt 1pt; font-size:11pt; font-weight:bold; ${checked ? 'background:#dbeafe; color:#1d4ed8;' : ''}">${checked ? '✓' : ''}</td>`;
+          return `<td style="border:1pt solid #4c1d95; text-align:center; padding:2pt 1pt; font-size:11pt; font-weight:bold; ${checked ? 'background:#dbeafe; color:#1d4ed8;' : ''}">${checked ? '✓' : ''}</td>`;
         }).join('');
         return `
-          <tr>
-            <td style="border:1pt solid #4c1d95; padding:4pt 5pt; text-align:left; font-size:11pt;">${esc(p.title || '')}</td>
+          <tr style="page-break-inside:avoid;">
+            <td style="border:1pt solid #4c1d95; padding:2.5pt 4pt; text-align:left; font-size:11pt;">${esc(p.title || '')}</td>
             ${tds}
           </tr>
         `;
       }).join('');
 
       bodyContent = `
-        <!-- PAGE 1: ORG CHART -->
+        <!-- SECTION 1: ORG CHART -->
         ${headerWordHtml}
-        <div style="text-align:center; margin:6pt 0 10pt;">
-          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:13pt; color:#1e3a8a; line-height:1.45;">
+        <div style="text-align:center; margin:4pt 0 6pt;">
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:12.5pt; color:#1e3a8a; line-height:1.4;">
             គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
           </div>
-          <div style="font-size:10pt; font-weight:bold; color:#1e40af; margin-top:2pt;">
+          <div style="font-size:9.5pt; font-weight:bold; color:#1e40af; margin-top:1.5pt;">
             ឆ្នាំសិក្សា ${esc(yearKh)}
           </div>
         </div>
-        <div style="text-align:center; margin-bottom:4pt;">
+        <div style="text-align:center; margin-bottom:2pt;">
           ${makeWordCard(topMem, '#eff6ff')}
-          <div style="font-size:12pt; color:#1d4ed8; font-weight:bold; line-height:1.1;">&#8595;</div>
+          <div style="font-family:Arial,sans-serif; font-size:11.5pt; color:#1d4ed8; font-weight:bold; line-height:1.05; margin:1pt 0;">&#8595;</div>
           ${makeWordCard(midMem, '#f0fdf4')}
-          <div style="font-size:12pt; color:#1d4ed8; font-weight:bold; line-height:1.1;">&#8595;</div>
         </div>
         ${botTablesHtml}
 
-        <br clear="all" style="page-break-before: always;" />
-
-        <!-- PAGE 2: MEMBERS & ANNUAL PLAN (11pt) -->
-        <div style="font-size:11pt; font-family:'Khmer OS Siemreap','Siemreap',sans-serif;">
-          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; border-bottom:1.5pt solid #4c1d95; padding-bottom:4pt; margin-bottom:8pt;">
+        <!-- SECTION 2 (ATTACHED IMMEDIATELY BELOW ORG CHART): MEMBERS & ANNUAL PLAN (11pt) -->
+        <div style="margin-top:8pt; font-size:11pt; font-family:'Khmer OS Siemreap','Siemreap',sans-serif;">
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; border-bottom:1.5pt solid #4c1d95; padding-bottom:3pt; margin-bottom:5pt;">
             សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប មាន៖
           </div>
           ${dossierRowsHtml}
 
-          <div style="margin-top:12pt;">
-            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; text-align:center; margin-bottom:6pt;">
+          <div style="margin-top:8pt; page-break-inside:avoid;">
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; text-align:center; margin-bottom:4pt;">
               តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ
             </div>
             <table style="width:100%; border-collapse:collapse; font-size:11pt;">
               <thead>
                 <tr style="background:#f5f3ff; color:#2e1065;">
-                  <th rowspan="2" style="border:1pt solid #4c1d95; padding:4pt 6pt; text-align:left; font-size:11pt; width:54%;">សកម្មភាព</th>
-                  <th colspan="11" style="border:1pt solid #4c1d95; padding:3pt; text-align:center; font-size:11pt;">កាលបរិច្ឆេទ (ខែ)</th>
+                  <th rowspan="2" style="border:1pt solid #4c1d95; padding:3pt 5pt; text-align:left; font-size:11pt; width:54%;">សកម្មភាព</th>
+                  <th colspan="11" style="border:1pt solid #4c1d95; padding:2pt; text-align:center; font-size:11pt;">កាលបរិច្ឆេទ (ខែ)</th>
                 </tr>
                 <tr style="background:#ede9fe; color:#312e81;">
                   ${monthCols.map(m => `<th style="border:1pt solid #4c1d95; padding:2pt; text-align:center; font-size:11pt;">${esc(this.toKhmerNum(m))}</th>`).join('')}
@@ -9675,21 +9729,21 @@ class ScoreManagementApp {
             </table>
           </div>
 
-          <table style="width:100%; border-collapse:collapse; border:none; margin-top:16pt; text-align:center; font-size:11pt;">
+          <table style="width:100%; border-collapse:collapse; border:none; margin-top:10pt; text-align:center; font-size:11pt; page-break-inside:avoid;">
             <tr>
-              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.55;">
+              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.45;">
                 <div style="font-weight:bold; font-size:11pt;">បានឃើញ និងអនុម័ត</div>
                 <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">គណៈកម្មាធិការគ្រប់គ្រងសាលារៀន</div>
                 <div style="font-weight:bold; font-size:11pt;">នាយកសាលា</div>
-                <div style="height:48pt;"></div>
+                <div style="height:36pt;"></div>
                 ${mgmt.principalName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">${esc(mgmt.principalName)}</div>` : ''}
               </td>
               <td style="border:none; width:4%;"></td>
-              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.55;">
+              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.45;">
                 <div style="font-size:11pt;">${esc(lunarDisplay)}</div>
                 <div style="font-size:11pt;">${esc(solarDisplay)}</div>
                 <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">ប្រធានគណៈកម្មាធិការថ្នាក់រៀន</div>
-                <div style="height:44pt;"></div>
+                <div style="height:34pt;"></div>
                 ${members[0] && members[0].name ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">${esc(members[0].name)}</div>` : ''}
               </td>
             </tr>
@@ -9705,7 +9759,7 @@ class ScoreManagementApp {
   <title>${esc(data.title)}</title>
   <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
   <style>
-    @page WordSection1 { size: 21cm 29.7cm; margin: 1.1cm 1.1cm 1.1cm 1.1cm; mso-header-margin: 0.4cm; mso-footer-margin: 0.4cm; }
+    @page WordSection1 { size: 21cm 29.7cm; margin: 0.85cm 1.0cm 0.85cm 1.0cm; mso-header-margin: 0.35cm; mso-footer-margin: 0.35cm; }
     div.WordSection1 { page: WordSection1; }
     body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000000; }
   </style>
@@ -10075,7 +10129,8 @@ class ScoreManagementApp {
     const getTierBadge = (idx, pos) => {
       if (idx === 0) return { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', label: 'កំពូល (ប្រធាន)' };
       if (idx === 1) return { bg: '#eff6ff', bd: '#bfdbfe', fg: '#1e40af', label: 'កណ្តាល (អនុប្រធាន)' };
-      return { bg: '#f8fafc', bd: '#cbd5e1', fg: '#334155', label: `កម្រិតទី៣ (${pos || 'សមាជិក'})` };
+      const posLabel = (!pos || pos === 'សមាជិក') ? `សមាជិក ${this.toKhmerNum(idx - 1)}` : pos;
+      return { bg: '#f8fafc', bd: '#cbd5e1', fg: '#334155', label: `កម្រិតទី៣ (${posLabel})` };
     };
 
     const memberCardsHtml = rec.members.map((m, idx) => {
@@ -13855,9 +13910,9 @@ class ScoreManagementApp {
     const solarDisplay = solarText || `ធ្វើនៅ${locName} ថ្ងៃទី………ខែ…………ឆ្នាំ២០….`;
 
     const isCompact = members.length > 7;
-    const photoW = isCompact ? 56 : 74;
-    const photoH = isCompact ? 68 : 88;
-    const cardPad = isCompact ? '5px 4px' : '6px 5px';
+    const photoW = isCompact ? 50 : 60;
+    const photoH = isCompact ? 60 : 72;
+    const cardPad = isCompact ? '4px 3px' : '5px 4px';
 
     const phoneSvg = `<svg viewBox="0 0 24 24" width="10" height="10" fill="#1d4ed8" aria-hidden="true" style="display:inline-block; vertical-align:middle; flex-shrink:0;"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`;
 
@@ -13866,22 +13921,22 @@ class ScoreManagementApp {
       const photoSrc = m.img || defaultAvatar;
       const phoneStr = String(m.phone || '').trim();
       const phoneLine = phoneStr
-        ? `<div style="font-size: 7.8pt; color: #334155; font-weight: 600; margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 3px;">${phoneSvg}<span>${esc(phoneStr)}</span></div>`
+        ? `<div style="font-size: 7.5pt; color: #334155; font-weight: 600; margin-top: 1.5px; display: flex; align-items: center; justify-content: center; gap: 3px;">${phoneSvg}<span>${esc(phoneStr)}</span></div>`
         : '';
       return `
         <div style="width: ${widthPx}px; max-width: 100%; border: 1.5px solid #1e3a8a; border-radius: 7px; padding: ${cardPad}; background: ${tint}; text-align: center; box-sizing: border-box; box-shadow: 0 1px 3px rgba(30,58,138,0.08); margin: 0 auto;">
-          <div style="font-size: 7.8pt; font-weight: 700; color: #1e3a8a; line-height: 1.25; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(m.role || 'សមាជិក')}</div>
-          <div style="width: ${photoW}px; height: ${photoH}px; margin: 0 auto 3px; border-radius: 5px; overflow: hidden; border: 1px solid #bfdbfe; background: #f8fafc;">
+          <div style="font-size: 7.6pt; font-weight: 700; color: #1e3a8a; line-height: 1.2; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(m.role || 'សមាជិក')}</div>
+          <div style="width: ${photoW}px; height: ${photoH}px; margin: 0 auto 2px; border-radius: 5px; overflow: hidden; border: 1px solid #bfdbfe; background: #f8fafc;">
             <img src="${photoSrc}" alt="${esc(m.name || 'Photo')}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
           </div>
-          <div style="font-size: 8.5pt; font-weight: 700; color: #0f172a; line-height: 1.25; word-break: break-word;">${esc(m.name || '................')}</div>
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8pt; color: #dc2626; line-height: 1.3; margin-top: 1px;">${esc(m.position || 'សមាជិក')}</div>
+          <div style="font-size: 8.2pt; font-weight: 700; color: #0f172a; line-height: 1.2; word-break: break-word;">${esc(m.name || '................')}</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 7.8pt; color: #dc2626; line-height: 1.25; margin-top: 1px;">${esc(m.position || 'សមាជិក')}</div>
           ${phoneLine}
         </div>
       `;
     };
 
-    const singleDropSvg = (h = 20) => `
+    const singleDropSvg = (h = 18) => `
       <div style="display: flex; justify-content: center; line-height: 0; margin: 0 auto;">
         <svg viewBox="0 0 16 ${h}" width="16" height="${h}" style="display: block;">
           <line x1="8" y1="0" x2="8" y2="${h - 6}" stroke="#1d4ed8" stroke-width="2"/>
@@ -13890,22 +13945,22 @@ class ScoreManagementApp {
       </div>
     `;
 
-    const makeRowConnectorSvg = (colCount, h = 28) => {
+    const makeRowConnectorSvg = (colCount, h = 24) => {
       if (colCount <= 1) return singleDropSvg(h);
       const firstX = ((0.5 / colCount) * 1000).toFixed(1);
       const lastX = (((colCount - 0.5) / colCount) * 1000).toFixed(1);
       const drops = Array.from({ length: colCount }, (_, i) => {
         const cx = ((i + 0.5) / colCount) * 1000;
         return `
-          <line x1="${cx.toFixed(1)}" y1="12" x2="${cx.toFixed(1)}" y2="${h - 6}" stroke="#1d4ed8" stroke-width="2"/>
+          <line x1="${cx.toFixed(1)}" y1="10" x2="${cx.toFixed(1)}" y2="${h - 6}" stroke="#1d4ed8" stroke-width="2"/>
           <polygon points="${(cx - 5).toFixed(1)},${h - 7} ${(cx + 5).toFixed(1)},${h - 7} ${cx.toFixed(1)},${h}" fill="#1d4ed8"/>
         `;
       }).join('');
       return `
         <div style="width: ${(colCount / 5) * 100}%; margin: 0 auto; line-height: 0;">
           <svg viewBox="0 0 1000 ${h}" preserveAspectRatio="none" style="width: 100%; height: ${h}px; display: block;">
-            <line x1="500" y1="0" x2="500" y2="12" stroke="#1d4ed8" stroke-width="2"/>
-            <line x1="${firstX}" y1="12" x2="${lastX}" y2="12" stroke="#1d4ed8" stroke-width="2"/>
+            <line x1="500" y1="0" x2="500" y2="10" stroke="#1d4ed8" stroke-width="2"/>
+            <line x1="${firstX}" y1="10" x2="${lastX}" y2="10" stroke="#1d4ed8" stroke-width="2"/>
             ${drops}
           </svg>
         </div>
@@ -13921,21 +13976,40 @@ class ScoreManagementApp {
     }
 
     const botRowsHtml = botChunks.map((rowArr, rIdx) => {
-      const mCount = rowArr.length;
-      const conn = makeRowConnectorSvg(mCount, isCompact ? 22 : 28);
-      const gridWidthPct = (mCount / 5) * 100;
+      if (rIdx === 0) {
+        const mCount = rowArr.length;
+        const conn = makeRowConnectorSvg(mCount, isCompact ? 20 : 24);
+        const gridWidthPct = (mCount / 5) * 100;
+        return `
+          <div>
+            ${conn}
+            <div style="width: ${gridWidthPct}%; margin: 0 auto; display: grid; grid-template-columns: repeat(${mCount}, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
+              ${rowArr.map(m => makeCard(m, '#ffffff', 132)).join('')}
+            </div>
+          </div>
+        `;
+      }
+      const dropH = isCompact ? 18 : 20;
+      const dropCells = Array.from({ length: 5 }, (_, c) =>
+        c < rowArr.length ? `<div class="cm-drop-from-member">${singleDropSvg(dropH)}</div>` : '<div></div>'
+      ).join('');
+      const cardCells = Array.from({ length: 5 }, (_, c) =>
+        c < rowArr.length ? makeCard(rowArr[c], '#ffffff', 132) : '<div></div>'
+      ).join('');
       return `
-        <div style="${rIdx > 0 ? 'margin-top: 4px;' : ''}">
-          ${conn}
-          <div style="width: ${gridWidthPct}%; margin: 0 auto; display: grid; grid-template-columns: repeat(${mCount}, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
-            ${rowArr.map(m => makeCard(m, '#ffffff', 132)).join('')}
+        <div>
+          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;">
+            ${dropCells}
+          </div>
+          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
+            ${cardCells}
           </div>
         </div>
       `;
     }).join('');
 
     const dossierListHtml = members.map((m, idx) => `
-      <div style="border-bottom: 1px dashed #cbd5e1; border-left: 3px solid #4338ca; padding: 5px 8px; margin-bottom: 6px; background: #fafafe; page-break-inside: avoid; font-size: 11pt; line-height: 1.55;">
+      <div style="border-bottom: 1px dashed #cbd5e1; border-left: 3px solid #4338ca; padding: 3px 7px; margin-bottom: 4px; background: #fafafe; page-break-inside: avoid; break-inside: avoid; font-size: 11pt; line-height: 1.42;">
         <div style="color: #0f172a; font-size: 11pt;">
           <strong style="color: #1e3a8a;">${esc(this.toKhmerNum(idx + 1))}. ឈ្មោះ៖ ${esc(m.name || '................')}</strong>
           <span style="margin-left: 10px;">ភេទ៖ ${esc(m.gender || '...')}</span>
@@ -13955,11 +14029,11 @@ class ScoreManagementApp {
       const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
       const monthTds = monthCols.map(m => {
         const checked = mSet.has(m);
-        return `<td style="border: 1px solid #4c1d95; padding: 3px 2px; text-align: center; font-size: 11pt; font-weight: 700; ${checked ? 'background: #dbeafe; color: #1d4ed8;' : 'color: #0f172a;'}">${checked ? '✓' : ''}</td>`;
+        return `<td style="border: 1px solid #4c1d95; padding: 2px 2px; text-align: center; font-size: 11pt; font-weight: 700; ${checked ? 'background: #dbeafe; color: #1d4ed8;' : 'color: #0f172a;'}">${checked ? '✓' : ''}</td>`;
       }).join('');
       return `
-        <tr style="page-break-inside: avoid;">
-          <td style="border: 1px solid #4c1d95; padding: 4px 6px; text-align: left; font-size: 11pt; color: #0f172a;">${esc(p.title || '')}</td>
+        <tr style="page-break-inside: avoid; break-inside: avoid;">
+          <td style="border: 1px solid #4c1d95; padding: 3px 5px; text-align: left; font-size: 11pt; color: #0f172a;">${esc(p.title || '')}</td>
           ${monthTds}
         </tr>
       `;
@@ -13967,101 +14041,77 @@ class ScoreManagementApp {
 
     return `
       <style>
-        .mgmt-page-break {
-          margin: 20px 0 18px;
-          border-top: 2px dashed #94a3b8;
-          text-align: center;
-          position: relative;
-        }
-        .mgmt-page-badge {
-          display: inline-block;
-          background: #ede9fe;
-          color: #4c1d95;
-          font-size: 8.5pt;
-          font-weight: 700;
-          padding: 2px 10px;
-          border-radius: 999px;
-          border: 1px solid #c4b5fd;
-          transform: translateY(-50%);
-        }
         .class-mgmt-page2, .class-mgmt-page2 * {
           box-sizing: border-box;
         }
         @media print {
-          .mgmt-page-break {
-            border: none !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            height: 0 !important;
-            page-break-after: always !important;
-            break-after: page !important;
+          .class-mgmt-doc, .class-mgmt-doc * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
-          .mgmt-page-badge { display: none !important; }
         }
       </style>
 
       <div class="class-mgmt-doc" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
-        <!-- ==================== PAGE 1: ORG CHART STRUCTURE ==================== -->
+        <!-- ==================== SECTION 1: ORG CHART STRUCTURE ==================== -->
         <div class="cm-page-1">
-          <div style="text-align: center; margin-bottom: ${isCompact ? '2px' : '4px'};">
-            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 13pt; line-height: 1.45;">ព្រះរាជាណាចក្រកម្ពុជា</div>
-            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.45;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          <div style="text-align: center; margin-bottom: ${isCompact ? '2px' : '3px'};">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12.5pt; line-height: 1.4;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10.5pt; line-height: 1.4;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
             <div style="line-height: 1; margin-top: 2px;">
-              <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 12px; width: auto; max-width: 165px; object-fit: contain;" alt="divider">
+              <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 11px; width: auto; max-width: 155px; object-fit: contain;" alt="divider">
             </div>
           </div>
 
-          <div style="position: relative; margin-bottom: ${isCompact ? '4px' : '6px'};">
+          <div style="position: relative; margin-bottom: ${isCompact ? '2px' : '4px'};">
             <div style="display: inline-block; text-align: center;">
-              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45; text-align: left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
-              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45;">វិទ្យាល័យ ២៨ មករា</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4; text-align: left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.5pt; line-height: 1.4;">វិទ្យាល័យ ២៨ មករា</div>
               <div style="line-height: 1; margin-top: 1px;">
-                <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 10px; width: auto; max-width: 130px; object-fit: contain;" alt="divider">
+                <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 9px; width: auto; max-width: 125px; object-fit: contain;" alt="divider">
               </div>
             </div>
           </div>
 
-          <div style="text-align: center; margin-bottom: ${isCompact ? '6px' : '10px'};">
-            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: ${isCompact ? '12.5pt' : '13.5pt'}; color: #1e3a8a; line-height: 1.45;">
+          <div style="text-align: center; margin-bottom: ${isCompact ? '4px' : '6px'};">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: ${isCompact ? '12pt' : '13pt'}; color: #1e3a8a; line-height: 1.4;">
               គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
             </div>
-            <div style="font-size: 9.8pt; font-weight: 700; color: #1e40af; margin-top: 1px;">
+            <div style="font-size: 9.5pt; font-weight: 700; color: #1e40af; margin-top: 1px;">
               ឆ្នាំសិក្សា ${esc(yearKh)}
             </div>
           </div>
 
           <div style="width: 100%; margin: 0 auto;">
-            ${makeCard(topMem, '#eff6ff', isCompact ? 124 : 136)}
-            ${singleDropSvg(isCompact ? 16 : 22)}
-            ${makeCard(midMem, '#f0fdf4', isCompact ? 124 : 136)}
+            ${makeCard(topMem, '#eff6ff', isCompact ? 120 : 128)}
+            ${singleDropSvg(isCompact ? 14 : 18)}
+            ${makeCard(midMem, '#f0fdf4', isCompact ? 120 : 128)}
             ${botRowsHtml}
           </div>
         </div>
 
-        <div class="mgmt-page-break"><span class="mgmt-page-badge">ទំព័រទី២ — សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប និងផែនការសកម្មភាព (អក្សរទំហំ ១១pt)</span></div>
-
-        <!-- ==================== PAGE 2: 7+ MEMBERS & ANNUAL PLAN (11pt) ==================== -->
-        <div class="class-mgmt-page2" style="font-size: 11pt; line-height: 1.55; color: #0f172a;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; border-bottom: 1.5px solid #4c1d95; padding-bottom: 4px; margin-bottom: 8px;">
+        <!-- ==================== SECTION 2 (ATTACHED BELOW ORG CHART): MEMBERS & ANNUAL PLAN (11pt) ==================== -->
+        <div class="class-mgmt-page2 class-mgmt-attached" style="margin-top: 10px; font-size: 11pt; line-height: 1.42; color: #0f172a;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; border-bottom: 1.5px solid #4c1d95; padding-bottom: 3px; margin-bottom: 6px; page-break-after: avoid; break-after: avoid;">
             សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប មាន៖
           </div>
 
-          <div style="margin-bottom: 12px;">
+          <div style="margin-bottom: 8px;">
             ${dossierListHtml}
           </div>
 
-          <div style="margin-top: 12px; page-break-inside: avoid;">
-            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; text-align: center; margin-bottom: 6px;">
+          <div style="margin-top: 8px; page-break-inside: avoid; break-inside: avoid;">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; text-align: center; margin-bottom: 4px;">
               តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ
             </div>
             <table class="cm-plan-table" style="width: 100%; border-collapse: collapse; border: 1px solid #4c1d95; font-size: 11pt;">
               <thead>
                 <tr style="background: #f5f3ff; color: #2e1065;">
-                  <th rowspan="2" style="border: 1px solid #4c1d95; padding: 5px 6px; text-align: left; font-size: 11pt; width: 54%;">សកម្មភាព</th>
-                  <th colspan="11" style="border: 1px solid #4c1d95; padding: 3px; text-align: center; font-size: 11pt;">កាលបរិច្ឆេទ (ខែ)</th>
+                  <th rowspan="2" style="border: 1px solid #4c1d95; padding: 3px 5px; text-align: left; font-size: 11pt; width: 54%;">សកម្មភាព</th>
+                  <th colspan="11" style="border: 1px solid #4c1d95; padding: 2px; text-align: center; font-size: 11pt;">កាលបរិច្ឆេទ (ខែ)</th>
                 </tr>
                 <tr style="background: #ede9fe; color: #312e81;">
-                  ${monthCols.map(m => `<th style="border: 1px solid #4c1d95; padding: 3px 2px; text-align: center; font-size: 11pt; width: 28px;">${esc(this.toKhmerNum(m))}</th>`).join('')}
+                  ${monthCols.map(m => `<th style="border: 1px solid #4c1d95; padding: 2px; text-align: center; font-size: 11pt; width: 28px;">${esc(this.toKhmerNum(m))}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
@@ -14070,19 +14120,19 @@ class ScoreManagementApp {
             </table>
           </div>
 
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 16px; page-break-inside: avoid; font-size: 11pt; line-height: 1.55; text-align: center;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 12px; page-break-inside: avoid; break-inside: avoid; font-size: 11pt; line-height: 1.45; text-align: center;">
             <div style="width: 48%;">
               <div style="font-weight: 700; font-size: 11pt;">បានឃើញ និងអនុម័ត</div>
               <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; margin-top: 2px;">គណៈកម្មាធិការគ្រប់គ្រងសាលារៀន</div>
               <div style="font-weight: 700; font-size: 11pt; margin-top: 2px;">នាយកសាលា</div>
-              <div style="height: 48px;"></div>
+              <div style="height: 38px;"></div>
               ${mgmt.principalName ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a;">${esc(mgmt.principalName)}</div>` : ''}
             </div>
             <div style="width: 48%;">
               <div style="font-size: 11pt; white-space: nowrap;">${esc(lunarDisplay)}</div>
               <div style="font-size: 11pt; white-space: nowrap;">${esc(solarDisplay)}</div>
               <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; margin-top: 2px;">ប្រធានគណៈកម្មាធិការថ្នាក់រៀន</div>
-              <div style="height: 44px;"></div>
+              <div style="height: 36px;"></div>
               ${topMem && topMem.name ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a;">${esc(topMem.name)}</div>` : ''}
             </div>
           </div>
@@ -15399,8 +15449,6 @@ class ScoreManagementApp {
         .att-print-table tr { page-break-inside: avoid; break-inside: avoid; }
         @media print {
           .att-page-sep { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
-          .mgmt-page-break { border: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; page-break-after: always !important; break-after: page !important; }
-          .mgmt-page-badge { display: none !important; }
         }
         body { font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', sans-serif; color: #000; margin: 0; font-size: 10pt; }
         .moul { font-family: 'Khmer OS Muol Light', 'Moul', serif; }
@@ -16121,13 +16169,27 @@ class ScoreManagementApp {
       ws1.getRow(r + 3).height = 20;
     };
 
+    const putArrow = (c1, r) => {
+      ws1.mergeCells(r, c1, r, c1 + 1);
+      const cell = ws1.getCell(r, c1);
+      cell.value = '↓';
+      cell.font = { name: FONT_SIEMREAP, size: 12, bold: true, color: { argb: 'FF1D4ED8' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      ws1.getRow(r).height = 16;
+    };
+
     if (members[0]) fillCard(5, 7, members[0], 'FFEFF6FF');
-    if (members[1]) fillCard(5, 12, members[1], 'FFF0FDF4');
+    if (members[1]) {
+      putArrow(5, 11);
+      fillCard(5, 12, members[1], 'FFF0FDF4');
+    }
     const botMems = members.slice(2);
     for (let i = 0; i < botMems.length; i += 5) {
       const rowOffset = 17 + Math.floor(i / 5) * 5;
       const chunk = botMems.slice(i, i + 5);
       chunk.forEach((m, j) => {
+        if (i === 0 && j === 0) putArrow(5, rowOffset - 1);
+        else if (i > 0) putArrow(1 + j * 2, rowOffset - 1);
         fillCard(1 + j * 2, rowOffset, m, 'FFFFFFFF');
       });
     }
