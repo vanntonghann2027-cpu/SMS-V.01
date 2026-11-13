@@ -9561,24 +9561,28 @@ class ScoreManagementApp {
         </table>
       `;
     } else {
-      const makeWordCard = (m, tint = '#f8fafc') => {
+      const isCompact = members.length > 7;
+      const wordPhotoW = isCompact ? 62 : 68;
+      const wordPhotoH = isCompact ? 74 : 82;
+      const makeWordCard = (m, tint = '#f8fafc', widthPt = 98) => {
         if (!m) return '';
         const hasRasterPhoto = m.img && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(m.img);
         const photoHtml = hasRasterPhoto
-          ? `<img src="${m.img}" width="50" height="60" style="border:1pt solid #93c5fd;" />`
-          : `<div style="width:50px; height:60px; line-height:60px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:7.5pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
-        const phoneRow = String(m.phone || '').trim()
-          ? `<div style="font-size:7.8pt; color:#334155; margin-top:1.5pt;">&#9742; ${esc(m.phone)}</div>`
+          ? `<img src="${m.img}" width="${wordPhotoW}" height="${wordPhotoH}" style="border:1pt solid #93c5fd;" />`
+          : `<div style="width:${wordPhotoW}px; height:${wordPhotoH}px; line-height:${wordPhotoH}px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:7.5pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
+        const phoneStr = String(m.phone || '').trim();
+        const phoneRow = phoneStr
+          ? `<div style="font-size:7.6pt; color:#1e3a8a; font-weight:bold; line-height:1.35; margin-top:1pt;"><span style="font-family:'Segoe UI Symbol','Arial Unicode MS',Arial,sans-serif; color:#1d4ed8;">&#9742;</span> ${esc(phoneStr)}</div>`
           : '';
         return `
-          <table align="center" style="width:94pt; border-collapse:collapse; border:none; margin:0 auto;">
+          <table align="center" style="width:${widthPt}pt; border-collapse:collapse; border:none; margin:0 auto;">
             <tr>
               <td style="border:1.5pt solid #1e3a8a; background:${tint}; padding:2.5pt 2pt; text-align:center;">
-                <div style="font-size:7.8pt; font-weight:bold; color:#1e3a8a; margin-bottom:1.5pt;">${esc(m.role || 'សមាជិក')}</div>
+                <div style="font-size:7.6pt; font-weight:bold; color:#1e3a8a; line-height:1.48; padding:1pt 1pt; margin-bottom:2pt;">${esc(m.role || 'សមាជិក')}</div>
                 <div style="margin:1.5pt 0;">${photoHtml}</div>
-                <div style="font-size:8.3pt; font-weight:bold; color:#0f172a; margin-top:1.5pt;">${esc(m.name || '................')}</div>
-                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8pt; color:#dc2626; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
+                <div style="font-size:8.3pt; font-weight:bold; color:#0f172a; line-height:1.42; margin-top:2pt;">${esc(m.name || '................')}</div>
                 ${phoneRow}
+                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8pt; color:#dc2626; line-height:1.45; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
               </td>
             </tr>
           </table>
@@ -9696,9 +9700,9 @@ class ScoreManagementApp {
           </div>
         </div>
         <div style="text-align:center; margin-bottom:2pt;">
-          ${makeWordCard(topMem, '#eff6ff')}
+          ${makeWordCard(topMem, '#eff6ff', 114)}
           <div style="font-family:Arial,sans-serif; font-size:11.5pt; color:#1d4ed8; font-weight:bold; line-height:1.05; margin:1pt 0;">&#8595;</div>
-          ${makeWordCard(midMem, '#f0fdf4')}
+          ${makeWordCard(midMem, '#f0fdf4', 114)}
         </div>
         ${botTablesHtml}
 
@@ -10359,7 +10363,8 @@ class ScoreManagementApp {
         rec.members[idx].gender = stu.gender === 'ស្រី' ? 'ស្រី' : 'ប្រុស';
         const ageEst = this.estimateAgeFromDob(stu.dob);
         if (ageEst) rec.members[idx].age = ageEst;
-        if (stu.phone) rec.members[idx].phone = String(stu.phone).trim();
+        const sPhone = String(stu.phone || stu.guardianPhone || '').trim();
+        if (sPhone) rec.members[idx].phone = sPhone;
         if (!rec.members[idx].job || /កសិករ|លក់ដូរ/.test(rec.members[idx].job)) {
           rec.members[idx].job = 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន';
         }
@@ -10518,7 +10523,8 @@ class ScoreManagementApp {
           rec.members[mIdx].gender = stu.gender === 'ស្រី' ? 'ស្រី' : 'ប្រុស';
           const ageEst = this.estimateAgeFromDob(stu.dob);
           if (ageEst) rec.members[mIdx].age = ageEst;
-          if (stu.phone) rec.members[mIdx].phone = String(stu.phone).trim();
+          const sPhone = String(stu.phone || stu.guardianPhone || '').trim();
+          if (sPhone) rec.members[mIdx].phone = sPhone;
           rec.members[mIdx].job = 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន';
         });
         rec.updatedAt = new Date().toISOString();
@@ -13910,28 +13916,28 @@ class ScoreManagementApp {
     const solarDisplay = solarText || `ធ្វើនៅ${locName} ថ្ងៃទី………ខែ…………ឆ្នាំ២០….`;
 
     const isCompact = members.length > 7;
-    const photoW = isCompact ? 50 : 60;
-    const photoH = isCompact ? 60 : 72;
+    const photoW = isCompact ? 76 : 86;
+    const photoH = isCompact ? 92 : 104;
     const cardPad = isCompact ? '4px 3px' : '5px 4px';
 
     const phoneSvg = `<svg viewBox="0 0 24 24" width="10" height="10" fill="#1d4ed8" aria-hidden="true" style="display:inline-block; vertical-align:middle; flex-shrink:0;"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`;
 
-    const makeCard = (m, tint = '#ffffff', widthPx = 126) => {
+    const makeCard = (m, tint = '#ffffff', widthPx = 136) => {
       if (!m) return '';
       const photoSrc = m.img || defaultAvatar;
       const phoneStr = String(m.phone || '').trim();
       const phoneLine = phoneStr
-        ? `<div style="font-size: 7.5pt; color: #334155; font-weight: 600; margin-top: 1.5px; display: flex; align-items: center; justify-content: center; gap: 3px;">${phoneSvg}<span>${esc(phoneStr)}</span></div>`
+        ? `<div class="cm-card-phone" style="font-size: 7.7pt; color: #1e3a8a; font-weight: 600; line-height: 1.4; margin-top: 1.5px; display: flex; align-items: center; justify-content: center; gap: 3px; overflow: visible;">${phoneSvg}<span>${esc(phoneStr)}</span></div>`
         : '';
       return `
         <div style="width: ${widthPx}px; max-width: 100%; border: 1.5px solid #1e3a8a; border-radius: 7px; padding: ${cardPad}; background: ${tint}; text-align: center; box-sizing: border-box; box-shadow: 0 1px 3px rgba(30,58,138,0.08); margin: 0 auto;">
-          <div style="font-size: 7.6pt; font-weight: 700; color: #1e3a8a; line-height: 1.2; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(m.role || 'សមាជិក')}</div>
-          <div style="width: ${photoW}px; height: ${photoH}px; margin: 0 auto 2px; border-radius: 5px; overflow: hidden; border: 1px solid #bfdbfe; background: #f8fafc;">
+          <div class="cm-card-role" style="font-size: 7.5pt; font-weight: 700; color: #1e3a8a; line-height: 1.5; padding: 1px 2px; margin-bottom: 3px; white-space: normal; overflow: visible; overflow-wrap: break-word;">${esc(m.role || 'សមាជិក')}</div>
+          <div style="width: ${photoW}px; height: ${photoH}px; margin: 0 auto 3px; border-radius: 5px; overflow: hidden; border: 1px solid #bfdbfe; background: #f8fafc;">
             <img src="${photoSrc}" alt="${esc(m.name || 'Photo')}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
           </div>
-          <div style="font-size: 8.2pt; font-weight: 700; color: #0f172a; line-height: 1.2; word-break: break-word;">${esc(m.name || '................')}</div>
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 7.8pt; color: #dc2626; line-height: 1.25; margin-top: 1px;">${esc(m.position || 'សមាជិក')}</div>
+          <div class="cm-card-name" style="font-size: 8.3pt; font-weight: 700; color: #0f172a; line-height: 1.45; padding: 0 1px; overflow: visible; overflow-wrap: break-word;">${esc(m.name || '................')}</div>
           ${phoneLine}
+          <div class="cm-card-pos" style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8pt; color: #dc2626; line-height: 1.5; margin-top: 1px; overflow: visible;">${esc(m.position || 'សមាជិក')}</div>
         </div>
       `;
     };
@@ -13983,8 +13989,8 @@ class ScoreManagementApp {
         return `
           <div>
             ${conn}
-            <div style="width: ${gridWidthPct}%; margin: 0 auto; display: grid; grid-template-columns: repeat(${mCount}, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
-              ${rowArr.map(m => makeCard(m, '#ffffff', 132)).join('')}
+            <div style="width: ${gridWidthPct}%; margin: 0 auto; display: grid; grid-template-columns: repeat(${mCount}, minmax(0, 1fr)); gap: 4px; align-items: stretch;">
+              ${rowArr.map(m => makeCard(m, '#ffffff', 136)).join('')}
             </div>
           </div>
         `;
@@ -13994,14 +14000,14 @@ class ScoreManagementApp {
         c < rowArr.length ? `<div class="cm-drop-from-member">${singleDropSvg(dropH)}</div>` : '<div></div>'
       ).join('');
       const cardCells = Array.from({ length: 5 }, (_, c) =>
-        c < rowArr.length ? makeCard(rowArr[c], '#ffffff', 132) : '<div></div>'
+        c < rowArr.length ? makeCard(rowArr[c], '#ffffff', 136) : '<div></div>'
       ).join('');
       return `
         <div>
-          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;">
+          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;">
             ${dropCells}
           </div>
-          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
+          <div style="width: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; align-items: stretch;">
             ${cardCells}
           </div>
         </div>
@@ -14083,9 +14089,9 @@ class ScoreManagementApp {
           </div>
 
           <div style="width: 100%; margin: 0 auto;">
-            ${makeCard(topMem, '#eff6ff', isCompact ? 120 : 128)}
+            ${makeCard(topMem, '#eff6ff', isCompact ? 150 : 162)}
             ${singleDropSvg(isCompact ? 14 : 18)}
-            ${makeCard(midMem, '#f0fdf4', isCompact ? 120 : 128)}
+            ${makeCard(midMem, '#f0fdf4', isCompact ? 150 : 162)}
             ${botRowsHtml}
           </div>
         </div>
@@ -16157,8 +16163,9 @@ class ScoreManagementApp {
     const fillCard = (c1, r, m, bgArgb) => {
       ws1.mergeCells(r, c1, r + 3, c1 + 1);
       const cell = ws1.getCell(r, c1);
-      const phonePart = m.phone ? `\n${m.phone}` : '';
-      cell.value = `${m.role || ''}\n${m.name || '................'}\n(${m.position || 'សមាជិក'})${phonePart}`;
+      const phoneStr = String(m.phone || '').trim();
+      const phonePart = phoneStr ? `\n☎ ${phoneStr}` : '';
+      cell.value = `${m.role || ''}\n${m.name || '................'}${phonePart}\n(${m.position || 'សមាជិក'})`;
       cell.font = { name: FONT_SIEMREAP, size: 10, bold: true };
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
       cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
