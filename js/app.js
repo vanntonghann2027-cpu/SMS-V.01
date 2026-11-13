@@ -8980,13 +8980,13 @@ class ScoreManagementApp {
         const lines = this.formatHomeroomBranchLines(sb);
         const listHtml = lines.length
           ? lines.map(item => `
-              <div style="font-size:${item.fontPt}pt; line-height:1.45; text-align:left; margin:2pt 0; white-space:nowrap;">
+              <div style="font-size:${item.fontPt}pt; line-height:1.58; text-align:left; margin:2.5pt 0; white-space:nowrap;">
                 <span style="background-color:#2563eb; color:#ffffff; font-size:6.5pt; font-weight:bold; padding:0 2.5pt;">${item.num}</span>&nbsp;<span>${esc(item.name)}</span>
               </div>
             `).join('')
           : `<div style="font-size:8.4pt; line-height:1.5; text-align:center; color:#64748b;">................<br>................</div>`;
         return `
-          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:218pt; background:#ffffff;">
+          <td colspan="3" style="border:1.5pt solid #000000; vertical-align:top; padding:0; height:222pt; background:#ffffff;">
             <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.6pt; text-align:center; background-color:${pal.bg}; color:${pal.fg}; border-bottom:1pt solid #000000; padding:4pt 2pt; margin-bottom:3pt;">${esc(sb.label)}</div>
             <div style="padding:2pt 3pt;">${listHtml}</div>
           </td>
@@ -12356,14 +12356,14 @@ class ScoreManagementApp {
       const lines = this.formatHomeroomBranchLines(sb);
       const listHtml = lines.length
         ? lines.map(item => `
-            <div style="display: flex; align-items: center; gap: 3px; line-height: 1.45; color: #000; white-space: nowrap; overflow: visible;">
+            <div style="display: flex; align-items: center; gap: 3px; line-height: 1.65; color: #000; white-space: nowrap; overflow: visible;">
               <span style="display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; min-width: 12px; border-radius: 50%; background: #2563eb; color: #ffffff; font-size: 6.5pt; font-weight: 700; line-height: 1;">${item.num}</span>
-              <span style="min-width: 0; font-size: ${item.fontPt}pt; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
+              <span style="min-width: 0; font-size: ${item.fontPt}pt; line-height: 1.72; padding: 1.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(item.name)}</span>
             </div>
           `).join('')
         : `<div style="font-size: 8.4pt; line-height: 1.5; color: #94a3b8; text-align: center;">................<br>................</div>`;
       return `
-        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 240px;">
+        <div style="border: 1.5px solid #0f172a; border-radius: 5px; background: #fff; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; min-height: 252px;">
           <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8.6pt; text-align: center; background: ${pal.bg}; color: ${pal.fg}; border-bottom: 1.2px solid #0f172a; padding: 5px 3px;">${esc(sb.label)}</div>
           <div style="padding: 5px 3px; display: flex; flex-direction: column; gap: 2px;">
             ${listHtml}
@@ -14500,7 +14500,7 @@ class ScoreManagementApp {
     }
 
     for (let r = sbStartRow; r <= sbEndRow; r++) {
-      ws.getRow(r).height = r === sbStartRow ? 21 : 18.5;
+      ws.getRow(r).height = r === sbStartRow ? 21 : 19.5;
     }
 
     // Compact signature row below diagram matching school template
