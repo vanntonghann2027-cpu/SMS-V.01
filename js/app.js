@@ -9115,10 +9115,9 @@ class ScoreManagementApp {
         <!-- Footer Signatures -->
         <table style="width:100%; border-collapse:collapse; border:none; margin-top:12pt;">
           <tr>
-            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:32pt 0 0 0;">
+            <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:68pt 0 0 0;">
               <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
-              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">ហត្ថលេខា</div>
             </td>
             <td style="width:4%; border:none;"></td>
             <td style="width:50%; border:none; text-align:center; vertical-align:top; padding:0;">
@@ -9130,7 +9129,7 @@ class ScoreManagementApp {
             </td>
           </tr>
           <tr>
-            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:20pt 0 0 36pt;">
+            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:24pt 0 0 36pt;">
               <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
             </td>
@@ -13311,10 +13310,9 @@ class ScoreManagementApp {
         <div class="homeroom-footer-wrapper" style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif;">
           <table style="width: 100%; border-collapse: collapse; border: none; font-size: 9pt; line-height: 1.5; text-align: center;">
             <tr style="border: none;">
-              <td style="border: none; width: 46%; padding: 36px 4px 0 4px; vertical-align: top;">
+              <td style="border: none; width: 46%; padding: 78px 4px 0 4px; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
-                <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; margin-top: 2px;">ហត្ថលេខា</div>
               </td>
               <td style="border: none; width: 4%;"></td>
               <td style="border: none; width: 50%; padding: 0 4px; vertical-align: top;">
@@ -14512,32 +14510,27 @@ class ScoreManagementApp {
     const solarText = f.showDate ? this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ') : 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ………ឆ្នាំ២០……';
 
     const leftSigEndCol = Math.min(9, totalCols);
-    ws.mergeCells(sigRow + 3, 1, sigRow + 3, leftSigEndCol);
-    ws.getCell(sigRow + 3, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
-    ws.getCell(sigRow + 3, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 3, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 6, 1, sigRow + 6, leftSigEndCol);
+    ws.getCell(sigRow + 6, 1).value = 'បានឃើញ និង ពិនិត្យត្រឹមត្រូវ';
+    ws.getCell(sigRow + 6, 1).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 6, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 4, 1, sigRow + 4, leftSigEndCol);
-    ws.getCell(sigRow + 4, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
-    ws.getCell(sigRow + 4, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 4, 1).alignment = { horizontal: 'center', vertical: 'middle' };
-
-    ws.mergeCells(sigRow + 5, 1, sigRow + 5, leftSigEndCol);
-    ws.getCell(sigRow + 5, 1).value = 'ហត្ថលេខា';
-    ws.getCell(sigRow + 5, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 5, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 7, 1, sigRow + 7, leftSigEndCol);
+    ws.getCell(sigRow + 7, 1).value = 'គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ';
+    ws.getCell(sigRow + 7, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 7, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
     const centerSigStart = Math.max(1, Math.round(totalCols * 0.35));
     const centerSigEnd = Math.min(totalCols, Math.round(totalCols * 0.75));
-    ws.mergeCells(sigRow + 8, centerSigStart, sigRow + 8, centerSigEnd);
-    ws.getCell(sigRow + 8, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
-    ws.getCell(sigRow + 8, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 8, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 11, centerSigStart, sigRow + 11, centerSigEnd);
+    ws.getCell(sigRow + 11, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
+    ws.getCell(sigRow + 11, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 11, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 9, centerSigStart, sigRow + 9, centerSigEnd);
-    ws.getCell(sigRow + 9, centerSigStart).value = 'នាយកសាលា';
-    ws.getCell(sigRow + 9, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 9, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 12, centerSigStart, sigRow + 12, centerSigEnd);
+    ws.getCell(sigRow + 12, centerSigStart).value = 'នាយកសាលា';
+    ws.getCell(sigRow + 12, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 12, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
     ws.getCell(sigRow, rightSigStart).value = lunarText;
