@@ -8906,6 +8906,10 @@ class ScoreManagementApp {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
+  getClassMgmtDefaultAvatarPngDataUri() {
+    return 'data:image/png;base64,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';
+  }
+
   getDefaultClassMgmtMembers(sample = false) {
     if (sample) {
       return [
@@ -9564,12 +9568,26 @@ class ScoreManagementApp {
       const isCompact = members.length > 7;
       const wordPhotoW = isCompact ? 62 : 68;
       const wordPhotoH = isCompact ? 74 : 82;
+      const wordPhotoPtW = isCompact ? 46.5 : 51;
+      const wordPhotoPtH = isCompact ? 55.5 : 61.5;
+      const defaultWordAvatarPng = this.getClassMgmtDefaultAvatarPngDataUri();
       const makeWordCard = (m, tint = '#f8fafc', widthPt = 98) => {
         if (!m) return '';
-        const hasRasterPhoto = m.img && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(m.img);
-        const photoHtml = hasRasterPhoto
-          ? `<img src="${m.img}" width="${wordPhotoW}" height="${wordPhotoH}" style="border:1pt solid #93c5fd;" />`
-          : `<div style="width:${wordPhotoW}px; height:${wordPhotoH}px; line-height:${wordPhotoH}px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:7.5pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
+        const rawImg = String(m.img || '').trim();
+        const hasRasterPhoto = /^data:image\/(jpeg|jpg|png|gif|bmp|webp);base64,/i.test(rawImg);
+        const photoSrc = hasRasterPhoto ? rawImg : defaultWordAvatarPng;
+        const photoBorder = hasRasterPhoto ? '#93c5fd' : '#cbd5e1';
+        const photoHtml = `
+          <div align="center" style="text-align:center; margin:1.5pt 0;">
+            <table align="center" cellpadding="0" cellspacing="0" style="width:${wordPhotoPtW}pt; height:${wordPhotoPtH}pt; border-collapse:collapse; border:1pt solid ${photoBorder}; background:#f1f5f9; margin:0 auto;">
+              <tr>
+                <td width="${wordPhotoW}" height="${wordPhotoH}" align="center" valign="middle" style="width:${wordPhotoPtW}pt; height:${wordPhotoPtH}pt; border:1pt solid ${photoBorder}; background:#f1f5f9; padding:0; text-align:center; vertical-align:middle; line-height:1;">
+                  <img src="${photoSrc}" width="${wordPhotoW}" height="${wordPhotoH}" alt="រូប ៣×៤" style="width:${wordPhotoPtW}pt; height:${wordPhotoPtH}pt; object-fit:cover; display:block;" />
+                </td>
+              </tr>
+            </table>
+          </div>
+        `;
         const phoneStr = String(m.phone || '').trim();
         const phoneRow = phoneStr
           ? `<div style="font-size:7.6pt; color:#1e3a8a; font-weight:bold; line-height:1.35; margin-top:1pt;"><span style="font-family:'Segoe UI Symbol','Arial Unicode MS',Arial,sans-serif; color:#1d4ed8;">&#9742;</span> ${esc(phoneStr)}</div>`
@@ -9579,7 +9597,7 @@ class ScoreManagementApp {
             <tr>
               <td style="border:1.5pt solid #1e3a8a; background:${tint}; padding:2.5pt 2pt; text-align:center;">
                 <div style="font-size:7.6pt; font-weight:bold; color:#1e3a8a; line-height:1.48; padding:1pt 1pt; margin-bottom:2pt;">${esc(m.role || 'សមាជិក')}</div>
-                <div style="margin:1.5pt 0;">${photoHtml}</div>
+                ${photoHtml}
                 <div style="font-size:8.3pt; font-weight:bold; color:#0f172a; line-height:1.42; margin-top:2pt;">${esc(m.name || '................')}</div>
                 ${phoneRow}
                 <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8pt; color:#dc2626; line-height:1.45; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
