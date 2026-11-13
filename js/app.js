@@ -7979,7 +7979,7 @@ class ScoreManagementApp {
           if (isHomeroom || isAttendance) {
             const pCard = document.getElementById('reportPreviewCard');
             if (pCard && pCard.style.display !== 'none') {
-              this.previewReport();
+              this.previewReport({ scroll: false });
               return;
             }
           }
@@ -9605,7 +9605,7 @@ class ScoreManagementApp {
     const refreshPreviewIfOpen = () => {
       const card = document.getElementById('reportPreviewCard');
       if (card && card.style.display !== 'none') {
-        this.previewReport();
+        this.previewReport({ scroll: false });
       }
     };
 
@@ -10113,7 +10113,7 @@ class ScoreManagementApp {
     // If preview is open, update preview live!
     const pCard = document.getElementById('reportPreviewCard');
     if (pCard && pCard.style.display !== 'none') {
-      this.previewReport();
+      this.previewReport({ scroll: false });
     }
   }
 
@@ -10422,7 +10422,7 @@ class ScoreManagementApp {
         this.currentAttendanceEditClass = '';
         this.renderAttendanceDataEntryView();
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10434,7 +10434,7 @@ class ScoreManagementApp {
         if (reportClsSel) reportClsSel.value = clsSel.value;
         this.renderAttendanceDataEntryView();
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10454,7 +10454,7 @@ class ScoreManagementApp {
           });
         }
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10475,7 +10475,7 @@ class ScoreManagementApp {
         this.currentAttendanceMonth = Number(mSel.value);
         this.renderAttendanceDataEntryView();
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10490,7 +10490,7 @@ class ScoreManagementApp {
         }
         this.renderAttendanceDataEntryView();
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10521,7 +10521,7 @@ class ScoreManagementApp {
         this.saveState(false, 800);
         this.renderAttendanceDataEntryView();
         const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none') this.previewReport();
+        if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
       });
     }
 
@@ -10533,7 +10533,7 @@ class ScoreManagementApp {
           this.clearAttendanceMonth(curYear, clsName, curMonth);
           this.renderAttendanceDataEntryView();
           const pCard = document.getElementById('reportPreviewCard');
-          if (pCard && pCard.style.display !== 'none') this.previewReport();
+          if (pCard && pCard.style.display !== 'none') this.previewReport({ scroll: false });
           this.showToast(`បានសម្អាតទិន្នន័យវត្តមានខែ ${curMonth} ថ្នាក់ទី ${clsName} រួចរាល់!`, 'info');
         }
       });
@@ -13701,7 +13701,7 @@ class ScoreManagementApp {
     `;
   }
 
-  previewReport() {
+  previewReport({ scroll = true } = {}) {
     if (this.reportState && this.reportState.group === 'report_library') {
       this.collectBookLendingInputsFromTable();
     } else if (this.reportState && this.reportState.group === 'report_homeroom') {
@@ -13779,7 +13779,9 @@ class ScoreManagementApp {
 
     card.style.display = 'flex';
     this.applyPdfZoomMode('page-width');
-    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scroll) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // Helper to print HTML directly without opening a new tab or window
