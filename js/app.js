@@ -732,6 +732,7 @@ class ScoreManagementApp {
     this.classSections = this.getDefaultClassSections();
     this.curriculumConfigs = this.getDefaultCurriculumConfigs();
     this.homeroomCommittees = {};
+    this.homeroomYouthTeacherName = '';
     this.studentAttendance = {};
     this.currentAttendanceMonth = 11;
     this.currentAttendanceYear = null;
@@ -1119,6 +1120,14 @@ class ScoreManagementApp {
     }
     this.bookLending = parsed.bookLending || {};
     this.homeroomCommittees = parsed.homeroomCommittees || {};
+    const restoredYouth = parsed.homeroomYouthTeacherName !== undefined
+      ? parsed.homeroomYouthTeacherName
+      : (this.homeroomCommittees && this.homeroomCommittees.__global && this.homeroomCommittees.__global.youthTeacherName);
+    if (restoredYouth !== undefined && String(restoredYouth || '').trim() !== '') {
+      this.setHomeroomYouthTeacherName(restoredYouth);
+    } else {
+      this.homeroomYouthTeacherName = this.getHomeroomYouthTeacherName();
+    }
     this.studentAttendance = parsed.studentAttendance || {};
     this.attendanceShowSundays = parsed.attendanceShowSundays !== false;
 
@@ -1251,6 +1260,7 @@ class ScoreManagementApp {
       curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
+      homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       studentAttendance: this.studentAttendance || {},
       attendanceShowSundays: this.attendanceShowSundays !== false,
       deletedStudents: this.deletedStudents || [],
@@ -1333,6 +1343,7 @@ class ScoreManagementApp {
         curriculumConfigs: this.curriculumConfigs || {},
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
+        homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         updatedAt: new Date().toISOString()
       }
@@ -2530,6 +2541,7 @@ class ScoreManagementApp {
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
+        homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         updatedAt: new Date().toISOString()
       };
@@ -2537,6 +2549,7 @@ class ScoreManagementApp {
       insertState.run(['full_state', JSON.stringify(fullStatePayload)]);
       insertState.run(['room_subject_secrets', JSON.stringify(this.roomSubjectSecrets || {})]);
       insertState.run(['student_attendance', JSON.stringify(this.studentAttendance || {})]);
+      insertState.run(['homeroom_youth_teacher_name', this.getHomeroomYouthTeacherName()]);
       insertState.free();
 
       this.sqliteDb.run('COMMIT;');
@@ -2678,6 +2691,7 @@ class ScoreManagementApp {
       examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
       curriculumConfigs: this.curriculumConfigs || {},
       homeroomCommittees: this.homeroomCommittees || {},
+      homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       bookLending: this.bookLending || {},
       studentAttendance: this.studentAttendance || {},
       updatedAt: new Date().toISOString()
@@ -2685,6 +2699,7 @@ class ScoreManagementApp {
     sql += `\nCREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT);\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('full_state', '${esc(JSON.stringify(fullPayload))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_attendance', '${esc(JSON.stringify(this.studentAttendance || {}))}');\n`;
+    sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('homeroom_youth_teacher_name', '${esc(this.getHomeroomYouthTeacherName())}');\n`;
 
     sql += `\nCOMMIT;\n`;
 
@@ -4606,6 +4621,13 @@ class ScoreManagementApp {
     if (attRecovered) {
       reconstructed.studentAttendance = attRecovered;
     }
+
+    try {
+      const yRes = db.exec(`SELECT value FROM app_state WHERE key = 'homeroom_youth_teacher_name' LIMIT 1;`);
+      if (yRes && yRes.length > 0 && yRes[0].values && yRes[0].values.length > 0 && yRes[0].values[0][0]) {
+        reconstructed.homeroomYouthTeacherName = String(yRes[0].values[0][0]);
+      }
+    } catch (_) { }
 
     return reconstructed;
   }
@@ -8529,6 +8551,39 @@ class ScoreManagementApp {
     }));
   }
 
+  getHomeroomYouthTeacherName() {
+    if (this.homeroomYouthTeacherName && String(this.homeroomYouthTeacherName).trim()) {
+      return String(this.homeroomYouthTeacherName).trim();
+    }
+    const fromGlobal = this.homeroomCommittees && this.homeroomCommittees.__global && this.homeroomCommittees.__global.youthTeacherName;
+    if (fromGlobal && String(fromGlobal).trim()) {
+      return String(fromGlobal).trim();
+    }
+    try {
+      const saved = (typeof localStorage !== 'undefined') ? localStorage.getItem('sms_homeroom_youth_teacher_name') : '';
+      if (saved && String(saved).trim()) return String(saved).trim();
+    } catch (_) { }
+    return '';
+  }
+
+  setHomeroomYouthTeacherName(name) {
+    const clean = String(name || '').trim();
+    this.homeroomYouthTeacherName = clean;
+    if (!this.homeroomCommittees || typeof this.homeroomCommittees !== 'object') {
+      this.homeroomCommittees = {};
+    }
+    if (!this.homeroomCommittees.__global || typeof this.homeroomCommittees.__global !== 'object') {
+      this.homeroomCommittees.__global = {};
+    }
+    this.homeroomCommittees.__global.youthTeacherName = clean;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('sms_homeroom_youth_teacher_name', clean);
+      }
+    } catch (_) { }
+    return clean;
+  }
+
   getHomeroomCommitteeRecord(clsName, itemKey = 'class_branch_committee') {
     if (!this.homeroomCommittees || typeof this.homeroomCommittees !== 'object') {
       this.homeroomCommittees = {};
@@ -8640,6 +8695,8 @@ class ScoreManagementApp {
   collectHomeroomInputsFromDom() {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
+    const yName = block.querySelector('#homeroomYouthTeacherNameInput');
+    if (yName) this.setHomeroomYouthTeacherName(yName.value);
     const clsName = block.getAttribute('data-class-name');
     const itemKey = block.getAttribute('data-item-key');
     if (!clsName || clsName === 'ALL' || !itemKey) return;
@@ -8914,6 +8971,7 @@ class ScoreManagementApp {
     const lunarDisplay = lunarText || 'ថ្ងៃ………………….ខែ…………………ឆ្នាំ………ព.ស…………';
     const solarDisplay = solarText || 'ធ្វើនៅស្រីស្នំ ថ្ងៃទី………ខែ…………ឆ្នាំ២០….';
 
+    const youthNameVal = String(hm.youthTeacherName !== undefined ? hm.youthTeacherName : this.getHomeroomYouthTeacherName()).trim();
     let bodyContent = '';
     if (!data.isDiagram) {
       // Table mode Word document
@@ -8945,6 +9003,7 @@ class ScoreManagementApp {
               <div>បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
               <div style="margin-top:2pt;">ហត្ថលេខា</div>
+              ${youthNameVal ? `<div style="height:28pt;"></div><div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt;">${esc(youthNameVal)}</div>` : ''}
             </td>
             <td style="width:54%; border:none; text-align:center; vertical-align:top; font-size:9pt;">
               <div>${esc(lunarDisplay)}</div>
@@ -9118,6 +9177,7 @@ class ScoreManagementApp {
             <td style="width:46%; border:none; text-align:center; vertical-align:top; padding:68pt 0 0 0;">
               <div style="font-size:8.8pt;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+              ${youthNameVal ? `<div style="height:40pt;"></div><div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; padding-left:28pt;">${esc(youthNameVal)}</div>` : ''}
             </td>
             <td style="width:4%; border:none;"></td>
             <td style="width:50%; border:none; text-align:center; vertical-align:top; padding:0;">
@@ -9357,6 +9417,11 @@ class ScoreManagementApp {
                 style="width: 100%; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; font-family: inherit;">
             </div>
             <div>
+              <label style="display: block; font-size: 0.78rem; font-weight: 600; color: #334155; margin-bottom: 3px;">គ្រូទទួលបន្ទុកយុវជន និងកុមារ <span style="font-weight: 400; color: #0f766e;">(ចងចាំគ្រប់ថ្នាក់)</span></label>
+              <input type="text" id="homeroomYouthTeacherNameInput" value="${esc(this.getHomeroomYouthTeacherName())}" placeholder="គោត្តនាម និងនាមគ្រូ..."
+                style="width: 100%; padding: 6px 9px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 0.84rem; font-family: inherit;">
+            </div>
+            <div>
               <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #1e3a8a; margin-bottom: 3px;">ប្រធាន (សិស្ស)</label>
               <select id="hrPresidentSelect" class="hr-lead-select" style="width: 100%; padding: 6px 8px; border: 1.5px solid #93c5fd; border-radius: 7px; font-size: 0.84rem; font-family: inherit; background: #fff;">
                 ${buildStuOptions(rec.presidentId, `-- ជ្រើសរើសប្រធាន (${this.toKhmerNum(classStudents.length)} នាក់) --`)}
@@ -9406,8 +9471,10 @@ class ScoreManagementApp {
 
     const tNameEl = block.querySelector('#homeroomTeacherNameInput');
     const tPhoneEl = block.querySelector('#homeroomTeacherPhoneInput');
+    const yNameEl = block.querySelector('#homeroomYouthTeacherNameInput');
     if (tNameEl) tNameEl.addEventListener('input', onTextInput);
     if (tPhoneEl) tPhoneEl.addEventListener('input', onTextInput);
+    if (yNameEl) yNameEl.addEventListener('input', onTextInput);
 
     block.querySelectorAll('select.hr-lead-select, select.hr-sb-leader-select, select.hr-sb-deputy-select, select.hr-sb-member-select').forEach(sel => {
       sel.addEventListener('change', onSelectChanged);
@@ -12180,7 +12247,7 @@ class ScoreManagementApp {
         rows: [],
         isHomeroomCommittee: true,
         isDiagram,
-        homeroomMeta: { className: '', teacherName: '', teacherPhone: '', classTotal: 0, classFemale: 0, memberTotal: 0, memberFemale: 0, itemKey }
+        homeroomMeta: { className: '', teacherName: '', teacherPhone: '', youthTeacherName: this.getHomeroomYouthTeacherName(), classTotal: 0, classFemale: 0, memberTotal: 0, memberFemale: 0, itemKey }
       };
     }
 
@@ -12247,6 +12314,7 @@ class ScoreManagementApp {
         className: clsName,
         teacherName: rec.teacherName || '',
         teacherPhone: rec.teacherPhone || '',
+        youthTeacherName: this.getHomeroomYouthTeacherName(),
         classTotal: classStudents.length,
         classFemale,
         memberTotal,
@@ -13296,6 +13364,7 @@ class ScoreManagementApp {
   buildHomeroomCommitteeFooterHtml(data) {
     const f = data.filters || {};
     const hm = data.homeroomMeta || {};
+    const youthNameVal = String(hm.youthTeacherName !== undefined ? hm.youthTeacherName : this.getHomeroomYouthTeacherName()).trim();
     const esc = v => this.escapeReportHtml(v);
 
     const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
@@ -13313,6 +13382,7 @@ class ScoreManagementApp {
               <td style="border: none; width: 46%; padding: 78px 4px 0 4px; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ពិនិត្យត្រឹមត្រូវ</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">គ្រូទទួលបន្ទុកក្រុមប្រឹក្សាយុវជន និងកុមារ</div>
+                ${youthNameVal ? `<div style="height: 46px;"></div><div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; padding-left: 36px;">${esc(youthNameVal)}</div>` : ''}
               </td>
               <td style="border: none; width: 4%;"></td>
               <td style="border: none; width: 50%; padding: 0 4px; vertical-align: top;">
@@ -14520,17 +14590,27 @@ class ScoreManagementApp {
     ws.getCell(sigRow + 7, 1).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
     ws.getCell(sigRow + 7, 1).alignment = { horizontal: 'center', vertical: 'middle' };
 
+    const youthName = String(hm.youthTeacherName || this.getHomeroomYouthTeacherName() || '').trim();
+    if (youthName) {
+      const youthNameStartCol = Math.min(leftSigEndCol, 3);
+      ws.mergeCells(sigRow + 11, youthNameStartCol, sigRow + 11, leftSigEndCol);
+      ws.getCell(sigRow + 11, youthNameStartCol).value = youthName;
+      ws.getCell(sigRow + 11, youthNameStartCol).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+      ws.getCell(sigRow + 11, youthNameStartCol).alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+
     const centerSigStart = Math.max(1, Math.round(totalCols * 0.35));
     const centerSigEnd = Math.min(totalCols, Math.round(totalCols * 0.75));
-    ws.mergeCells(sigRow + 14, centerSigStart, sigRow + 14, centerSigEnd);
-    ws.getCell(sigRow + 14, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
-    ws.getCell(sigRow + 14, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 14, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    const principalStartOffset = youthName ? 15 : 14;
+    ws.mergeCells(sigRow + principalStartOffset, centerSigStart, sigRow + principalStartOffset, centerSigEnd);
+    ws.getCell(sigRow + principalStartOffset, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
+    ws.getCell(sigRow + principalStartOffset, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + principalStartOffset, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 15, centerSigStart, sigRow + 15, centerSigEnd);
-    ws.getCell(sigRow + 15, centerSigStart).value = 'នាយកសាលា';
-    ws.getCell(sigRow + 15, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 15, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + principalStartOffset + 1, centerSigStart, sigRow + principalStartOffset + 1, centerSigEnd);
+    ws.getCell(sigRow + principalStartOffset + 1, centerSigStart).value = 'នាយកសាលា';
+    ws.getCell(sigRow + principalStartOffset + 1, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + principalStartOffset + 1, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
     ws.getCell(sigRow, rightSigStart).value = lunarText;
