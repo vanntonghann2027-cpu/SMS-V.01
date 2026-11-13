@@ -9129,7 +9129,7 @@ class ScoreManagementApp {
             </td>
           </tr>
           <tr>
-            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:24pt 0 0 36pt;">
+            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:60pt 0 0 36pt;">
               <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
             </td>
@@ -13324,7 +13324,7 @@ class ScoreManagementApp {
               </td>
             </tr>
             <tr style="border: none;">
-              <td colspan="3" style="border: none; padding: 24px 0 0 6%; text-align: center; vertical-align: top;">
+              <td colspan="3" style="border: none; padding: 66px 0 0 6%; text-align: center; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
               </td>
@@ -14522,15 +14522,15 @@ class ScoreManagementApp {
 
     const centerSigStart = Math.max(1, Math.round(totalCols * 0.35));
     const centerSigEnd = Math.min(totalCols, Math.round(totalCols * 0.75));
-    ws.mergeCells(sigRow + 11, centerSigStart, sigRow + 11, centerSigEnd);
-    ws.getCell(sigRow + 11, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
-    ws.getCell(sigRow + 11, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 11, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 14, centerSigStart, sigRow + 14, centerSigEnd);
+    ws.getCell(sigRow + 14, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
+    ws.getCell(sigRow + 14, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 14, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells(sigRow + 12, centerSigStart, sigRow + 12, centerSigEnd);
-    ws.getCell(sigRow + 12, centerSigStart).value = 'នាយកសាលា';
-    ws.getCell(sigRow + 12, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
-    ws.getCell(sigRow + 12, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells(sigRow + 15, centerSigStart, sigRow + 15, centerSigEnd);
+    ws.getCell(sigRow + 15, centerSigStart).value = 'នាយកសាលា';
+    ws.getCell(sigRow + 15, centerSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+    ws.getCell(sigRow + 15, centerSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     const rightSigStart = Math.max(Math.ceil(totalCols * 0.62), 11);
     ws.mergeCells(sigRow, rightSigStart, sigRow, totalCols);
     ws.getCell(sigRow, rightSigStart).value = lunarText;
