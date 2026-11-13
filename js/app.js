@@ -9421,7 +9421,7 @@ class ScoreManagementApp {
   downloadHomeroomTemplateWord(clsName, itemKey = 'class_branch_committee') {
     const isMgmt = itemKey === 'class_mgmt_committee';
     const title = isMgmt
-      ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
+      ? 'គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
       : 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់';
     if (isMgmt) {
       const rec = this.getClassMgmtCommitteeRecord(clsName && clsName !== 'ALL' ? clsName : '......');
@@ -9493,7 +9493,6 @@ class ScoreManagementApp {
     const mgmt = data.mgmtData || {};
     const f = data.filters || {};
     const dividerUri = this.getKhmerHeaderDivider();
-    const logoInfo = this.getHomeroomCouncilLogo(data);
     const clsName = hm.className || '......';
     const yearKh = this.toKhmerNum(mgmt.academicYear || this.activeYear || '2026-2027');
     const members = Array.isArray(mgmt.members) && mgmt.members.length ? mgmt.members : this.getDefaultClassMgmtMembers(false);
@@ -9523,10 +9522,7 @@ class ScoreManagementApp {
             <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.45; padding-left:28pt;">វិទ្យាល័យ ២៨ មករា</div>
             ${dividerUri ? `<div style="padding-left:28pt; margin-top:2pt;"><img src="${dividerUri}" width="120" height="10" /></div>` : ''}
           </td>
-          <td style="border:none; width:14%;"></td>
-          <td style="border:none; width:30%; text-align:right; vertical-align:top;">
-            ${logoInfo ? `<img src="${logoInfo.dataUri}" width="84" height="72" />` : ''}
-          </td>
+          <td colspan="2" style="border:none; width:44%;"></td>
         </tr>
       </table>
     `;
@@ -9639,10 +9635,7 @@ class ScoreManagementApp {
             គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
           </div>
           <div style="font-size:10pt; font-weight:bold; color:#1e40af; margin-top:2pt;">
-            ឆ្នាំសិក្សា ${esc(yearKh)}${hm.classTotal > 0 ? ` &nbsp;|&nbsp; សិស្សសរុប ${esc(this.toKhmerNum(hm.classTotal))} នាក់ (ស្រី ${esc(this.toKhmerNum(hm.classFemale))} នាក់)` : ''}
-          </div>
-          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a; text-decoration:underline; margin-top:3pt;">
-            រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន
+            ឆ្នាំសិក្សា ${esc(yearKh)}
           </div>
         </div>
         <div style="text-align:center; margin-bottom:4pt;">
@@ -13610,7 +13603,7 @@ class ScoreManagementApp {
 
     const isDiagram = option !== 'table';
     const title = isDiagram
-      ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
+      ? 'គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
       : 'បញ្ជីរាយនាម គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន';
     const columns = ['ល.រ', 'គោត្តនាម និងនាម', 'ភេទ', 'អាយុ', 'មុខរបរ', 'តួនាទី (គ.គ.ថ)', 'ក្រុមតំណាង', 'លេខទូរស័ព្ទ', 'ភារកិច្ច'];
 
@@ -13846,7 +13839,6 @@ class ScoreManagementApp {
     const hm = data.homeroomMeta || {};
     const mgmt = data.mgmtData || {};
     const f = data.filters || {};
-    const logoInfo = this.getHomeroomCouncilLogo(data);
     const clsName = hm.className || '......';
     const yearKh = this.toKhmerNum(mgmt.academicYear || this.activeYear || '2026-2027');
     const members = Array.isArray(mgmt.members) && mgmt.members.length ? mgmt.members : this.getDefaultClassMgmtMembers(false);
@@ -14027,7 +14019,6 @@ class ScoreManagementApp {
                 <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 10px; width: auto; max-width: 130px; object-fit: contain;" alt="divider">
               </div>
             </div>
-            ${logoInfo ? `<div style="position: absolute; top: 0; right: 4px; text-align: right; pointer-events: none;"><img class="homeroom-council-logo" src="${logoInfo.dataUri}" alt="${esc(logoInfo.fileName)}" style="height: ${isCompact ? Math.round((logoInfo.previewHeight || 116) * 0.8) : (logoInfo.previewHeight || 116)}px; width: auto; object-fit: contain; display: block;"></div>` : ''}
           </div>
 
           <div style="text-align: center; margin-bottom: ${isCompact ? '6px' : '10px'};">
@@ -14035,10 +14026,7 @@ class ScoreManagementApp {
               គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
             </div>
             <div style="font-size: 9.8pt; font-weight: 700; color: #1e40af; margin-top: 1px;">
-              ឆ្នាំសិក្សា ${esc(yearKh)}${hm.classTotal > 0 ? ` &nbsp;|&nbsp; សិស្សសរុប ${esc(this.toKhmerNum(hm.classTotal))} នាក់ (ស្រី ${esc(this.toKhmerNum(hm.classFemale))} នាក់)` : ''}
-            </div>
-            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; text-decoration: underline; text-underline-offset: 4px; margin-top: 3px;">
-              រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន
+              ឆ្នាំសិក្សា ${esc(yearKh)}
             </div>
           </div>
 
