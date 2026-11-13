@@ -9067,25 +9067,34 @@ class ScoreManagementApp {
           <div style="margin-top:1pt;"><img src="${dividerUri}" width="160" height="12" alt="divider"></div>
         </div>
 
-        <!-- Left School Header & Right Council Logo (aligned level with មន្ទីរ) -->
+        <!-- Left School Header, Centered Title (lifted 2 lines), & Right Council Logo (level with មន្ទីរ) -->
         <table style="width:100%; border-collapse:collapse; border:none; margin-top:2pt;">
           <tr>
-            <td style="width:48%; border:none; text-align:center; vertical-align:top; padding:0;">
-              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
-              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:center;">វិទ្យាល័យ ២៨ មករា</div>
-              <div style="text-align:center; margin-top:1pt;"><img src="${dividerUri}" width="125" height="10" alt="divider"></div>
+            <td colspan="2" style="width:79%; border:none; text-align:left; vertical-align:top; padding:0;">
+              <table style="border-collapse:collapse; border:none;">
+                <tr>
+                  <td style="border:none; padding:0; text-align:center;">
+                    <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+                    <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.4; text-align:center;">វិទ្យាល័យ ២៨ មករា</div>
+                    <div style="text-align:center; margin-top:1pt;"><img src="${dividerUri}" width="125" height="10" alt="divider"></div>
+                  </td>
+                </tr>
+              </table>
             </td>
-            <td style="width:52%; border:none; text-align:right; vertical-align:top; padding:0 4pt 0 0;">
+            <td rowspan="2" style="width:21%; border:none; text-align:right; vertical-align:top; padding:0 4pt 0 0;">
               ${logoInfo ? `<img class="homeroom-council-logo" src="${logoInfo.dataUri}" width="${logoInfo.width}" height="${logoInfo.height}" alt="${esc(logoInfo.fileName)}">` : ''}
             </td>
           </tr>
+          <tr>
+            <td style="width:21%; border:none; padding:0;"></td>
+            <td style="width:58%; border:none; text-align:center; vertical-align:top; padding:4pt 0 8pt;">
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:14pt; line-height:1.4; margin:0 0 2pt;">${esc(data.title)}</div>
+              <div style="font-size:8.8pt;">
+                ថ្នាក់ទី «${esc(clsName)}» &nbsp;|&nbsp; ឆ្នាំសិក្សា ${esc(yearKh)}
+              </div>
+            </td>
+          </tr>
         </table>
-
-        <!-- Title -->
-        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:12pt; margin:6pt 0 2pt;">${esc(data.title)}</div>
-        <div style="text-align:center; font-size:8.8pt; margin-bottom:8pt;">
-          ថ្នាក់ទី «${esc(clsName)}» &nbsp;|&nbsp; ឆ្នាំសិក្សា ${esc(yearKh)}
-        </div>
 
         <!-- 24-column Word-safe Org Chart Table -->
         <table style="width:100%; border-collapse:collapse; table-layout:fixed; border:none;">
@@ -12457,8 +12466,8 @@ class ScoreManagementApp {
           </div>
         </div>
 
-        <!-- Left School Header & Right Council Logo (level with មន្ទីរ) -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px;">
+        <!-- Left School Header & Right Council Logo (logo anchored top-right level with មន្ទីរ) -->
+        <div style="position: relative; margin-bottom: 6px;">
           <div style="display: inline-block; text-align: center;">
             <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45; text-align: left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
             <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45;">វិទ្យាល័យ ២៨ មករា</div>
@@ -12466,11 +12475,11 @@ class ScoreManagementApp {
               <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 10px; width: auto; max-width: 130px; object-fit: contain;" alt="divider">
             </div>
           </div>
-          ${logoInfo ? `<div style="text-align: right; padding-right: 4px;"><img class="homeroom-council-logo" src="${logoInfo.dataUri}" alt="${esc(logoInfo.fileName)}" style="height: ${logoInfo.previewHeight}px; width: auto; object-fit: contain; display: block;"></div>` : ''}
+          ${logoInfo ? `<div style="position: absolute; top: 0; right: 4px; text-align: right; pointer-events: none;"><img class="homeroom-council-logo" src="${logoInfo.dataUri}" alt="${esc(logoInfo.fileName)}" style="height: ${logoInfo.previewHeight}px; width: auto; object-fit: contain; display: block;"></div>` : ''}
         </div>
 
         <div style="text-align: center; margin-bottom: 8px;">
-          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12pt; line-height: 1.4;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 14pt; line-height: 1.45;">
             ${esc(data.title)}
           </div>
           <div style="font-size: 9pt; margin-top: 1px;">
@@ -14466,9 +14475,9 @@ class ScoreManagementApp {
     ws.mergeCells(4, 1, 4, totalCols);
     const tCell = ws.getCell(4, 1);
     tCell.value = data.title;
-    tCell.font = { name: FONT_MUOL, size: 14, color: TEXT_BLACK };
+    tCell.font = { name: FONT_MUOL, size: 16, color: TEXT_BLACK };
     tCell.alignment = { horizontal: 'center', vertical: 'middle' };
-    ws.getRow(4).height = 26;
+    ws.getRow(4).height = 28;
 
     ws.mergeCells(5, 1, 5, totalCols);
     const sCell = ws.getCell(5, 1);
