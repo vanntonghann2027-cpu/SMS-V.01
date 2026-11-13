@@ -9189,7 +9189,7 @@ class ScoreManagementApp {
             </td>
           </tr>
           <tr>
-            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:36pt 0 0 36pt;">
+            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:${youthNameVal ? '12pt' : '36pt'} 0 0 36pt;">
               <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
             </td>
@@ -13394,7 +13394,7 @@ class ScoreManagementApp {
               </td>
             </tr>
             <tr style="border: none;">
-              <td colspan="3" style="border: none; padding: 38px 0 0 6%; text-align: center; vertical-align: top;">
+              <td colspan="3" style="border: none; padding: ${youthNameVal ? '14px' : '38px'} 0 0 6%; text-align: center; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
               </td>
