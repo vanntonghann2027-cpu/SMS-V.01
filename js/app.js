@@ -8770,14 +8770,58 @@ class ScoreManagementApp {
     const classStudents = this.getHomeroomClassStudents(clsName);
     if (!classStudents.length) {
       this.showToast(`មិនមានទិន្នន័យសិស្សក្នុងថ្នាក់ ${clsName} សម្រាប់បែងចែកឡើយ!`, 'warning');
-      return { totalAssigned: 0, femaleMin: 0, femaleMax: 0 };
+      return { totalAssigned: 0, femaleMin: 0, femaleMax: 0, preservedLeaders: 0 };
     }
+
+    if (!Array.isArray(rec.subBranches) || rec.subBranches.length === 0) {
+      rec.subBranches = this.getHomeroomDefaultSubBranches(6);
+    }
+    const k = rec.subBranches.length;
+    const stuById = new Map();
+    classStudents.forEach(s => {
+      const sid = String(s.id || '').trim();
+      if (sid && !stuById.has(sid)) stuById.set(sid, s);
+    });
 
     const excludedIds = new Set([
       String(rec.presidentId || '').trim(),
       String(rec.vicePresident1Id || '').trim(),
       String(rec.vicePresident2Id || '').trim()
     ].filter(Boolean));
+
+    // Preserve already-selected ប្រធាន (leaderId) and អនុប្រធាន (deputyId) in each sub-branch
+    const keptLeader = Array(k).fill(null);
+    const keptDeputy = Array(k).fill(null);
+    let preservedLeaders = 0;
+
+    for (let i = 0; i < k; i++) {
+      const sb = rec.subBranches[i];
+      const lid = String(sb.leaderId || '').trim();
+      const lStu = lid && !excludedIds.has(lid) ? stuById.get(lid) : null;
+      if (lStu) {
+        keptLeader[i] = lStu;
+        sb.leaderId = lid;
+        sb.leaderName = lStu.khmerName || sb.leaderName || '';
+        excludedIds.add(lid);
+        preservedLeaders++;
+      } else {
+        sb.leaderId = '';
+        sb.leaderName = '';
+      }
+
+      const did = String(sb.deputyId || '').trim();
+      const dStu = did && !excludedIds.has(did) ? stuById.get(did) : null;
+      if (dStu) {
+        keptDeputy[i] = dStu;
+        sb.deputyId = did;
+        sb.deputyName = dStu.khmerName || sb.deputyName || '';
+        excludedIds.add(did);
+        preservedLeaders++;
+      } else {
+        sb.deputyId = '';
+        sb.deputyName = '';
+      }
+    }
 
     const remaining = classStudents.filter(s => !excludedIds.has(String(s.id || '').trim()));
     const shuffle = (arr) => {
@@ -8792,22 +8836,40 @@ class ScoreManagementApp {
     const females = shuffle(remaining.filter(s => s.gender === 'ស្រី'));
     const males = shuffle(remaining.filter(s => s.gender !== 'ស្រី'));
 
-    if (!Array.isArray(rec.subBranches) || rec.subBranches.length === 0) {
-      rec.subBranches = this.getHomeroomDefaultSubBranches(6);
-    }
-    const k = rec.subBranches.length;
+    const pinnedCount = Array.from({ length: k }, (_, i) => (keptLeader[i] ? 1 : 0) + (keptDeputy[i] ? 1 : 0));
+    const pinnedFemales = Array.from({ length: k }, (_, i) =>
+      (keptLeader[i]?.gender === 'ស្រី' ? 1 : 0) + (keptDeputy[i]?.gender === 'ស្រី' ? 1 : 0)
+    );
+
     const fBuckets = Array.from({ length: k }, () => []);
     const mBuckets = Array.from({ length: k }, () => []);
 
-    // Distribute female students evenly across all sub-branches first
-    females.forEach((stu, idx) => {
-      fBuckets[idx % k].push(stu);
+    // Distribute female students evenly across sub-branches (counting preserved female leaders/deputies)
+    females.forEach((stu) => {
+      let bestIdx = 0;
+      for (let i = 1; i < k; i++) {
+        const fi = pinnedFemales[i] + fBuckets[i].length;
+        const fb = pinnedFemales[bestIdx] + fBuckets[bestIdx].length;
+        const ti = pinnedCount[i] + fBuckets[i].length;
+        const tb = pinnedCount[bestIdx] + fBuckets[bestIdx].length;
+        if (fi < fb || (fi === fb && ti < tb)) {
+          bestIdx = i;
+        }
+      }
+      fBuckets[bestIdx].push(stu);
     });
 
-    // Distribute male students starting after the last extra-female bucket so group totals stay balanced
-    const mOffset = females.length % k;
-    males.forEach((stu, idx) => {
-      mBuckets[(mOffset + idx) % k].push(stu);
+    // Distribute male students evenly by total group headcount (pinned + assigned)
+    males.forEach((stu) => {
+      let bestIdx = 0;
+      for (let i = 1; i < k; i++) {
+        const ti = pinnedCount[i] + fBuckets[i].length + mBuckets[i].length;
+        const tb = pinnedCount[bestIdx] + fBuckets[bestIdx].length + mBuckets[bestIdx].length;
+        if (ti < tb) {
+          bestIdx = i;
+        }
+      }
+      mBuckets[bestIdx].push(stu);
     });
 
     let totalAssigned = 0;
@@ -8815,7 +8877,7 @@ class ScoreManagementApp {
     for (let i = 0; i < k; i++) {
       const fList = fBuckets[i];
       const mList = mBuckets[i];
-      femaleCounts.push(fList.length);
+      femaleCounts.push(pinnedFemales[i] + fList.length);
 
       // Interleave female & male students cleanly inside each sub-branch
       const combined = [];
@@ -8826,21 +8888,28 @@ class ScoreManagementApp {
       }
 
       const sb = rec.subBranches[i];
-      sb.leaderId = combined[0] ? String(combined[0].id || '').trim() : '';
-      sb.leaderName = combined[0] ? (combined[0].khmerName || '') : '';
-      sb.deputyId = combined[1] ? String(combined[1].id || '').trim() : '';
-      sb.deputyName = combined[1] ? (combined[1].khmerName || '') : '';
+      let cursor = 0;
+      if (!keptLeader[i]) {
+        const leaderStu = combined[cursor++] || null;
+        sb.leaderId = leaderStu ? String(leaderStu.id || '').trim() : '';
+        sb.leaderName = leaderStu ? (leaderStu.khmerName || '') : '';
+      }
+      if (!keptDeputy[i]) {
+        const deputyStu = combined[cursor++] || null;
+        sb.deputyId = deputyStu ? String(deputyStu.id || '').trim() : '';
+        sb.deputyName = deputyStu ? (deputyStu.khmerName || '') : '';
+      }
 
-      const memStudents = combined.slice(2);
+      const memStudents = combined.slice(cursor);
       sb.members = memStudents.length > 0
         ? memStudents.map(s => ({ studentId: String(s.id || '').trim(), name: s.khmerName || '' }))
         : [{ studentId: '', name: '' }, { studentId: '', name: '' }];
-      totalAssigned += combined.length;
+      totalAssigned += pinnedCount[i] + combined.length;
     }
 
     const femaleMin = Math.min(...femaleCounts);
     const femaleMax = Math.max(...femaleCounts);
-    return { totalAssigned, femaleMin, femaleMax, branchCount: k, remainingFemales: females.length };
+    return { totalAssigned, femaleMin, femaleMax, branchCount: k, remainingFemales: females.length, preservedLeaders };
   }
 
   async downloadHomeroomTemplateExcel(clsName, itemKey = 'class_branch_committee') {
@@ -9337,22 +9406,32 @@ class ScoreManagementApp {
       : 'គណៈកម្មាធិការសាខាថ្នាក់';
 
     const pickedIds = new Set();
-    if (rec.presidentId) pickedIds.add(rec.presidentId);
-    if (rec.vicePresident1Id) pickedIds.add(rec.vicePresident1Id);
-    if (rec.vicePresident2Id) pickedIds.add(rec.vicePresident2Id);
-    (rec.subBranches || []).forEach(sb => {
-      if (sb.leaderId) pickedIds.add(sb.leaderId);
-      if (sb.deputyId) pickedIds.add(sb.deputyId);
-      (sb.members || []).forEach(m => { if (m.studentId) pickedIds.add(m.studentId); });
+    const pickedLocationById = new Map();
+    const addPickedStudent = (sid, locLabel) => {
+      const id = String(sid || '').trim();
+      if (!id) return;
+      pickedIds.add(id);
+      if (!pickedLocationById.has(id)) pickedLocationById.set(id, locLabel);
+    };
+    addPickedStudent(rec.presidentId, 'ប្រធាន');
+    addPickedStudent(rec.vicePresident1Id, 'អនុទី១');
+    addPickedStudent(rec.vicePresident2Id, 'អនុទី២');
+    (rec.subBranches || []).forEach((sb, idx) => {
+      const sbLbl = String(sb.label || '').trim() || `អនុសាខាទី${this.toKhmerNum(idx + 1)}`;
+      addPickedStudent(sb.leaderId, sbLbl);
+      addPickedStudent(sb.deputyId, sbLbl);
+      (sb.members || []).forEach(m => addPickedStudent(m.studentId, sbLbl));
     });
 
     const buildStuOptions = (selectedId, placeholder = '-- ជ្រើសរើសសិស្ស --') => {
+      const curSelected = String(selectedId || '').trim();
       let opts = `<option value="">${esc(placeholder)}</option>`;
       classStudents.forEach(s => {
         const sid = String(s.id || '').trim();
-        const isPickedElsewhere = pickedIds.has(sid) && sid !== selectedId;
-        const mark = isPickedElsewhere ? ' ✓' : '';
-        opts += `<option value="${esc(sid)}" ${sid === selectedId ? 'selected' : ''}>${esc(s.khmerName || '')} (${esc(s.gender || '')})${mark}</option>`;
+        const curLoc = pickedLocationById.get(sid);
+        const isPickedElsewhere = Boolean(curLoc) && sid !== curSelected;
+        const mark = isPickedElsewhere ? ` ✓ (${curLoc})` : '';
+        opts += `<option value="${esc(sid)}" ${sid === curSelected ? 'selected' : ''}>${esc(s.khmerName || '')} (${esc(s.gender || '')})${mark}</option>`;
       });
       return opts;
     };
@@ -9530,11 +9609,55 @@ class ScoreManagementApp {
       }
     };
 
-    const onSelectChanged = () => {
+    const stuSelectSelector = 'select.hr-lead-select, select.hr-sb-leader-select, select.hr-sb-deputy-select, select.hr-sb-member-select';
+    const leadSelectConfigs = {
+      hrPresidentSelect: { label: 'ប្រធាន (សិស្ស)', phoneSel: '#homeroomPresidentPhoneInput' },
+      hrVp1Select: { label: 'អនុប្រធានទី១ (សិស្ស)', phoneSel: '#homeroomVp1PhoneInput' },
+      hrVp2Select: { label: 'អនុប្រធានទី២ (សិស្ស)', phoneSel: '#homeroomVp2PhoneInput' }
+    };
+    const getSelectSlotLabel = (selEl) => {
+      if (!selEl) return '';
+      if (leadSelectConfigs[selEl.id]) return leadSelectConfigs[selEl.id].label;
+      const card = typeof selEl.closest === 'function' ? selEl.closest('.hr-subbranch-card') : null;
+      const cardLbl = card && typeof card.querySelector === 'function' ? card.querySelector('.hr-sb-label-input')?.value?.trim() : '';
+      if (cardLbl) return cardLbl;
+      const cards = Array.from(block.querySelectorAll('.hr-subbranch-card[data-sb-idx]') || []);
+      const idx = cards.findIndex(c => c && typeof c.querySelectorAll === 'function' && Array.from(c.querySelectorAll('select') || []).includes(selEl));
+      return idx >= 0 ? (String(rec.subBranches?.[idx]?.label || '').trim() || `អនុសាខាទី${this.toKhmerNum(idx + 1)}`) : 'ទីតាំងមុន';
+    };
+
+    const onSelectChanged = (e) => {
+      const changedSel = e && e.target ? e.target : null;
+      const chosenId = changedSel ? String(changedSel.value || '').trim() : '';
+      const removedFrom = [];
+      if (chosenId && changedSel) {
+        block.querySelectorAll(stuSelectSelector).forEach(otherSel => {
+          if (otherSel !== changedSel && String(otherSel.value || '').trim() === chosenId) {
+            const oldLabel = getSelectSlotLabel(otherSel);
+            if (oldLabel && !removedFrom.includes(oldLabel)) removedFrom.push(oldLabel);
+            otherSel.value = '';
+            const leadCfg = leadSelectConfigs[otherSel.id];
+            if (leadCfg && leadCfg.phoneSel) {
+              const phoneEl = block.querySelector(leadCfg.phoneSel);
+              if (phoneEl) phoneEl.value = '';
+            }
+          }
+        });
+      }
       this.collectHomeroomInputsFromDom();
       this.saveState(true);
+      const sx = typeof window !== 'undefined' && typeof window.scrollX === 'number' ? window.scrollX : null;
+      const sy = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : null;
       this.renderHomeroomCommitteeView();
+      if (sx !== null && sy !== null && typeof window.scrollTo === 'function') {
+        window.scrollTo(sx, sy);
+      }
       refreshPreviewIfOpen();
+      if (removedFrom.length > 0) {
+        const stuInfo = this.resolveHomeroomPerson(chosenId, '', classStudents);
+        const stuName = stuInfo && stuInfo.name ? `«${stuInfo.name}» ` : '';
+        this.showToast(`បានផ្លាស់ប្ដូរ ${stuName}មកទីតាំងថ្មី និងដកចេញពី ${removedFrom.join(', ')} ដោយស្វ័យប្រវត្តិ!`, 'info');
+      }
     };
 
     const onTextInput = () => {
@@ -9555,7 +9678,7 @@ class ScoreManagementApp {
       if (el) el.addEventListener('input', onTextInput);
     });
 
-    block.querySelectorAll('select.hr-lead-select, select.hr-sb-leader-select, select.hr-sb-deputy-select, select.hr-sb-member-select').forEach(sel => {
+    block.querySelectorAll(stuSelectSelector).forEach(sel => {
       sel.addEventListener('change', onSelectChanged);
     });
     block.querySelectorAll('.hr-sb-label-input').forEach(inp => {
@@ -9614,7 +9737,10 @@ class ScoreManagementApp {
           const fRange = res.femaleMin === res.femaleMax
             ? `${this.toKhmerNum(res.femaleMin)} នាក់/សាខា`
             : `${this.toKhmerNum(res.femaleMin)}–${this.toKhmerNum(res.femaleMax)} នាក់/សាខា`;
-          this.showToast(`បានបែងចែកសិស្ស ${this.toKhmerNum(res.totalAssigned)} នាក់ ចូល ${this.toKhmerNum(res.branchCount)} អនុសាខា (សិស្សស្រីលាយស្មើៗគ្នា៖ ${fRange})!`, 'success');
+          const keptNote = res.preservedLeaders > 0
+            ? ` • រក្សាទុកប្រធាន/អនុប្រធាន ${this.toKhmerNum(res.preservedLeaders)} នាក់`
+            : '';
+          this.showToast(`បានបែងចែកសិស្ស ${this.toKhmerNum(res.totalAssigned)} នាក់ ចូល ${this.toKhmerNum(res.branchCount)} អនុសាខា (សិស្សស្រីលាយស្មើៗគ្នា៖ ${fRange}${keptNote})!`, 'success');
         }
       });
     }
