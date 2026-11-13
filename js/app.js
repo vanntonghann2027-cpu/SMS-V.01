@@ -9189,7 +9189,7 @@ class ScoreManagementApp {
             </td>
           </tr>
           <tr>
-            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:60pt 0 0 36pt;">
+            <td colspan="3" style="border:none; text-align:center; vertical-align:top; padding:36pt 0 0 36pt;">
               <div style="font-size:8.8pt;">បានឃើញ និង ឯកភាព</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">នាយកសាលា</div>
             </td>
@@ -13394,7 +13394,7 @@ class ScoreManagementApp {
               </td>
             </tr>
             <tr style="border: none;">
-              <td colspan="3" style="border: none; padding: 66px 0 0 6%; text-align: center; vertical-align: top;">
+              <td colspan="3" style="border: none; padding: 38px 0 0 6%; text-align: center; vertical-align: top;">
                 <div style="font-size: 9pt; margin-bottom: 2px;">បានឃើញ និង ឯកភាព</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt;">នាយកសាលា</div>
               </td>
@@ -14601,7 +14601,7 @@ class ScoreManagementApp {
 
     const centerSigStart = Math.max(1, Math.round(totalCols * 0.35));
     const centerSigEnd = Math.min(totalCols, Math.round(totalCols * 0.75));
-    const principalStartOffset = youthName ? 15 : 14;
+    const principalStartOffset = youthName ? 13 : 12;
     ws.mergeCells(sigRow + principalStartOffset, centerSigStart, sigRow + principalStartOffset, centerSigEnd);
     ws.getCell(sigRow + principalStartOffset, centerSigStart).value = 'បានឃើញ និង ឯកភាព';
     ws.getCell(sigRow + principalStartOffset, centerSigStart).font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
