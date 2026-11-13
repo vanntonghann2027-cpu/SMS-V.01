@@ -9124,8 +9124,8 @@ class ScoreManagementApp {
               <div style="font-size:8.4pt;">${esc(lunarDisplay)}</div>
               <div style="font-size:8.4pt;">${esc(solarDisplay)}</div>
               <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; margin-top:2pt;">គ្រូទទួលបន្ទុកថ្នាក់</div>
-              <div style="height:24pt;"></div>
-              ${hm.teacherName ? `<div style="font-weight:bold; font-size:8.8pt;">${esc(hm.teacherName)}</div>` : ''}
+              <div style="height:48pt;"></div>
+              ${hm.teacherName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9pt; padding-left:30pt;">${esc(hm.teacherName)}</div>` : ''}
             </td>
           </tr>
           <tr>
@@ -13319,8 +13319,8 @@ class ScoreManagementApp {
                 <div style="font-size: 8.6pt; white-space: nowrap;">${esc(lunarDisplay)}</div>
                 <div style="font-size: 8.6pt; white-space: nowrap;">${esc(solarDisplay)}</div>
                 <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; margin-top: 2px;">គ្រូទទួលបន្ទុកថ្នាក់</div>
-                <div style="height: 24px;"></div>
-                ${hm.teacherName ? `<div style="font-weight: 700; font-size: 9pt;">${esc(hm.teacherName)}</div>` : ''}
+                <div style="height: 52px;"></div>
+                ${hm.teacherName ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.2pt; padding-left: 40px;">${esc(hm.teacherName)}</div>` : ''}
               </td>
             </tr>
             <tr style="border: none;">
@@ -14547,10 +14547,11 @@ class ScoreManagementApp {
     ws.getCell(sigRow + 2, rightSigStart).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
     ws.getCell(sigRow + 2, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
     if (hm.teacherName) {
-      ws.mergeCells(sigRow + 5, rightSigStart, sigRow + 5, totalCols);
-      ws.getCell(sigRow + 5, rightSigStart).value = hm.teacherName;
-      ws.getCell(sigRow + 5, rightSigStart).font = { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK };
-      ws.getCell(sigRow + 5, rightSigStart).alignment = { horizontal: 'center', vertical: 'middle' };
+      const teacherNameStartCol = Math.min(totalCols - 2, rightSigStart + 2);
+      ws.mergeCells(sigRow + 7, teacherNameStartCol, sigRow + 7, totalCols);
+      ws.getCell(sigRow + 7, teacherNameStartCol).value = hm.teacherName;
+      ws.getCell(sigRow + 7, teacherNameStartCol).font = { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK };
+      ws.getCell(sigRow + 7, teacherNameStartCol).alignment = { horizontal: 'center', vertical: 'middle' };
     }
   }
 
