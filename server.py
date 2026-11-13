@@ -587,6 +587,38 @@ def export_to_sqlite(data_dict, db_path):
             status TEXT,
             PRIMARY KEY (record_key, student_id, day_num)
         );
+        CREATE TABLE IF NOT EXISTS class_mgmt_committees (
+            class_name TEXT PRIMARY KEY,
+            academic_year TEXT,
+            location TEXT,
+            principal_name TEXT,
+            khmer_date TEXT,
+            solar_date TEXT,
+            updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS class_mgmt_members (
+            class_name TEXT,
+            member_order INTEGER,
+            member_id INTEGER,
+            role TEXT,
+            position TEXT,
+            name TEXT,
+            gender TEXT,
+            age TEXT,
+            phone TEXT,
+            job TEXT,
+            duty TEXT,
+            img TEXT,
+            PRIMARY KEY (class_name, member_order)
+        );
+        CREATE TABLE IF NOT EXISTS class_mgmt_plans (
+            class_name TEXT,
+            plan_order INTEGER,
+            plan_id INTEGER,
+            title TEXT,
+            months_json TEXT,
+            PRIMARY KEY (class_name, plan_order)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
             key TEXT PRIMARY KEY,
             value TEXT
@@ -709,9 +741,73 @@ def export_to_sqlite(data_dict, db_path):
     if att_rows:
         c.executemany('INSERT OR REPLACE INTO student_attendance VALUES (?,?,?,?)', att_rows)
 
+    mgmt_map = data_dict.get('classMgmtCommittees', {})
+    mgmt_meta_rows = []
+    mgmt_mem_rows = []
+    mgmt_plan_rows = []
+    if isinstance(mgmt_map, dict):
+        for cls_key, rec in mgmt_map.items():
+            if not isinstance(rec, dict):
+                continue
+            cls_name = str(rec.get('className') or cls_key or '')
+            if not cls_name:
+                continue
+            mgmt_meta_rows.append((
+                cls_name,
+                str(rec.get('academicYear', '')),
+                str(rec.get('location', '')),
+                str(rec.get('principalName', '')),
+                str(rec.get('khmerDate', '')),
+                str(rec.get('solarDate', '')),
+                str(rec.get('updatedAt', '')),
+            ))
+            for idx, m in enumerate(rec.get('members') or []):
+                if not isinstance(m, dict):
+                    continue
+                try:
+                    m_id = int(m.get('id')) if m.get('id') is not None else idx
+                except Exception:
+                    m_id = idx
+                mgmt_mem_rows.append((
+                    cls_name,
+                    idx,
+                    m_id,
+                    str(m.get('role', '')),
+                    str(m.get('position', '')),
+                    str(m.get('name', '')),
+                    str(m.get('gender', '')),
+                    str(m.get('age', '')),
+                    str(m.get('phone', '')),
+                    str(m.get('job', '')),
+                    str(m.get('duty', '')),
+                    str(m.get('img', '')),
+                ))
+            for idx, p in enumerate(rec.get('plans') or []):
+                if not isinstance(p, dict):
+                    continue
+                try:
+                    p_id = int(p.get('id')) if p.get('id') is not None else (idx + 1)
+                except Exception:
+                    p_id = idx + 1
+                months_val = p.get('months') if isinstance(p.get('months'), list) else []
+                mgmt_plan_rows.append((
+                    cls_name,
+                    idx,
+                    p_id,
+                    str(p.get('title', '')),
+                    json.dumps(months_val, ensure_ascii=False),
+                ))
+    if mgmt_meta_rows:
+        c.executemany('INSERT OR REPLACE INTO class_mgmt_committees VALUES (?,?,?,?,?,?,?)', mgmt_meta_rows)
+    if mgmt_mem_rows:
+        c.executemany('INSERT OR REPLACE INTO class_mgmt_members VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', mgmt_mem_rows)
+    if mgmt_plan_rows:
+        c.executemany('INSERT OR REPLACE INTO class_mgmt_plans VALUES (?,?,?,?,?)', mgmt_plan_rows)
+
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('full_state', json.dumps(data_dict, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('room_subject_secrets', json.dumps(rss, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
+    c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('class_mgmt_committees', json.dumps(mgmt_map if isinstance(mgmt_map, dict) else {}, ensure_ascii=False)))
     conn.commit()
     conn.close()
 
@@ -921,7 +1017,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 now_ts = time.time()
                 force_backup = isinstance(parsed_json, dict) and bool(parsed_json.pop('_forceBackup', False))
                 last_backup_ts = getattr(ProxyHTTPRequestHandler, '_last_auto_backup_ts', 0.0)
-                if isinstance(parsed_json, dict) and parsed_json.get('students') and (force_backup or (now_ts - last_backup_ts >= 90.0)):
+                if isinstance(parsed_json, dict) and (parsed_json.get('students') or parsed_json.get('classMgmtCommittees')) and (force_backup or (now_ts - last_backup_ts >= 90.0)):
                     ProxyHTTPRequestHandler._last_auto_backup_ts = now_ts
                     ts = time.strftime('%Y%m%d_%H%M%S')
                     backup_file = os.path.join(BACKUP_DIR, f"backup_{ts}.json")

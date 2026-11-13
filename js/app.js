@@ -732,6 +732,7 @@ class ScoreManagementApp {
     this.classSections = this.getDefaultClassSections();
     this.curriculumConfigs = this.getDefaultCurriculumConfigs();
     this.homeroomCommittees = {};
+    this.classMgmtCommittees = {};
     this.homeroomYouthTeacherName = '';
     this.studentAttendance = {};
     this.currentAttendanceMonth = 11;
@@ -1120,6 +1121,7 @@ class ScoreManagementApp {
     }
     this.bookLending = parsed.bookLending || {};
     this.homeroomCommittees = parsed.homeroomCommittees || {};
+    this.classMgmtCommittees = parsed.classMgmtCommittees || {};
     const restoredYouth = parsed.homeroomYouthTeacherName !== undefined
       ? parsed.homeroomYouthTeacherName
       : (this.homeroomCommittees && this.homeroomCommittees.__global && this.homeroomCommittees.__global.youthTeacherName);
@@ -1260,6 +1262,7 @@ class ScoreManagementApp {
       curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
+      classMgmtCommittees: this.classMgmtCommittees || {},
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       studentAttendance: this.studentAttendance || {},
       attendanceShowSundays: this.attendanceShowSundays !== false,
@@ -1343,6 +1346,7 @@ class ScoreManagementApp {
         curriculumConfigs: this.curriculumConfigs || {},
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
+        classMgmtCommittees: this.classMgmtCommittees || {},
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         updatedAt: new Date().toISOString()
@@ -2350,6 +2354,38 @@ class ScoreManagementApp {
           status TEXT,
           PRIMARY KEY (record_key, student_id, day_num)
         );
+        CREATE TABLE IF NOT EXISTS class_mgmt_committees (
+          class_name TEXT PRIMARY KEY,
+          academic_year TEXT,
+          location TEXT,
+          principal_name TEXT,
+          khmer_date TEXT,
+          solar_date TEXT,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS class_mgmt_members (
+          class_name TEXT,
+          member_order INTEGER,
+          member_id INTEGER,
+          role TEXT,
+          position TEXT,
+          name TEXT,
+          gender TEXT,
+          age TEXT,
+          phone TEXT,
+          job TEXT,
+          duty TEXT,
+          img TEXT,
+          PRIMARY KEY (class_name, member_order)
+        );
+        CREATE TABLE IF NOT EXISTS class_mgmt_plans (
+          class_name TEXT,
+          plan_order INTEGER,
+          plan_id INTEGER,
+          title TEXT,
+          months_json TEXT,
+          PRIMARY KEY (class_name, plan_order)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
           key TEXT PRIMARY KEY,
           value TEXT
@@ -2376,7 +2412,7 @@ class ScoreManagementApp {
     try {
       this.createSQLiteTables();
       this.sqliteDb.run('BEGIN TRANSACTION;');
-      this.sqliteDb.run('DELETE FROM students; DELETE FROM subjects; DELETE FROM scores; DELETE FROM exam_arrangements; DELETE FROM room_subject_secrets; DELETE FROM student_attendance_meta; DELETE FROM student_attendance; DELETE FROM app_state;');
+      this.sqliteDb.run('DELETE FROM students; DELETE FROM subjects; DELETE FROM scores; DELETE FROM exam_arrangements; DELETE FROM room_subject_secrets; DELETE FROM student_attendance_meta; DELETE FROM student_attendance; DELETE FROM class_mgmt_committees; DELETE FROM class_mgmt_members; DELETE FROM class_mgmt_plans; DELETE FROM app_state;');
 
       // Insert students safely (ensure no undefined bindings)
       const insertStu = this.sqliteDb.prepare(`INSERT OR REPLACE INTO students VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
@@ -2523,6 +2559,59 @@ class ScoreManagementApp {
         insertAtt.free();
       }
 
+      // Insert Class Management Committee (គ.គ.ថ) meta, dynamic 7+ members, and annual plans into relational SQLite tables
+      const mgmtMap = this.classMgmtCommittees || {};
+      const mgmtEntries = Object.entries(mgmtMap);
+      if (mgmtEntries.length > 0) {
+        const insertMgmtMeta = this.sqliteDb.prepare(`INSERT OR REPLACE INTO class_mgmt_committees VALUES (?, ?, ?, ?, ?, ?, ?);`);
+        const insertMgmtMem = this.sqliteDb.prepare(`INSERT OR REPLACE INTO class_mgmt_members VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
+        const insertMgmtPlan = this.sqliteDb.prepare(`INSERT OR REPLACE INTO class_mgmt_plans VALUES (?, ?, ?, ?, ?);`);
+        mgmtEntries.forEach(([clsKey, rec]) => {
+          if (!rec || typeof rec !== 'object') return;
+          const clsName = String(rec.className || clsKey || '');
+          if (!clsName) return;
+          insertMgmtMeta.run([
+            clsName,
+            String(rec.academicYear || ''),
+            String(rec.location || ''),
+            String(rec.principalName || ''),
+            String(rec.khmerDate || ''),
+            String(rec.solarDate || ''),
+            String(rec.updatedAt || '')
+          ]);
+          (Array.isArray(rec.members) ? rec.members : []).forEach((m, idx) => {
+            if (!m || typeof m !== 'object') return;
+            insertMgmtMem.run([
+              clsName,
+              idx,
+              Number(m.id != null ? m.id : idx),
+              String(m.role || ''),
+              String(m.position || ''),
+              String(m.name || ''),
+              String(m.gender || ''),
+              String(m.age || ''),
+              String(m.phone || ''),
+              String(m.job || ''),
+              String(m.duty || ''),
+              String(m.img || '')
+            ]);
+          });
+          (Array.isArray(rec.plans) ? rec.plans : []).forEach((p, idx) => {
+            if (!p || typeof p !== 'object') return;
+            insertMgmtPlan.run([
+              clsName,
+              idx,
+              Number(p.id != null ? p.id : idx + 1),
+              String(p.title || ''),
+              JSON.stringify(Array.isArray(p.months) ? p.months : [])
+            ]);
+          });
+        });
+        insertMgmtMeta.free();
+        insertMgmtMem.free();
+        insertMgmtPlan.free();
+      }
+
       // Save full lossless state JSON into app_state table inside SQLite (.db)
       const fullStatePayload = {
         students: this.students || [],
@@ -2541,6 +2630,7 @@ class ScoreManagementApp {
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
+        classMgmtCommittees: this.classMgmtCommittees || {},
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         updatedAt: new Date().toISOString()
@@ -2549,6 +2639,7 @@ class ScoreManagementApp {
       insertState.run(['full_state', JSON.stringify(fullStatePayload)]);
       insertState.run(['room_subject_secrets', JSON.stringify(this.roomSubjectSecrets || {})]);
       insertState.run(['student_attendance', JSON.stringify(this.studentAttendance || {})]);
+      insertState.run(['class_mgmt_committees', JSON.stringify(this.classMgmtCommittees || {})]);
       insertState.run(['homeroom_youth_teacher_name', this.getHomeroomYouthTeacherName()]);
       insertState.free();
 
@@ -2677,6 +2768,28 @@ class ScoreManagementApp {
       });
     }
 
+    // Class Management Committees (គ.គ.ថ)
+    sql += `\nCREATE TABLE IF NOT EXISTS class_mgmt_committees (class_name TEXT PRIMARY KEY, academic_year TEXT, location TEXT, principal_name TEXT, khmer_date TEXT, solar_date TEXT, updated_at TEXT);\n`;
+    sql += `CREATE TABLE IF NOT EXISTS class_mgmt_members (class_name TEXT, member_order INTEGER, member_id INTEGER, role TEXT, position TEXT, name TEXT, gender TEXT, age TEXT, phone TEXT, job TEXT, duty TEXT, img TEXT, PRIMARY KEY (class_name, member_order));\n`;
+    sql += `CREATE TABLE IF NOT EXISTS class_mgmt_plans (class_name TEXT, plan_order INTEGER, plan_id INTEGER, title TEXT, months_json TEXT, PRIMARY KEY (class_name, plan_order));\n`;
+    if (this.classMgmtCommittees && typeof this.classMgmtCommittees === 'object') {
+      Object.entries(this.classMgmtCommittees).forEach(([cKey, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        const cName = String(rec.className || cKey || '');
+        if (!cName) return;
+        sql += `INSERT OR REPLACE INTO class_mgmt_committees (class_name, academic_year, location, principal_name, khmer_date, solar_date, updated_at) VALUES ('${esc(cName)}', '${esc(rec.academicYear || '')}', '${esc(rec.location || '')}', '${esc(rec.principalName || '')}', '${esc(rec.khmerDate || '')}', '${esc(rec.solarDate || '')}', '${esc(rec.updatedAt || '')}');\n`;
+        (Array.isArray(rec.members) ? rec.members : []).forEach((m, idx) => {
+          if (!m || typeof m !== 'object') return;
+          sql += `INSERT OR REPLACE INTO class_mgmt_members (class_name, member_order, member_id, role, position, name, gender, age, phone, job, duty, img) VALUES ('${esc(cName)}', ${idx}, ${Number(m.id != null ? m.id : idx)}, '${esc(m.role || '')}', '${esc(m.position || '')}', '${esc(m.name || '')}', '${esc(m.gender || '')}', '${esc(m.age || '')}', '${esc(m.phone || '')}', '${esc(m.job || '')}', '${esc(m.duty || '')}', '${esc(m.img || '')}');\n`;
+        });
+        (Array.isArray(rec.plans) ? rec.plans : []).forEach((p, idx) => {
+          if (!p || typeof p !== 'object') return;
+          const mJson = JSON.stringify(Array.isArray(p.months) ? p.months : []);
+          sql += `INSERT OR REPLACE INTO class_mgmt_plans (class_name, plan_order, plan_id, title, months_json) VALUES ('${esc(cName)}', ${idx}, ${Number(p.id != null ? p.id : idx + 1)}, '${esc(p.title || '')}', '${esc(mJson)}');\n`;
+        });
+      });
+    }
+
     // App state JSON snapshot
     const fullPayload = {
       students: this.students || [],
@@ -2691,6 +2804,7 @@ class ScoreManagementApp {
       examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
       curriculumConfigs: this.curriculumConfigs || {},
       homeroomCommittees: this.homeroomCommittees || {},
+      classMgmtCommittees: this.classMgmtCommittees || {},
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       bookLending: this.bookLending || {},
       studentAttendance: this.studentAttendance || {},
@@ -2699,6 +2813,7 @@ class ScoreManagementApp {
     sql += `\nCREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT);\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('full_state', '${esc(JSON.stringify(fullPayload))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_attendance', '${esc(JSON.stringify(this.studentAttendance || {}))}');\n`;
+    sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('class_mgmt_committees', '${esc(JSON.stringify(this.classMgmtCommittees || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('homeroom_youth_teacher_name', '${esc(this.getHomeroomYouthTeacherName())}');\n`;
 
     sql += `\nCOMMIT;\n`;
@@ -4467,6 +4582,81 @@ class ScoreManagementApp {
     return Object.keys(attObj).length > 0 ? attObj : null;
   }
 
+  readClassMgmtFromSQLiteDb(db) {
+    const mgmtObj = {};
+    try {
+      const metaRes = db.exec(`SELECT class_name, academic_year, location, principal_name, khmer_date, solar_date, updated_at FROM class_mgmt_committees;`);
+      if (metaRes && metaRes.length > 0 && metaRes[0].values) {
+        metaRes[0].values.forEach(([clsName, academicYear, location, principalName, khmerDate, solarDate, updatedAt]) => {
+          if (!clsName) return;
+          mgmtObj[String(clsName)] = {
+            className: String(clsName),
+            academicYear: academicYear || '',
+            location: location || '',
+            principalName: principalName || '',
+            khmerDate: khmerDate || '',
+            solarDate: solarDate || '',
+            updatedAt: updatedAt || '',
+            members: [],
+            plans: []
+          };
+        });
+      }
+      const memRes = db.exec(`SELECT class_name, member_order, member_id, role, position, name, gender, age, phone, job, duty, img FROM class_mgmt_members ORDER BY class_name, member_order ASC;`);
+      if (memRes && memRes.length > 0 && memRes[0].values) {
+        memRes[0].values.forEach(([clsName, memberOrder, memberId, role, position, name, gender, age, phone, job, duty, img]) => {
+          if (!clsName) return;
+          const key = String(clsName);
+          if (!mgmtObj[key]) {
+            mgmtObj[key] = { className: key, members: [], plans: [] };
+          }
+          mgmtObj[key].members.push({
+            id: Number(memberId != null ? memberId : memberOrder),
+            role: role || '',
+            position: position || '',
+            name: name || '',
+            gender: gender || '',
+            age: age || '',
+            phone: phone || '',
+            job: job || '',
+            duty: duty || '',
+            img: img || ''
+          });
+        });
+      }
+      const planRes = db.exec(`SELECT class_name, plan_order, plan_id, title, months_json FROM class_mgmt_plans ORDER BY class_name, plan_order ASC;`);
+      if (planRes && planRes.length > 0 && planRes[0].values) {
+        planRes[0].values.forEach(([clsName, planOrder, planId, title, monthsJson]) => {
+          if (!clsName) return;
+          const key = String(clsName);
+          if (!mgmtObj[key]) {
+            mgmtObj[key] = { className: key, members: [], plans: [] };
+          }
+          let parsedMonths = [];
+          try {
+            const arr = JSON.parse(monthsJson || '[]');
+            if (Array.isArray(arr)) parsedMonths = arr.map(n => Number(n)).filter(n => !Number.isNaN(n));
+          } catch (_) { }
+          mgmtObj[key].plans.push({
+            id: Number(planId != null ? planId : Number(planOrder) + 1),
+            title: title || '',
+            months: parsedMonths
+          });
+        });
+      }
+    } catch (_) { }
+    if (Object.keys(mgmtObj).length === 0) {
+      try {
+        const stRes = db.exec(`SELECT value FROM app_state WHERE key = 'class_mgmt_committees' LIMIT 1;`);
+        if (stRes && stRes.length > 0 && stRes[0].values && stRes[0].values.length > 0) {
+          const parsedMgmt = JSON.parse(stRes[0].values[0][0]);
+          if (parsedMgmt && typeof parsedMgmt === 'object') return parsedMgmt;
+        }
+      } catch (_) { }
+    }
+    return Object.keys(mgmtObj).length > 0 ? mgmtObj : null;
+  }
+
   extractStateFromSQLiteDb(db) {
     // 1. Check if full_state JSON snapshot exists in app_state table
     try {
@@ -4475,10 +4665,14 @@ class ScoreManagementApp {
         const rawJson = stateRes[0].values[0][0];
         if (rawJson) {
           const parsed = JSON.parse(rawJson);
-          if (parsed && Array.isArray(parsed.students) && parsed.students.length > 0) {
+          if (parsed && ((Array.isArray(parsed.students) && parsed.students.length > 0) || (parsed.classMgmtCommittees && Object.keys(parsed.classMgmtCommittees).length > 0))) {
             if (!parsed.studentAttendance || Object.keys(parsed.studentAttendance).length === 0) {
               const att = this.readAttendanceFromSQLiteDb(db);
               if (att) parsed.studentAttendance = att;
+            }
+            if (!parsed.classMgmtCommittees || Object.keys(parsed.classMgmtCommittees).length === 0) {
+              const mgmt = this.readClassMgmtFromSQLiteDb(db);
+              if (mgmt) parsed.classMgmtCommittees = mgmt;
             }
             return parsed;
           }
@@ -4620,6 +4814,11 @@ class ScoreManagementApp {
     const attRecovered = this.readAttendanceFromSQLiteDb(db);
     if (attRecovered) {
       reconstructed.studentAttendance = attRecovered;
+    }
+
+    const mgmtRecovered = this.readClassMgmtFromSQLiteDb(db);
+    if (mgmtRecovered) {
+      reconstructed.classMgmtCommittees = mgmtRecovered;
     }
 
     try {
@@ -7138,10 +7337,10 @@ class ScoreManagementApp {
           {
             key: 'class_mgmt_committee',
             label: 'គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន',
-            desc: 'រចនាសម្ព័ន្ធ និងបញ្ជីរាយនាមគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀនតាមថ្នាក់នីមួយៗ',
+            desc: 'ទំព័រទី១ រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន និងទំព័រទី២ សមាសភាពទាំង ៧ ឬលើសពី ៧ រូប + តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ (អក្សរទំហំ ១១)',
             options: [
-              { v: 'diagram', label: 'ទម្រង់ដ្យាក្រាមរចនាសម្ព័ន្ធ', hint: 'ដ្យាក្រាមរចនាសម្ព័ន្ធគណៈកម្មាធិការតាមគម្រូផ្លូវការ' },
-              { v: 'table', label: 'ទម្រង់បញ្ជីរាយនាម (តារាង)', hint: 'តារាងបញ្ជីរាយនាម ភេទ ថ្ងៃកំណើត តួនាទី និងលេខទូរស័ព្ទ' }
+              { v: 'diagram', label: 'ទម្រង់២ទំព័រ (រចនាសម្ព័ន្ធ + សមាសភាព & ផែនការ)', hint: 'ទំព័រទី១ ដ្យាក្រាមរចនាសម្ព័ន្ធ និងទំព័រទី២ សមាសភាព ៧+ រូប ផែនការប្រចាំឆ្នាំ និងហត្ថលេខា (ទំហំអក្សរ ១១pt)' },
+              { v: 'table', label: 'ទម្រង់បញ្ជីរាយនាម (តារាង)', hint: 'តារាងបញ្ជីរាយនាមសមាសភាពទាំងអស់ (ឈ្មោះ ភេទ អាយុ មុខរបរ តួនាទី និងលេខទូរស័ព្ទ)' }
             ]
           }
         ]
@@ -8698,13 +8897,236 @@ class ScoreManagementApp {
     return out;
   }
 
+  getClassMgmtMonthColumns() {
+    return [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  }
+
+  getClassMgmtDefaultAvatarDataUri() {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 180"><rect width="150" height="180" fill="#f1f5f9"/><circle cx="75" cy="64" r="30" fill="#cbd5e1"/><path d="M22 172c5-38 28-56 53-56s48 18 53 56H22z" fill="#cbd5e1"/><text x="75" y="168" font-family="sans-serif" font-size="11" fill="#64748b" text-anchor="middle">៣×៤</text></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  getDefaultClassMgmtMembers(sample = false) {
+    if (sample) {
+      return [
+        { id: 1, role: 'តំណាងមាតាបិតាសិស្ស', position: 'ប្រធាន', name: 'ហ៊ុន គឹមហេង', gender: 'ប្រុស', age: '៥៤', phone: '012 345 678', job: 'កសិករ', duty: 'ទទួលបន្ទុកមើលការខុសត្រូវប្រតិបត្តិការរួម ក្នុងការធ្វើផែនការ និងអនុវត្តផែនការកែលម្អថ្នាក់រៀន ដើម្បីធានាបានសិស្សរៀនចេះ។', img: '' },
+        { id: 2, role: 'គ្រូបន្ទុកថ្នាក់', position: 'អនុប្រធាន', name: 'ហុង ស៊ីណាត', gender: 'ស្រី', age: '៥៣', phone: '097 888 999', job: 'គ្រូបន្ទុកថ្នាក់', duty: 'ទទួលការងារផែនការ និងរបាយការណ៍កែលម្អថ្នាក់រៀន។', img: '' },
+        { id: 3, role: 'តំណាងមាតាបិតា', position: 'សមាជិក', name: 'ឡុង សុខណេង', gender: 'ស្រី', age: '៤១', phone: '088 777 666', job: 'លក់ដូរ', duty: 'ទទួលការងារហិរញ្ញវត្ថុ និងធនធានសម្រាប់កែលម្អថ្នាក់រៀន។', img: '' },
+        { id: 4, role: 'តំណាងមាតាបិតា', position: 'សមាជិក', name: 'គុច គឹមហុង', gender: 'ស្រី', age: '៣៨', phone: '010 555 444', job: 'កសិករ', duty: 'ទទួលការងារប្រជុំពិភាក្សាតាមដានប្រចាំខែ។', img: '' },
+        { id: 5, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: 'ភុំ ស្រីឡែន', gender: 'ស្រី', age: '១៣', phone: '096 111 222', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលវិន័យរៀបចំថ្នាក់រៀន។', img: '' },
+        { id: 6, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: 'អ៊ុំ មួយហ៊ាង', gender: 'ស្រី', age: '១៣', phone: '097 333 444', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលការជួយសិស្សមកពីគ្រួសារលំបាក និងមានអំពើហិង្សា។', img: '' },
+        { id: 7, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: 'សារឿន ម៉េង', gender: 'ស្រី', age: '១៣', phone: '088 222 111', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលការគ្រប់គ្រងបរិស្ថានថ្នាក់រៀន និងសាលារៀន។', img: '' }
+      ];
+    }
+    return [
+      { id: 1, role: 'តំណាងមាតាបិតាសិស្ស', position: 'ប្រធាន', name: '', gender: 'ប្រុស', age: '', phone: '', job: 'កសិករ', duty: 'ទទួលបន្ទុកមើលការខុសត្រូវប្រតិបត្តិការរួម ក្នុងការធ្វើផែនការ និងអនុវត្តផែនការកែលម្អថ្នាក់រៀន ដើម្បីធានាបានសិស្សរៀនចេះ។', img: '' },
+      { id: 2, role: 'គ្រូបន្ទុកថ្នាក់', position: 'អនុប្រធាន', name: '', gender: 'ស្រី', age: '', phone: '', job: 'គ្រូបន្ទុកថ្នាក់', duty: 'ទទួលការងារផែនការ និងរបាយការណ៍កែលម្អថ្នាក់រៀន។', img: '' },
+      { id: 3, role: 'តំណាងមាតាបិតា', position: 'សមាជិក', name: '', gender: 'ស្រី', age: '', phone: '', job: 'លក់ដូរ', duty: 'ទទួលការងារហិរញ្ញវត្ថុ និងធនធានសម្រាប់កែលម្អថ្នាក់រៀន។', img: '' },
+      { id: 4, role: 'តំណាងមាតាបិតា', position: 'សមាជិក', name: '', gender: 'ស្រី', age: '', phone: '', job: 'កសិករ', duty: 'ទទួលការងារប្រជុំពិភាក្សាតាមដានប្រចាំខែ។', img: '' },
+      { id: 5, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: '', gender: 'ស្រី', age: '', phone: '', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលវិន័យរៀបចំថ្នាក់រៀន។', img: '' },
+      { id: 6, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: '', gender: 'ស្រី', age: '', phone: '', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលការជួយសិស្សមកពីគ្រួសារលំបាក និងសិស្សងាយរងគ្រោះ។', img: '' },
+      { id: 7, role: 'ក្រុមប្រឹក្សាកុមារ/យុវជន', position: 'សមាជិក', name: '', gender: 'ស្រី', age: '', phone: '', job: 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន', duty: 'ទទួលការគ្រប់គ្រងបរិស្ថានថ្នាក់រៀន និងសាលារៀន។', img: '' }
+    ];
+  }
+
+  getDefaultClassMgmtPlans() {
+    return [
+      { id: 1, title: '១. ចូលរួមក្នុងការរៀបចំផែនការផ្ដើមឆ្នាំ', months: [12] },
+      { id: 2, title: '២. ចូលរួមតាមដាន និងគាំទ្រផែនការសិក្សារបស់សិស្ស', months: [12] },
+      { id: 3, title: '៣. ចូលរួមតាមដាន និងគាំទ្រផែនការបង្រៀនរបស់គ្រូ', months: [12] },
+      { id: 4, title: '៤. ចូលរួមតាមដាន និងគាំទ្រការអនុវត្តផែនការកែលម្អថ្នាក់រៀន', months: [2, 5, 9] },
+      { id: 5, title: '៥. ចូលរួមសកម្មភាពកែលម្អថ្នាក់រៀន', months: [1, 7] },
+      { id: 6, title: '៦. ប្រជុំពិភាក្សាតាមដានលទ្ធផលសិក្សារបស់សិស្សប្រចាំខែ', months: [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+      { id: 7, title: '៧. មាតាបិតាមកសង្កេតការណ៍រៀននៅក្នុងថ្នាក់បាន ២ដង/ឆ្នាំ', months: [] }
+    ];
+  }
+
+  getClassMgmtCommitteeRecord(clsName) {
+    const key = String(clsName || '').trim();
+    if (!this.classMgmtCommittees || typeof this.classMgmtCommittees !== 'object') {
+      this.classMgmtCommittees = {};
+    }
+    if (!this.classMgmtCommittees[key] || typeof this.classMgmtCommittees[key] !== 'object') {
+      // Seed Vice Chair (slot 2) from existing homeroom teacher if configured for this class
+      const existingHr = this.homeroomCommittees && this.homeroomCommittees[`${key}__class_branch_committee`];
+      const defaultMembers = this.getDefaultClassMgmtMembers(false);
+      if (existingHr && defaultMembers[1]) {
+        if (existingHr.teacherName) defaultMembers[1].name = String(existingHr.teacherName).trim();
+        if (existingHr.teacherPhone) defaultMembers[1].phone = String(existingHr.teacherPhone).trim();
+      }
+      this.classMgmtCommittees[key] = {
+        className: key,
+        academicYear: this.activeYear || '2026-2027',
+        location: 'ស្រីស្នំ',
+        principalName: '',
+        khmerDate: '',
+        solarDate: '',
+        members: defaultMembers,
+        plans: this.getDefaultClassMgmtPlans(),
+        updatedAt: ''
+      };
+    }
+    const rec = this.classMgmtCommittees[key];
+    rec.className = key;
+    if (!rec.academicYear) rec.academicYear = this.activeYear || '2026-2027';
+    if (rec.location === undefined) rec.location = 'ស្រីស្នំ';
+    if (rec.principalName === undefined) rec.principalName = '';
+    if (!Array.isArray(rec.members) || rec.members.length === 0) {
+      rec.members = this.getDefaultClassMgmtMembers(false);
+    }
+    const defaults = this.getDefaultClassMgmtMembers(false);
+    while (rec.members.length < 7) {
+      rec.members.push({ ...defaults[rec.members.length] });
+    }
+    rec.members = rec.members.map((m, idx) => ({
+      id: m && m.id != null ? m.id : (idx + 1),
+      role: m && m.role !== undefined ? m.role : '',
+      position: m && m.position !== undefined ? m.position : (idx === 0 ? 'ប្រធាន' : (idx === 1 ? 'អនុប្រធាន' : 'សមាជិក')),
+      name: m && m.name !== undefined ? m.name : '',
+      gender: m && m.gender !== undefined ? m.gender : 'ស្រី',
+      age: m && m.age !== undefined ? m.age : '',
+      phone: m && m.phone !== undefined ? m.phone : '',
+      job: m && m.job !== undefined ? m.job : '',
+      duty: m && m.duty !== undefined ? m.duty : '',
+      img: m && m.img !== undefined ? m.img : ''
+    }));
+    if (!Array.isArray(rec.plans) || rec.plans.length === 0) {
+      rec.plans = this.getDefaultClassMgmtPlans();
+    } else {
+      rec.plans = rec.plans.map((p, idx) => ({
+        id: p && p.id != null ? p.id : (idx + 1),
+        title: p && p.title !== undefined ? p.title : '',
+        months: Array.isArray(p && p.months) ? p.months.map(n => Number(n)).filter(n => !Number.isNaN(n)) : []
+      }));
+    }
+    return rec;
+  }
+
+  estimateAgeFromDob(dobStr) {
+    const raw = String(dobStr || '').trim();
+    if (!raw) return '';
+    let year = null;
+    const isoMatch = raw.match(/^(\d{4})[-/]/);
+    const dmyMatch = raw.match(/[-/](\d{4})$/);
+    if (isoMatch) year = parseInt(isoMatch[1], 10);
+    else if (dmyMatch) year = parseInt(dmyMatch[1], 10);
+    if (!year || year < 1940 || year > new Date().getFullYear()) return '';
+    const refYear = (() => {
+      const m = String(this.activeYear || '').match(/(\d{4})/);
+      return m ? parseInt(m[1], 10) : new Date().getFullYear();
+    })();
+    const age = refYear - year;
+    return (age > 0 && age < 99) ? this.toKhmerNum(age) : '';
+  }
+
+  collectClassMgmtInputsFromDom() {
+    const block = document.getElementById('homeroomReportOptionsBlock');
+    if (!block) return;
+    const clsName = block.getAttribute('data-class-name');
+    const itemKey = block.getAttribute('data-item-key');
+    if (!clsName || clsName === 'ALL' || itemKey !== 'class_mgmt_committee') return;
+
+    const rec = this.getClassMgmtCommitteeRecord(clsName);
+    const yearInput = block.querySelector('#cmAcademicYearInput');
+    const locInput = block.querySelector('#cmLocationInput');
+    const prinInput = block.querySelector('#cmPrincipalNameInput');
+    if (yearInput) rec.academicYear = yearInput.value.trim() || this.activeYear || '2026-2027';
+    if (locInput) rec.location = locInput.value.trim();
+    if (prinInput) rec.principalName = prinInput.value.trim();
+
+    block.querySelectorAll('.cm-member-card').forEach(card => {
+      const idx = parseInt(card.getAttribute('data-member-index'), 10);
+      if (Number.isNaN(idx) || !rec.members[idx]) return;
+      const m = rec.members[idx];
+      const v = (sel) => {
+        const el = card.querySelector(sel);
+        return el ? el.value.trim() : undefined;
+      };
+      const nameVal = v('.cm-mem-name');
+      const genderVal = v('.cm-mem-gender');
+      const ageVal = v('.cm-mem-age');
+      const phoneVal = v('.cm-mem-phone');
+      const roleVal = v('.cm-mem-role');
+      const posVal = v('.cm-mem-position');
+      const jobVal = v('.cm-mem-job');
+      const dutyEl = card.querySelector('.cm-mem-duty');
+      if (nameVal !== undefined) m.name = nameVal;
+      if (genderVal !== undefined) m.gender = genderVal;
+      if (ageVal !== undefined) m.age = ageVal;
+      if (phoneVal !== undefined) m.phone = phoneVal;
+      if (roleVal !== undefined) m.role = roleVal;
+      if (posVal !== undefined) m.position = posVal;
+      if (jobVal !== undefined) m.job = jobVal;
+      if (dutyEl) m.duty = dutyEl.value.trim();
+    });
+
+    block.querySelectorAll('.cm-plan-row').forEach(row => {
+      const pIdx = parseInt(row.getAttribute('data-plan-index'), 10);
+      if (Number.isNaN(pIdx) || !rec.plans[pIdx]) return;
+      const titleInput = row.querySelector('.cm-plan-title');
+      if (titleInput) rec.plans[pIdx].title = titleInput.value.trim();
+    });
+    rec.updatedAt = new Date().toISOString();
+  }
+
+  compressClassMgmtPhotoFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) { reject(new Error('No file')); return; }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 150;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, 150, 180);
+          const scale = Math.max(150 / img.width, 180 / img.height);
+          const drawW = img.width * scale;
+          const drawH = img.height * scale;
+          const dx = (150 - drawW) / 2;
+          const dy = (180 - drawH) / 2;
+          ctx.drawImage(img, dx, dy, drawW, drawH);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => reject(new Error('Invalid image'));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error('File read error'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async saveClassMgmtToSQLite() {
+    this.collectClassMgmtInputsFromDom();
+    if (this._saveStateDebounceTimer) {
+      clearTimeout(this._saveStateDebounceTimer);
+      this._saveStateDebounceTimer = null;
+    }
+    if (this._sqliteSyncDebounceTimer) {
+      clearTimeout(this._sqliteSyncDebounceTimer);
+      this._sqliteSyncDebounceTimer = null;
+    }
+    if (!this.sqliteDb && typeof initSqlJs === 'function') {
+      try { await this.initSQLiteEngine(); } catch (_) { }
+    }
+    this.syncToSQLite();
+    await this.persistStateNow({ triggerBackup: true, forceSQLiteBackup: true });
+    this.showToast('បានរក្សាទុកទិន្នន័យ គ.គ.ថ ទៅក្នុង SQLite និងមូលដ្ឋានទិន្នន័យរួចរាល់!', 'success');
+  }
+
   collectHomeroomInputsFromDom() {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
+    const itemKey = block.getAttribute('data-item-key');
+    if (itemKey === 'class_mgmt_committee') {
+      this.collectClassMgmtInputsFromDom();
+      return;
+    }
     const yName = block.querySelector('#homeroomYouthTeacherNameInput');
     if (yName) this.setHomeroomYouthTeacherName(yName.value);
     const clsName = block.getAttribute('data-class-name');
-    const itemKey = block.getAttribute('data-item-key');
     if (!clsName || clsName === 'ALL' || !itemKey) return;
 
     const rec = this.getHomeroomCommitteeRecord(clsName, itemKey);
@@ -9001,6 +9423,35 @@ class ScoreManagementApp {
     const title = isMgmt
       ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
       : 'រចនាសម្ព័ន្ធគណៈកម្មាធិការសាខាថ្នាក់';
+    if (isMgmt) {
+      const rec = this.getClassMgmtCommitteeRecord(clsName && clsName !== 'ALL' ? clsName : '......');
+      const templateData = {
+        filters: { ...(this.getReportFilters() || {}), classVal: clsName || '', showDate: true, showPrincipal: true, signTeacher: true },
+        title,
+        isHomeroomCommittee: true,
+        isClassMgmtCommittee: true,
+        isDiagram: true,
+        mgmtData: {
+          academicYear: rec.academicYear || this.activeYear || '2026-2027',
+          location: rec.location || 'ស្រីស្នំ',
+          principalName: rec.principalName || '',
+          members: this.getDefaultClassMgmtMembers(false),
+          plans: this.getDefaultClassMgmtPlans()
+        },
+        homeroomMeta: {
+          className: clsName && clsName !== 'ALL' ? clsName : '......',
+          teacherName: '',
+          teacherPhone: '',
+          classTotal: 0,
+          classFemale: 0,
+          memberTotal: 7,
+          memberFemale: 0,
+          itemKey
+        }
+      };
+      this.exportHomeroomWord(true, templateData);
+      return;
+    }
     const blankSubBranches = this.getHomeroomDefaultSubBranches(6).map(sb => ({
       label: sb.label,
       leaderName: '',
@@ -9036,7 +9487,246 @@ class ScoreManagementApp {
     this.exportHomeroomWord(true, templateData);
   }
 
+  buildClassMgmtWordHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const hm = data.homeroomMeta || {};
+    const mgmt = data.mgmtData || {};
+    const f = data.filters || {};
+    const dividerUri = this.getKhmerHeaderDivider();
+    const logoInfo = this.getHomeroomCouncilLogo(data);
+    const clsName = hm.className || '......';
+    const yearKh = this.toKhmerNum(mgmt.academicYear || this.activeYear || '2026-2027');
+    const members = Array.isArray(mgmt.members) && mgmt.members.length ? mgmt.members : this.getDefaultClassMgmtMembers(false);
+    const plans = Array.isArray(mgmt.plans) && mgmt.plans.length ? mgmt.plans : this.getDefaultClassMgmtPlans();
+    const monthCols = this.getClassMgmtMonthColumns();
+
+    const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
+    let lunarText = '';
+    try { lunarText = f.showDate !== false ? this.getKhmerLunarDate(signDateVal) : ''; } catch (_) { lunarText = ''; }
+    const locName = String(mgmt.location || 'ស្រីស្នំ').trim() || 'ស្រីស្នំ';
+    const solarText = f.showDate !== false ? this.formatKhmerDocSolarDate(signDateVal, locName) : '';
+    const lunarDisplay = lunarText || 'ថ្ងៃ………………….ខែ…………………ឆ្នាំ………ព.ស…………';
+    const solarDisplay = solarText || `ធ្វើនៅ${locName} ថ្ងៃទី………ខែ…………ឆ្នាំ២០….`;
+
+    const headerWordHtml = `
+      <table style="width:100%; border-collapse:collapse; border:none;">
+        <tr>
+          <td colspan="3" style="border:none; text-align:center; padding-bottom:2pt;">
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:12pt; line-height:1.4;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:10.5pt; line-height:1.4;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${dividerUri ? `<div style="margin-top:2pt;"><img src="${dividerUri}" width="150" height="12" /></div>` : ''}
+          </td>
+        </tr>
+        <tr>
+          <td style="border:none; width:56%; text-align:left; vertical-align:top; padding-top:2pt;">
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.45;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.45; padding-left:28pt;">វិទ្យាល័យ ២៨ មករា</div>
+            ${dividerUri ? `<div style="padding-left:28pt; margin-top:2pt;"><img src="${dividerUri}" width="120" height="10" /></div>` : ''}
+          </td>
+          <td style="border:none; width:14%;"></td>
+          <td style="border:none; width:30%; text-align:right; vertical-align:top;">
+            ${logoInfo ? `<img src="${logoInfo.dataUri}" width="84" height="72" />` : ''}
+          </td>
+        </tr>
+      </table>
+    `;
+
+    let bodyContent = '';
+    if (!data.isDiagram) {
+      const tableHtml = this.buildReportTableHtml(data);
+      const stopLine = hm.memberTotal > 0
+        ? `បានបញ្ឈប់ត្រឹមលេខរៀងទី ${esc(this.toKhmerNum(hm.memberTotal))} ស្រី ${esc(this.toKhmerNum(hm.memberFemale))} នាក់`
+        : `បានបញ្ឈប់ត្រឹមលេខរៀងទី............ស្រី.............`;
+      bodyContent = `
+        ${headerWordHtml}
+        <div style="text-align:center; margin:8pt 0;">
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:12pt;">${esc(data.title)}</div>
+          <div style="font-size:10pt; margin-top:2pt;">${esc(data.subtitle || '')}</div>
+        </div>
+        ${tableHtml}
+        <div style="font-size:10pt; margin:10pt 0 12pt; text-align:left;">${stopLine}</div>
+        <table style="width:100%; border-collapse:collapse; border:none; text-align:center; font-size:10.5pt;">
+          <tr>
+            <td style="border:none; width:46%; vertical-align:top;">
+              <div style="font-weight:bold;">បានឃើញ និងអនុម័ត</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; color:#1e3a8a;">នាយកសាលា</div>
+              <div style="height:44pt;"></div>
+              ${mgmt.principalName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif;">${esc(mgmt.principalName)}</div>` : ''}
+            </td>
+            <td style="border:none; width:8%;"></td>
+            <td style="border:none; width:46%; vertical-align:top;">
+              <div>${esc(lunarDisplay)}</div>
+              <div>${esc(solarDisplay)}</div>
+              <div style="font-family:'Khmer OS Muol Light','Moul',serif; color:#1e3a8a;">ប្រធានគណៈកម្មាធិការថ្នាក់រៀន</div>
+              <div style="height:40pt;"></div>
+              ${members[0] && members[0].name ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif;">${esc(members[0].name)}</div>` : ''}
+            </td>
+          </tr>
+        </table>
+      `;
+    } else {
+      const makeWordCard = (m, tint = '#f8fafc') => {
+        if (!m) return '';
+        const hasRasterPhoto = m.img && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(m.img);
+        const photoHtml = hasRasterPhoto
+          ? `<img src="${m.img}" width="64" height="76" style="border:1pt solid #93c5fd;" />`
+          : `<div style="width:64px; height:76px; line-height:76px; border:1pt solid #cbd5e1; background:#f1f5f9; color:#64748b; font-size:8pt; margin:0 auto; text-align:center;">រូប ៣×៤</div>`;
+        const phoneRow = String(m.phone || '').trim()
+          ? `<div style="font-size:8.2pt; color:#334155; margin-top:2pt;">&#9742; ${esc(m.phone)}</div>`
+          : '';
+        return `
+          <div style="border:1.5pt solid #1e3a8a; background:${tint}; padding:4pt 3pt; text-align:center; width:108pt; margin:0 auto;">
+            <div style="font-size:8.2pt; font-weight:bold; color:#1e3a8a; margin-bottom:2pt;">${esc(m.role || 'សមាជិក')}</div>
+            <div style="margin:2pt 0;">${photoHtml}</div>
+            <div style="font-size:8.8pt; font-weight:bold; color:#0f172a; margin-top:2pt;">${esc(m.name || '................')}</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:8.5pt; color:#dc2626; margin-top:1pt;">${esc(m.position || 'សមាជិក')}</div>
+            ${phoneRow}
+          </div>
+        `;
+      };
+
+      const topMem = members[0];
+      const midMem = members[1];
+      const botMems = members.slice(2);
+      const botRows = [];
+      for (let i = 0; i < botMems.length; i += 5) {
+        botRows.push(botMems.slice(i, i + 5));
+      }
+      const botTablesHtml = botRows.map(rowArr => `
+        <table style="width:100%; border-collapse:collapse; border:none; margin-top:8pt;">
+          <tr>
+            ${rowArr.map(m => `<td style="border:none; width:${Math.floor(100 / Math.max(1, rowArr.length))}%; vertical-align:top; text-align:center; padding:2pt;">${makeWordCard(m, '#ffffff')}</td>`).join('')}
+          </tr>
+        </table>
+      `).join('');
+
+      const dossierRowsHtml = members.map((m, idx) => `
+        <div style="border-bottom:1pt dashed #cbd5e1; padding:4pt 0; margin-bottom:4pt; font-size:11pt; line-height:1.55;">
+          <div style="font-size:11pt; color:#0f172a;">
+            <strong>${esc(this.toKhmerNum(idx + 1))}. ឈ្មោះ៖ ${esc(m.name || '................')}</strong>
+            &nbsp;&nbsp; ភេទ៖ ${esc(m.gender || '...')}
+            &nbsp;&nbsp; អាយុ៖ ${m.age ? esc(this.toKhmerNum(m.age)) + ' ឆ្នាំ' : '...... ឆ្នាំ'}
+            ${m.phone ? `&nbsp;&nbsp; លេខទូរស័ព្ទ៖ ${esc(m.phone)}` : ''}
+          </div>
+          <div style="font-size:11pt; padding-left:14pt; color:#1e293b;">
+            <span style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81;">ជា${esc(m.position || 'សមាជិក')}</span>${m.role ? ` (${esc(m.role)})` : ''}៖ ${esc(m.duty || '')}
+          </div>
+          <div style="font-size:11pt; padding-left:14pt; color:#334155;">
+            <strong>មុខរបរបច្ចុប្បន្ន៖</strong> ${esc(m.job || '................')}
+          </div>
+        </div>
+      `).join('');
+
+      const planRowsHtml = plans.map(p => {
+        const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
+        const tds = monthCols.map(m => {
+          const checked = mSet.has(m);
+          return `<td style="border:1pt solid #4c1d95; text-align:center; padding:3pt 1pt; font-size:11pt; font-weight:bold; ${checked ? 'background:#dbeafe; color:#1d4ed8;' : ''}">${checked ? '✓' : ''}</td>`;
+        }).join('');
+        return `
+          <tr>
+            <td style="border:1pt solid #4c1d95; padding:4pt 5pt; text-align:left; font-size:11pt;">${esc(p.title || '')}</td>
+            ${tds}
+          </tr>
+        `;
+      }).join('');
+
+      bodyContent = `
+        <!-- PAGE 1: ORG CHART -->
+        ${headerWordHtml}
+        <div style="text-align:center; margin:6pt 0 10pt;">
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:13pt; color:#1e3a8a; line-height:1.45;">
+            គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
+          </div>
+          <div style="font-size:10pt; font-weight:bold; color:#1e40af; margin-top:2pt;">
+            ឆ្នាំសិក្សា ${esc(yearKh)}${hm.classTotal > 0 ? ` &nbsp;|&nbsp; សិស្សសរុប ${esc(this.toKhmerNum(hm.classTotal))} នាក់ (ស្រី ${esc(this.toKhmerNum(hm.classFemale))} នាក់)` : ''}
+          </div>
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a; text-decoration:underline; margin-top:3pt;">
+            រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន
+          </div>
+        </div>
+        <div style="text-align:center; margin-bottom:4pt;">
+          ${makeWordCard(topMem, '#eff6ff')}
+          <div style="font-size:12pt; color:#1d4ed8; font-weight:bold; line-height:1.1;">&#8595;</div>
+          ${makeWordCard(midMem, '#f0fdf4')}
+          <div style="font-size:12pt; color:#1d4ed8; font-weight:bold; line-height:1.1;">&#8595;</div>
+        </div>
+        ${botTablesHtml}
+
+        <br clear="all" style="page-break-before: always;" />
+
+        <!-- PAGE 2: MEMBERS & ANNUAL PLAN (11pt) -->
+        <div style="font-size:11pt; font-family:'Khmer OS Siemreap','Siemreap',sans-serif;">
+          <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; border-bottom:1.5pt solid #4c1d95; padding-bottom:4pt; margin-bottom:8pt;">
+            សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប មាន៖
+          </div>
+          ${dossierRowsHtml}
+
+          <div style="margin-top:12pt;">
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#312e81; text-align:center; margin-bottom:6pt;">
+              តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ
+            </div>
+            <table style="width:100%; border-collapse:collapse; font-size:11pt;">
+              <thead>
+                <tr style="background:#f5f3ff; color:#2e1065;">
+                  <th rowspan="2" style="border:1pt solid #4c1d95; padding:4pt 6pt; text-align:left; font-size:11pt; width:54%;">សកម្មភាព</th>
+                  <th colspan="11" style="border:1pt solid #4c1d95; padding:3pt; text-align:center; font-size:11pt;">កាលបរិច្ឆេទ (ខែ)</th>
+                </tr>
+                <tr style="background:#ede9fe; color:#312e81;">
+                  ${monthCols.map(m => `<th style="border:1pt solid #4c1d95; padding:2pt; text-align:center; font-size:11pt;">${esc(this.toKhmerNum(m))}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${planRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; border:none; margin-top:16pt; text-align:center; font-size:11pt;">
+            <tr>
+              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.55;">
+                <div style="font-weight:bold; font-size:11pt;">បានឃើញ និងអនុម័ត</div>
+                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">គណៈកម្មាធិការគ្រប់គ្រងសាលារៀន</div>
+                <div style="font-weight:bold; font-size:11pt;">នាយកសាលា</div>
+                <div style="height:48pt;"></div>
+                ${mgmt.principalName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">${esc(mgmt.principalName)}</div>` : ''}
+              </td>
+              <td style="border:none; width:4%;"></td>
+              <td style="border:none; width:48%; vertical-align:top; font-size:11pt; line-height:1.55;">
+                <div style="font-size:11pt;">${esc(lunarDisplay)}</div>
+                <div style="font-size:11pt;">${esc(solarDisplay)}</div>
+                <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">ប្រធានគណៈកម្មាធិការថ្នាក់រៀន</div>
+                <div style="height:44pt;"></div>
+                ${members[0] && members[0].name ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; color:#1e3a8a;">${esc(members[0].name)}</div>` : ''}
+              </td>
+            </tr>
+          </table>
+        </div>
+      `;
+    }
+
+    return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40" lang="km">
+<head>
+  <meta charset="UTF-8">
+  <title>${esc(data.title)}</title>
+  <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+  <style>
+    @page WordSection1 { size: 21cm 29.7cm; margin: 1.1cm 1.1cm 1.1cm 1.1cm; mso-header-margin: 0.4cm; mso-footer-margin: 0.4cm; }
+    div.WordSection1 { page: WordSection1; }
+    body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000000; }
+  </style>
+</head>
+<body>
+  <div class="WordSection1">${bodyContent}</div>
+</body>
+</html>`;
+  }
+
   buildHomeroomWordHtml(data) {
+    if (data && data.isClassMgmtCommittee) {
+      return this.buildClassMgmtWordHtml(data);
+    }
     const esc = v => this.escapeReportHtml(v);
     const hm = data.homeroomMeta || {};
     const dd = data.diagramData || {};
@@ -9368,6 +10058,481 @@ class ScoreManagementApp {
     this.showToast(`បានទាញយកឯកសារ Word (${fileName}) ជោគជ័យ!`, 'success');
   }
 
+  renderClassMgmtCommitteeView(block, clsName) {
+    if (!block || !clsName) return;
+    const esc = v => this.escapeReportHtml(v);
+    const rec = this.getClassMgmtCommitteeRecord(clsName);
+    const classStudents = this.getHomeroomClassStudents(clsName);
+    const femaleCount = classStudents.filter(s => s.gender === 'ស្រី').length;
+    const monthCols = this.getClassMgmtMonthColumns();
+    const defaultAvatar = this.getClassMgmtDefaultAvatarDataUri();
+
+    const studentOptsHtml = (selectedName = '') => {
+      const opts = ['<option value="">-- ជ្រើសពីសិស្សក្នុងថ្នាក់ (ជំនួយបំពេញ) --</option>'];
+      classStudents.forEach(s => {
+        const sid = String(s.id || '').trim();
+        if (!sid) return;
+        const gLabel = s.gender === 'ស្រី' ? 'ស្រី' : 'ប្រុស';
+        const isSel = selectedName && String(s.khmerName || '').trim() === selectedName.trim();
+        opts.push(`<option value="${esc(sid)}"${isSel ? ' selected' : ''}>${esc(s.khmerName)} (${esc(gLabel)})</option>`);
+      });
+      return opts.join('');
+    };
+
+    const getTierBadge = (idx, pos) => {
+      if (idx === 0) return { bg: '#fef2f2', bd: '#fecaca', fg: '#991b1b', label: 'កំពូល (ប្រធាន)' };
+      if (idx === 1) return { bg: '#eff6ff', bd: '#bfdbfe', fg: '#1e40af', label: 'កណ្តាល (អនុប្រធាន)' };
+      return { bg: '#f8fafc', bd: '#cbd5e1', fg: '#334155', label: `កម្រិតទី៣ (${pos || 'សមាជិក'})` };
+    };
+
+    const memberCardsHtml = rec.members.map((m, idx) => {
+      const tier = getTierBadge(idx, m.position);
+      const photoSrc = m.img || defaultAvatar;
+      return `
+        <div class="cm-member-card" data-member-index="${idx}" style="border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 0.7rem; background: #ffffff; box-shadow: 0 1px 3px rgba(15,23,42,0.04);">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.55rem; padding-bottom: 0.45rem; border-bottom: 1px dashed #e2e8f0; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; background: #1e3a8a; color: #fff; font-weight: 700; font-size: 0.78rem; padding: 0.18rem 0.55rem; border-radius: 999px;">ទី ${esc(this.toKhmerNum(idx + 1))}</span>
+              <span style="background: ${tier.bg}; border: 1px solid ${tier.bd}; color: ${tier.fg}; font-size: 0.74rem; font-weight: 700; padding: 0.14rem 0.5rem; border-radius: 6px;">${esc(tier.label)}</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+              ${classStudents.length > 0 ? `<select class="form-input cm-stu-picker" data-member-index="${idx}" style="width: 195px; padding: 0.25rem 0.4rem; font-size: 0.76rem;" title="ជ្រើសរើសសិស្សដើម្បីបំពេញឈ្មោះ ភេទ អាយុ និងទូរស័ព្ទស្វ័យប្រវត្តិ">${studentOptsHtml(m.name)}</select>` : ''}
+              ${idx >= 7 ? `<button type="button" class="btn-cm-remove-member" data-member-index="${idx}" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 6px; padding: 0.22rem 0.5rem; font-size: 0.75rem; font-weight: 700; cursor: pointer;" title="លុបសមាសភាពនេះ">✕ លុប</button>` : ''}
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+            <div style="flex-shrink: 0; width: 78px; text-align: center;">
+              <div style="width: 74px; height: 90px; border: 1.5px solid #93c5fd; border-radius: 7px; overflow: hidden; background: #f8fafc; margin: 0 auto 0.3rem;">
+                <img class="cm-photo-preview" src="${photoSrc}" alt="Photo" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+              </div>
+              <label style="display: inline-block; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 5px; padding: 0.16rem 0.42rem; font-size: 0.7rem; font-weight: 600; cursor: pointer;">
+                📷 ប្តូររូប
+                <input type="file" accept="image/*" class="cm-photo-input" data-member-index="${idx}" style="display: none;">
+              </label>
+              ${m.img ? `<button type="button" class="btn-cm-clear-photo" data-member-index="${idx}" style="display: block; margin: 0.2rem auto 0; background: none; border: none; color: #b91c1c; font-size: 0.68rem; cursor: pointer; text-decoration: underline;">ដករូប</button>` : ''}
+            </div>
+
+            <div style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.45rem;">
+              <div>
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">គោត្តនាម និងនាម</label>
+                <input type="text" class="form-input cm-mem-name" value="${esc(m.name)}" placeholder="បញ្ចូលឈ្មោះ..." style="width: 100%; padding: 0.34rem 0.45rem; font-size: 0.82rem;">
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 0.9fr; gap: 0.35rem;">
+                <div>
+                  <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">ភេទ</label>
+                  <select class="form-input cm-mem-gender" style="width: 100%; padding: 0.34rem 0.35rem; font-size: 0.82rem;">
+                    <option value="ប្រុស"${m.gender === 'ប្រុស' ? ' selected' : ''}>ប្រុស</option>
+                    <option value="ស្រី"${m.gender === 'ស្រី' ? ' selected' : ''}>ស្រី</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">អាយុ</label>
+                  <input type="text" class="form-input cm-mem-age" value="${esc(m.age)}" placeholder="ឧ. ១៣" style="width: 100%; padding: 0.34rem 0.4rem; font-size: 0.82rem;">
+                </div>
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">លេខទូរស័ព្ទ</label>
+                <input type="text" class="form-input cm-mem-phone" value="${esc(m.phone)}" placeholder="ឧ. 012 345 678" style="width: 100%; padding: 0.34rem 0.45rem; font-size: 0.82rem;">
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">ក្រុមតំណាង (លើកាត)</label>
+                <input type="text" class="form-input cm-mem-role" value="${esc(m.role)}" placeholder="ឧ. តំណាងមាតាបិតា" style="width: 100%; padding: 0.34rem 0.45rem; font-size: 0.82rem;">
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #b91c1c; margin-bottom: 0.16rem;">តួនាទី (គ.គ.ថ)</label>
+                <select class="form-input cm-mem-position" style="width: 100%; padding: 0.34rem 0.4rem; font-size: 0.82rem;">
+                  <option value="ប្រធាន"${m.position === 'ប្រធាន' ? ' selected' : ''}>ប្រធាន</option>
+                  <option value="អនុប្រធាន"${m.position === 'អនុប្រធាន' ? ' selected' : ''}>អនុប្រធាន</option>
+                  <option value="សមាជិក"${m.position !== 'ប្រធាន' && m.position !== 'អនុប្រធាន' ? ' selected' : ''}>សមាជិក</option>
+                </select>
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">មុខរបរបច្ចុប្បន្ន</label>
+                <input type="text" class="form-input cm-mem-job" value="${esc(m.job)}" placeholder="ឧ. កសិករ / គ្រូបន្ទុកថ្នាក់" style="width: 100%; padding: 0.34rem 0.45rem; font-size: 0.82rem;">
+              </div>
+              <div style="grid-column: 1 / -1;">
+                <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #1e293b; margin-bottom: 0.16rem;">ភារកិច្ចទទួលបន្ទុក</label>
+                <textarea class="form-input cm-mem-duty" rows="2" placeholder="បរិយាយភារកិច្ច..." style="width: 100%; padding: 0.34rem 0.45rem; font-size: 0.82rem; resize: vertical;">${esc(m.duty)}</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const planRowsHtml = rec.plans.map((p, pIdx) => {
+      const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
+      const monthCells = monthCols.map(mNum => {
+        const checked = mSet.has(mNum);
+        return `
+          <td class="cm-plan-month-cell" data-plan-index="${pIdx}" data-month="${mNum}"
+              style="border: 1px solid #cbd5e1; text-align: center; cursor: pointer; user-select: none; padding: 0.3rem 0.15rem; font-weight: 700; background: ${checked ? '#dbeafe' : '#ffffff'}; color: ${checked ? '#1d4ed8' : '#94a3b8'};"
+              title="ចុចដើម្បីធីក ឬដកធីកខែទី ${esc(this.toKhmerNum(mNum))}">
+            ${checked ? '✓' : ''}
+          </td>
+        `;
+      }).join('');
+      return `
+        <tr class="cm-plan-row" data-plan-index="${pIdx}">
+          <td style="border: 1px solid #cbd5e1; padding: 0.25rem 0.35rem;">
+            <div style="display: flex; align-items: center; gap: 0.3rem;">
+              <input type="text" class="form-input cm-plan-title" value="${esc(p.title)}" style="flex: 1; padding: 0.28rem 0.4rem; font-size: 0.82rem;">
+              ${rec.plans.length > 1 ? `<button type="button" class="btn-cm-remove-plan" data-plan-index="${pIdx}" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 5px; padding: 0.18rem 0.42rem; font-size: 0.72rem; cursor: pointer;" title="លុបសកម្មភាព">✕</button>` : ''}
+            </div>
+          </td>
+          ${monthCells}
+        </tr>
+      `;
+    }).join('');
+
+    block.innerHTML = `
+      <div style="border: 1px solid #bfdbfe; border-radius: 12px; padding: 1rem; background: #f8fafc;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem;">
+          <div>
+            <div style="font-weight: 700; color: #1e3a8a; font-size: 0.98rem;">
+              គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន (គ.គ.ថ) — ថ្នាក់ទី «${esc(clsName)}»
+            </div>
+            <div style="font-size: 0.8rem; color: #475569; margin-top: 0.15rem;">
+              សមាសភាព៖ <strong>${esc(this.toKhmerNum(rec.members.length))} រូប</strong> • សិស្សក្នុងថ្នាក់៖ <strong>${esc(this.toKhmerNum(classStudents.length))} នាក់</strong> (ស្រី ${esc(this.toKhmerNum(femaleCount))} នាក់) • ទំព័រទី២ អក្សរទំហំ <strong>១១pt</strong>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+            <button type="button" id="btnCmAddMember" class="btn btn-sm" style="background: #4f46e5; color: #fff; font-weight: 600;">
+              ➕ បន្ថែមសមាសភាព (៧+ រូប)
+            </button>
+            <button type="button" id="btnCmAutoStudents" class="btn btn-sm" style="background: #0d9488; color: #fff; font-weight: 600;">
+              ⚡ ទាញសិស្សចូល (ក្រុមប្រឹក្សាយុវជន)
+            </button>
+            <button type="button" id="btnCmFillSample" class="btn btn-sm" style="background: #f59e0b; color: #fff; font-weight: 600;">
+              ✨ បំពេញទិន្នន័យគម្រូ
+            </button>
+            <button type="button" id="btnCmDownloadWord" class="btn btn-sm" style="background: #2563eb; color: #fff; font-weight: 600;">
+              📝 ទាញយក Word
+            </button>
+            <button type="button" id="btnCmPreview" class="btn btn-sm" style="background: #fff; color: #1e293b; border: 1px solid #cbd5e1; font-weight: 600;">
+              👁 មើលជាមុន (២ ទំព័រ)
+            </button>
+            <button type="button" id="btnCmSaveSQLite" class="btn btn-sm" style="background: #1d4ed8; color: #fff; font-weight: 700;">
+              💾 រក្សាទុក (SQLite)
+            </button>
+            <button type="button" id="btnCmClearAll" class="btn btn-sm" style="background: #fff; color: #b91c1c; border: 1px solid #fecaca;">
+              🗑 សម្អាតឈ្មោះ
+            </button>
+          </div>
+        </div>
+
+        <!-- Document Header & Signatures Metadata -->
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem; margin-bottom: 0.85rem;">
+          <div style="font-weight: 700; font-size: 0.84rem; color: #1e3a8a; margin-bottom: 0.5rem;">ព័ត៌មានទូទៅ និងហត្ថលេខា (ទំព័រទី១ & ទំព័រទី២)</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.65rem;">
+            <div>
+              <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #334155; margin-bottom: 0.2rem;">ឆ្នាំសិក្សា</label>
+              <input type="text" id="cmAcademicYearInput" class="form-input" value="${esc(rec.academicYear)}" placeholder="ឧ. 2026-2027" style="width: 100%; padding: 0.36rem 0.5rem; font-size: 0.84rem;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #334155; margin-bottom: 0.2rem;">ទីតាំងធ្វើឯកសារ (ទំព័រទី២)</label>
+              <input type="text" id="cmLocationInput" class="form-input" value="${esc(rec.location)}" placeholder="ឧ. ស្រីស្នំ" style="width: 100%; padding: 0.36rem 0.5rem; font-size: 0.84rem;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 0.76rem; font-weight: 600; color: #334155; margin-bottom: 0.2rem;">ឈ្មោះនាយកសាលា (ដាក់ក្រោមហត្ថលេខា)</label>
+              <input type="text" id="cmPrincipalNameInput" class="form-input" value="${esc(rec.principalName)}" placeholder="ទុកទំនេរ បើមិនបង្ហាញឈ្មោះ..." style="width: 100%; padding: 0.36rem 0.5rem; font-size: 0.84rem;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Members List (7 or >7 members) -->
+        <div style="margin-bottom: 0.9rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.45rem;">
+            <span style="font-weight: 700; font-size: 0.86rem; color: #1e3a8a;">សមាសភាពទាំង ${esc(this.toKhmerNum(rec.members.length))} រូប (រចនាសម្ព័ន្ធទំព័រទី១ និងព័ត៌មានលម្អិតទំព័រទី២)</span>
+            <span style="font-size: 0.76rem; color: #64748b;">ទំហំរូបថត ៣×៤ (បង្ហាញលើទំព័រទី១)</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0.65rem;">
+            ${memberCardsHtml}
+          </div>
+        </div>
+
+        <!-- Annual Action Plan Table Editor -->
+        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.75rem;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <div>
+              <span style="font-weight: 700; font-size: 0.86rem; color: #4c1d95;">តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ (ទំព័រទី២)</span>
+              <span style="font-size: 0.76rem; color: #64748b; margin-left: 0.4rem;">(ចុចលើប្រអប់ខែ ១២..១០ ដើម្បីធីក ✓)</span>
+            </div>
+            <button type="button" id="btnCmAddPlan" class="btn btn-sm" style="background: #7c3aed; color: #fff; font-weight: 600;">
+              + បន្ថែមសកម្មភាព
+            </button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 680px;">
+              <thead>
+                <tr style="background: #f5f3ff; color: #4c1d95;">
+                  <th rowspan="2" style="border: 1px solid #cbd5e1; padding: 0.4rem 0.5rem; text-align: left; width: 48%;">សកម្មភាព</th>
+                  <th colspan="11" style="border: 1px solid #cbd5e1; padding: 0.25rem; text-align: center;">កាលបរិច្ឆេទ (ខែ)</th>
+                </tr>
+                <tr style="background: #ede9fe; color: #4c1d95;">
+                  ${monthCols.map(m => `<th style="border: 1px solid #cbd5e1; padding: 0.25rem 0.2rem; text-align: center; width: 34px;">${esc(this.toKhmerNum(m))}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${planRowsHtml}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const bindLiveInput = () => {
+      this.collectClassMgmtInputsFromDom();
+      this.saveState(false);
+      this.refreshPreviewIfOpen();
+    };
+
+    block.querySelectorAll('.cm-mem-name, .cm-mem-age, .cm-mem-phone, .cm-mem-role, .cm-mem-job, .cm-mem-duty, .cm-plan-title, #cmAcademicYearInput, #cmLocationInput, #cmPrincipalNameInput').forEach(el => {
+      el.addEventListener('input', bindLiveInput);
+    });
+    block.querySelectorAll('.cm-mem-gender, .cm-mem-position').forEach(el => {
+      el.addEventListener('change', () => {
+        bindLiveInput();
+        this.renderClassMgmtCommitteeView(block, clsName);
+      });
+    });
+
+    block.querySelectorAll('.cm-stu-picker').forEach(sel => {
+      sel.addEventListener('change', () => {
+        const idx = parseInt(sel.getAttribute('data-member-index'), 10);
+        const sid = sel.value;
+        if (Number.isNaN(idx) || !sid) return;
+        this.collectClassMgmtInputsFromDom();
+        const stu = classStudents.find(s => String(s.id || '').trim() === sid);
+        if (!stu || !rec.members[idx]) return;
+        rec.members[idx].name = String(stu.khmerName || '').trim();
+        rec.members[idx].gender = stu.gender === 'ស្រី' ? 'ស្រី' : 'ប្រុស';
+        const ageEst = this.estimateAgeFromDob(stu.dob);
+        if (ageEst) rec.members[idx].age = ageEst;
+        if (stu.phone) rec.members[idx].phone = String(stu.phone).trim();
+        if (!rec.members[idx].job || /កសិករ|លក់ដូរ/.test(rec.members[idx].job)) {
+          rec.members[idx].job = 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន';
+        }
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(false);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    });
+
+    block.querySelectorAll('.cm-photo-input').forEach(input => {
+      input.addEventListener('change', async () => {
+        const idx = parseInt(input.getAttribute('data-member-index'), 10);
+        const file = input.files && input.files[0];
+        if (Number.isNaN(idx) || !file || !rec.members[idx]) return;
+        try {
+          this.collectClassMgmtInputsFromDom();
+          const dataUri = await this.compressClassMgmtPhotoFile(file);
+          rec.members[idx].img = dataUri;
+          rec.updatedAt = new Date().toISOString();
+          this.saveState(true);
+          this.renderClassMgmtCommitteeView(block, clsName);
+          this.refreshPreviewIfOpen();
+          this.showToast('បានផ្ទុករូបភាពសមាសភាពជោគជ័យ!', 'success');
+        } catch (err) {
+          this.showToast('មិនអាចផ្ទុករូបភាពនេះបានទេ!', 'error');
+        }
+      });
+    });
+
+    block.querySelectorAll('.btn-cm-clear-photo').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-member-index'), 10);
+        if (Number.isNaN(idx) || !rec.members[idx]) return;
+        this.collectClassMgmtInputsFromDom();
+        rec.members[idx].img = '';
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    });
+
+    block.querySelectorAll('.btn-cm-remove-member').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-member-index'), 10);
+        if (Number.isNaN(idx) || idx < 7) return;
+        this.collectClassMgmtInputsFromDom();
+        rec.members.splice(idx, 1);
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    });
+
+    block.querySelectorAll('.cm-plan-month-cell').forEach(td => {
+      td.addEventListener('click', () => {
+        const pIdx = parseInt(td.getAttribute('data-plan-index'), 10);
+        const mNum = parseInt(td.getAttribute('data-month'), 10);
+        if (Number.isNaN(pIdx) || Number.isNaN(mNum) || !rec.plans[pIdx]) return;
+        this.collectClassMgmtInputsFromDom();
+        const cur = Array.isArray(rec.plans[pIdx].months) ? rec.plans[pIdx].months : [];
+        if (cur.includes(mNum)) {
+          rec.plans[pIdx].months = cur.filter(x => x !== mNum);
+        } else {
+          rec.plans[pIdx].months = [...cur, mNum];
+        }
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(false);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    });
+
+    block.querySelectorAll('.btn-cm-remove-plan').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pIdx = parseInt(btn.getAttribute('data-plan-index'), 10);
+        if (Number.isNaN(pIdx) || rec.plans.length <= 1) return;
+        this.collectClassMgmtInputsFromDom();
+        rec.plans.splice(pIdx, 1);
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    });
+
+    const addMemBtn = block.querySelector('#btnCmAddMember');
+    if (addMemBtn) {
+      addMemBtn.addEventListener('click', () => {
+        this.collectClassMgmtInputsFromDom();
+        const nextNum = rec.members.length + 1;
+        rec.members.push({
+          id: nextNum,
+          role: 'តំណាងមាតាបិតា ឬ ក្រុមប្រឹក្សាកុមារ/យុវជន',
+          position: 'សមាជិក',
+          name: '',
+          gender: 'ស្រី',
+          age: '',
+          phone: '',
+          job: '',
+          duty: 'ចូលរួមសកម្មភាពគាំទ្រ និងកែលម្អថ្នាក់រៀន។',
+          img: ''
+        });
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    }
+
+    const addPlanBtn = block.querySelector('#btnCmAddPlan');
+    if (addPlanBtn) {
+      addPlanBtn.addEventListener('click', () => {
+        this.collectClassMgmtInputsFromDom();
+        const nextIdx = rec.plans.length + 1;
+        rec.plans.push({
+          id: nextIdx,
+          title: `${this.toKhmerNum(nextIdx)}. សកម្មភាពបន្ថែម...`,
+          months: []
+        });
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+      });
+    }
+
+    const autoStuBtn = block.querySelector('#btnCmAutoStudents');
+    if (autoStuBtn) {
+      autoStuBtn.addEventListener('click', () => {
+        if (!classStudents.length) {
+          this.showToast('ថ្នាក់នេះមិនទាន់មានទិន្នន័យសិស្សទេ!', 'warning');
+          return;
+        }
+        this.collectClassMgmtInputsFromDom();
+        const hrRec = this.homeroomCommittees && this.homeroomCommittees[`${clsName}__class_branch_committee`];
+        if (hrRec && rec.members[1]) {
+          if (hrRec.teacherName) rec.members[1].name = String(hrRec.teacherName).trim();
+          if (hrRec.teacherPhone) rec.members[1].phone = String(hrRec.teacherPhone).trim();
+        }
+        const preferredIds = [hrRec && hrRec.presidentId, hrRec && hrRec.vicePresident1Id, hrRec && hrRec.vicePresident2Id].filter(Boolean);
+        const pickedList = [];
+        preferredIds.forEach(pid => {
+          const found = classStudents.find(s => String(s.id || '').trim() === String(pid).trim());
+          if (found && !pickedList.includes(found)) pickedList.push(found);
+        });
+        classStudents.forEach(s => {
+          if (pickedList.length < 3 && !pickedList.includes(s)) pickedList.push(s);
+        });
+        [4, 5, 6].forEach((mIdx, k) => {
+          const stu = pickedList[k];
+          if (!stu || !rec.members[mIdx]) return;
+          rec.members[mIdx].name = String(stu.khmerName || '').trim();
+          rec.members[mIdx].gender = stu.gender === 'ស្រី' ? 'ស្រី' : 'ប្រុស';
+          const ageEst = this.estimateAgeFromDob(stu.dob);
+          if (ageEst) rec.members[mIdx].age = ageEst;
+          if (stu.phone) rec.members[mIdx].phone = String(stu.phone).trim();
+          rec.members[mIdx].job = 'ក្រុមប្រឹក្សាកុមារ/យុវជនថ្នាក់រៀន';
+        });
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+        this.showToast('បានទាញឈ្មោះសិស្សបំពេញក្រុមប្រឹក្សាកុមារ/យុវជន និងគ្រូបន្ទុកថ្នាក់រួចរាល់!', 'success');
+      });
+    }
+
+    const fillSampleBtn = block.querySelector('#btnCmFillSample');
+    if (fillSampleBtn) {
+      fillSampleBtn.addEventListener('click', () => {
+        this.collectClassMgmtInputsFromDom();
+        rec.members = this.getDefaultClassMgmtMembers(true);
+        rec.plans = this.getDefaultClassMgmtPlans();
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+        this.showToast('បានបំពេញទិន្នន័យគម្រូទាំង ៧ រូបជោគជ័យ!', 'success');
+      });
+    }
+
+    const clearBtn = block.querySelector('#btnCmClearAll');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        rec.members = this.getDefaultClassMgmtMembers(false);
+        rec.plans = this.getDefaultClassMgmtPlans();
+        rec.principalName = '';
+        rec.updatedAt = new Date().toISOString();
+        this.saveState(true);
+        this.renderClassMgmtCommitteeView(block, clsName);
+        this.refreshPreviewIfOpen();
+        this.showToast('បានសម្អាតឈ្មោះ គ.គ.ថ សម្រាប់ថ្នាក់នេះ!', 'info');
+      });
+    }
+
+    const saveBtn = block.querySelector('#btnCmSaveSQLite');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        await this.saveClassMgmtToSQLite();
+      });
+    }
+
+    const previewBtn = block.querySelector('#btnCmPreview');
+    if (previewBtn) {
+      previewBtn.addEventListener('click', () => {
+        this.collectClassMgmtInputsFromDom();
+        this.previewReport();
+      });
+    }
+
+    const wordBtn = block.querySelector('#btnCmDownloadWord');
+    if (wordBtn) {
+      wordBtn.addEventListener('click', () => {
+        this.collectClassMgmtInputsFromDom();
+        this.exportHomeroomWord(true);
+      });
+    }
+  }
+
   renderHomeroomCommitteeView() {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
@@ -9397,6 +10562,11 @@ class ScoreManagementApp {
 
     block.setAttribute('data-class-name', clsName);
     block.setAttribute('data-item-key', itemKey);
+
+    if (itemKey === 'class_mgmt_committee') {
+      this.renderClassMgmtCommitteeView(block, clsName);
+      return;
+    }
 
     const rec = this.getHomeroomCommitteeRecord(clsName, itemKey);
     const classStudents = this.getHomeroomClassStudents(clsName);
@@ -12429,7 +13599,98 @@ class ScoreManagementApp {
     return data;
   }
 
+  buildClassMgmtCommitteeReportData(f, option = 'diagram') {
+    let clsName = (f && f.classVal && f.classVal !== 'ALL') ? String(f.classVal).trim() : '';
+    if (!clsName) {
+      const classSel = document.getElementById('reportClassSelect');
+      if (classSel && classSel.options.length > 1) {
+        clsName = classSel.options[1].value;
+      }
+    }
+
+    const isDiagram = option !== 'table';
+    const title = isDiagram
+      ? 'រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន'
+      : 'បញ្ជីរាយនាម គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន';
+    const columns = ['ល.រ', 'គោត្តនាម និងនាម', 'ភេទ', 'អាយុ', 'មុខរបរ', 'តួនាទី (គ.គ.ថ)', 'ក្រុមតំណាង', 'លេខទូរស័ព្ទ', 'ភារកិច្ច'];
+
+    if (!clsName) {
+      const defaultMembers = this.getDefaultClassMgmtMembers(false);
+      return {
+        filters: f,
+        title,
+        subtitle: 'មិនទាន់បានជ្រើសរើសថ្នាក់',
+        columns,
+        rows: [],
+        isHomeroomCommittee: true,
+        isClassMgmtCommittee: true,
+        isDiagram,
+        mgmtData: {
+          academicYear: this.activeYear || '2026-2027',
+          location: 'ស្រីស្នំ',
+          principalName: '',
+          members: defaultMembers,
+          plans: this.getDefaultClassMgmtPlans()
+        },
+        homeroomMeta: { className: '', teacherName: '', teacherPhone: '', classTotal: 0, classFemale: 0, memberTotal: 0, memberFemale: 0, itemKey: 'class_mgmt_committee' }
+      };
+    }
+
+    const rec = this.getClassMgmtCommitteeRecord(clsName);
+    const classStudents = this.getHomeroomClassStudents(clsName);
+    const classFemale = classStudents.filter(s => s.gender === 'ស្រី').length;
+    const members = (Array.isArray(rec.members) && rec.members.length ? rec.members : this.getDefaultClassMgmtMembers(false))
+      .map((m, idx) => ({ ...m, id: m.id != null ? m.id : (idx + 1) }));
+    const plans = Array.isArray(rec.plans) && rec.plans.length ? rec.plans : this.getDefaultClassMgmtPlans();
+    const memberFemale = members.filter(m => m.gender === 'ស្រី').length;
+    const viceMem = members[1] || {};
+    const yearKh = this.toKhmerNum(rec.academicYear || this.activeYear || '2026-2027');
+
+    const rows = members.map((m, idx) => [
+      this.toKhmerNum(idx + 1),
+      m.name || '',
+      m.gender || '',
+      m.age ? `${this.toKhmerNum(m.age)} ឆ្នាំ` : '',
+      m.job || '',
+      m.position || '',
+      m.role || '',
+      m.phone || '',
+      m.duty || ''
+    ]);
+
+    return {
+      filters: f,
+      title,
+      subtitle: `ថ្នាក់ទី «${clsName}» (${yearKh})`,
+      columns,
+      rows,
+      isHomeroomCommittee: true,
+      isClassMgmtCommittee: true,
+      isDiagram,
+      mgmtData: {
+        academicYear: rec.academicYear || this.activeYear || '2026-2027',
+        location: rec.location || 'ស្រីស្នំ',
+        principalName: rec.principalName || '',
+        members,
+        plans
+      },
+      homeroomMeta: {
+        className: clsName,
+        teacherName: viceMem.name || '',
+        teacherPhone: viceMem.phone || '',
+        classTotal: classStudents.length,
+        classFemale,
+        memberTotal: members.length,
+        memberFemale,
+        itemKey: 'class_mgmt_committee'
+      }
+    };
+  }
+
   buildHomeroomCommitteeReportData(f, itemKey = 'class_branch_committee', option = 'diagram') {
+    if (itemKey === 'class_mgmt_committee') {
+      return this.buildClassMgmtCommitteeReportData(f, option);
+    }
     let clsName = (f && f.classVal && f.classVal !== 'ALL') ? String(f.classVal).trim() : '';
     if (!clsName) {
       const classSel = document.getElementById('reportClassSelect');
@@ -12580,7 +13841,272 @@ class ScoreManagementApp {
     });
   }
 
+  buildClassMgmtDocumentHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const hm = data.homeroomMeta || {};
+    const mgmt = data.mgmtData || {};
+    const f = data.filters || {};
+    const logoInfo = this.getHomeroomCouncilLogo(data);
+    const clsName = hm.className || '......';
+    const yearKh = this.toKhmerNum(mgmt.academicYear || this.activeYear || '2026-2027');
+    const members = Array.isArray(mgmt.members) && mgmt.members.length ? mgmt.members : this.getDefaultClassMgmtMembers(false);
+    const plans = Array.isArray(mgmt.plans) && mgmt.plans.length ? mgmt.plans : this.getDefaultClassMgmtPlans();
+    const monthCols = this.getClassMgmtMonthColumns();
+    const defaultAvatar = this.getClassMgmtDefaultAvatarDataUri();
+
+    const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
+    let lunarText = '';
+    try { lunarText = f.showDate !== false ? this.getKhmerLunarDate(signDateVal) : ''; } catch (_) { lunarText = ''; }
+    const locName = String(mgmt.location || 'ស្រីស្នំ').trim() || 'ស្រីស្នំ';
+    const solarText = f.showDate !== false ? this.formatKhmerDocSolarDate(signDateVal, locName) : '';
+    const lunarDisplay = lunarText || 'ថ្ងៃ………………….ខែ…………………ឆ្នាំ………ព.ស…………';
+    const solarDisplay = solarText || `ធ្វើនៅ${locName} ថ្ងៃទី………ខែ…………ឆ្នាំ២០….`;
+
+    const isCompact = members.length > 7;
+    const photoW = isCompact ? 56 : 74;
+    const photoH = isCompact ? 68 : 88;
+    const cardPad = isCompact ? '5px 4px' : '6px 5px';
+
+    const phoneSvg = `<svg viewBox="0 0 24 24" width="10" height="10" fill="#1d4ed8" aria-hidden="true" style="display:inline-block; vertical-align:middle; flex-shrink:0;"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>`;
+
+    const makeCard = (m, tint = '#ffffff', widthPx = 126) => {
+      if (!m) return '';
+      const photoSrc = m.img || defaultAvatar;
+      const phoneStr = String(m.phone || '').trim();
+      const phoneLine = phoneStr
+        ? `<div style="font-size: 7.8pt; color: #334155; font-weight: 600; margin-top: 2px; display: flex; align-items: center; justify-content: center; gap: 3px;">${phoneSvg}<span>${esc(phoneStr)}</span></div>`
+        : '';
+      return `
+        <div style="width: ${widthPx}px; max-width: 100%; border: 1.5px solid #1e3a8a; border-radius: 7px; padding: ${cardPad}; background: ${tint}; text-align: center; box-sizing: border-box; box-shadow: 0 1px 3px rgba(30,58,138,0.08); margin: 0 auto;">
+          <div style="font-size: 7.8pt; font-weight: 700; color: #1e3a8a; line-height: 1.25; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${esc(m.role || 'សមាជិក')}</div>
+          <div style="width: ${photoW}px; height: ${photoH}px; margin: 0 auto 3px; border-radius: 5px; overflow: hidden; border: 1px solid #bfdbfe; background: #f8fafc;">
+            <img src="${photoSrc}" alt="${esc(m.name || 'Photo')}" style="width: 100%; height: 100%; object-fit: cover; display: block;">
+          </div>
+          <div style="font-size: 8.5pt; font-weight: 700; color: #0f172a; line-height: 1.25; word-break: break-word;">${esc(m.name || '................')}</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 8pt; color: #dc2626; line-height: 1.3; margin-top: 1px;">${esc(m.position || 'សមាជិក')}</div>
+          ${phoneLine}
+        </div>
+      `;
+    };
+
+    const singleDropSvg = (h = 20) => `
+      <div style="display: flex; justify-content: center; line-height: 0; margin: 0 auto;">
+        <svg viewBox="0 0 16 ${h}" width="16" height="${h}" style="display: block;">
+          <line x1="8" y1="0" x2="8" y2="${h - 6}" stroke="#1d4ed8" stroke-width="2"/>
+          <polygon points="3,${h - 7} 13,${h - 7} 8,${h}" fill="#1d4ed8"/>
+        </svg>
+      </div>
+    `;
+
+    const makeRowConnectorSvg = (colCount, h = 28) => {
+      if (colCount <= 1) return singleDropSvg(h);
+      const firstX = ((0.5 / colCount) * 1000).toFixed(1);
+      const lastX = (((colCount - 0.5) / colCount) * 1000).toFixed(1);
+      const drops = Array.from({ length: colCount }, (_, i) => {
+        const cx = ((i + 0.5) / colCount) * 1000;
+        return `
+          <line x1="${cx.toFixed(1)}" y1="12" x2="${cx.toFixed(1)}" y2="${h - 6}" stroke="#1d4ed8" stroke-width="2"/>
+          <polygon points="${(cx - 5).toFixed(1)},${h - 7} ${(cx + 5).toFixed(1)},${h - 7} ${cx.toFixed(1)},${h}" fill="#1d4ed8"/>
+        `;
+      }).join('');
+      return `
+        <div style="width: ${(colCount / 5) * 100}%; margin: 0 auto; line-height: 0;">
+          <svg viewBox="0 0 1000 ${h}" preserveAspectRatio="none" style="width: 100%; height: ${h}px; display: block;">
+            <line x1="500" y1="0" x2="500" y2="12" stroke="#1d4ed8" stroke-width="2"/>
+            <line x1="${firstX}" y1="12" x2="${lastX}" y2="12" stroke="#1d4ed8" stroke-width="2"/>
+            ${drops}
+          </svg>
+        </div>
+      `;
+    };
+
+    const topMem = members[0];
+    const midMem = members[1];
+    const botMems = members.slice(2);
+    const botChunks = [];
+    for (let i = 0; i < botMems.length; i += 5) {
+      botChunks.push(botMems.slice(i, i + 5));
+    }
+
+    const botRowsHtml = botChunks.map((rowArr, rIdx) => {
+      const mCount = rowArr.length;
+      const conn = makeRowConnectorSvg(mCount, isCompact ? 22 : 28);
+      const gridWidthPct = (mCount / 5) * 100;
+      return `
+        <div style="${rIdx > 0 ? 'margin-top: 4px;' : ''}">
+          ${conn}
+          <div style="width: ${gridWidthPct}%; margin: 0 auto; display: grid; grid-template-columns: repeat(${mCount}, minmax(0, 1fr)); gap: 6px; align-items: stretch;">
+            ${rowArr.map(m => makeCard(m, '#ffffff', 132)).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const dossierListHtml = members.map((m, idx) => `
+      <div style="border-bottom: 1px dashed #cbd5e1; border-left: 3px solid #4338ca; padding: 5px 8px; margin-bottom: 6px; background: #fafafe; page-break-inside: avoid; font-size: 11pt; line-height: 1.55;">
+        <div style="color: #0f172a; font-size: 11pt;">
+          <strong style="color: #1e3a8a;">${esc(this.toKhmerNum(idx + 1))}. ឈ្មោះ៖ ${esc(m.name || '................')}</strong>
+          <span style="margin-left: 10px;">ភេទ៖ ${esc(m.gender || '...')}</span>
+          <span style="margin-left: 10px;">អាយុ៖ ${m.age ? `${esc(this.toKhmerNum(m.age))} ឆ្នាំ` : '...... ឆ្នាំ'}</span>
+          ${m.phone ? `<span style="margin-left: 10px; color: #312e81; font-weight: 600;">លេខទូរស័ព្ទ៖ ${esc(m.phone)}</span>` : ''}
+        </div>
+        <div style="padding-left: 14px; color: #1e293b; font-size: 11pt; margin-top: 1px;">
+          <span style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81;">ជា${esc(m.position || 'សមាជិក')}</span>${m.role ? ` (${esc(m.role)})` : ''}៖ ${esc(m.duty || '')}
+        </div>
+        <div style="padding-left: 14px; color: #334155; font-size: 11pt;">
+          <strong>មុខរបរបច្ចុប្បន្ន៖</strong> ${esc(m.job || '................')}
+        </div>
+      </div>
+    `).join('');
+
+    const planRowsHtml = plans.map(p => {
+      const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
+      const monthTds = monthCols.map(m => {
+        const checked = mSet.has(m);
+        return `<td style="border: 1px solid #4c1d95; padding: 3px 2px; text-align: center; font-size: 11pt; font-weight: 700; ${checked ? 'background: #dbeafe; color: #1d4ed8;' : 'color: #0f172a;'}">${checked ? '✓' : ''}</td>`;
+      }).join('');
+      return `
+        <tr style="page-break-inside: avoid;">
+          <td style="border: 1px solid #4c1d95; padding: 4px 6px; text-align: left; font-size: 11pt; color: #0f172a;">${esc(p.title || '')}</td>
+          ${monthTds}
+        </tr>
+      `;
+    }).join('');
+
+    return `
+      <style>
+        .mgmt-page-break {
+          margin: 20px 0 18px;
+          border-top: 2px dashed #94a3b8;
+          text-align: center;
+          position: relative;
+        }
+        .mgmt-page-badge {
+          display: inline-block;
+          background: #ede9fe;
+          color: #4c1d95;
+          font-size: 8.5pt;
+          font-weight: 700;
+          padding: 2px 10px;
+          border-radius: 999px;
+          border: 1px solid #c4b5fd;
+          transform: translateY(-50%);
+        }
+        .class-mgmt-page2, .class-mgmt-page2 * {
+          box-sizing: border-box;
+        }
+        @media print {
+          .mgmt-page-break {
+            border: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 0 !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .mgmt-page-badge { display: none !important; }
+        }
+      </style>
+
+      <div class="class-mgmt-doc" style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000; width: 100%;">
+        <!-- ==================== PAGE 1: ORG CHART STRUCTURE ==================== -->
+        <div class="cm-page-1">
+          <div style="text-align: center; margin-bottom: ${isCompact ? '2px' : '4px'};">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 13pt; line-height: 1.45;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; line-height: 1.45;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            <div style="line-height: 1; margin-top: 2px;">
+              <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 12px; width: auto; max-width: 165px; object-fit: contain;" alt="divider">
+            </div>
+          </div>
+
+          <div style="position: relative; margin-bottom: ${isCompact ? '4px' : '6px'};">
+            <div style="display: inline-block; text-align: center;">
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45; text-align: left;">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 9.8pt; line-height: 1.45;">វិទ្យាល័យ ២៨ មករា</div>
+              <div style="line-height: 1; margin-top: 1px;">
+                <img class="doc-divider-img" src="${this.getKhmerHeaderDivider()}" style="height: 10px; width: auto; max-width: 130px; object-fit: contain;" alt="divider">
+              </div>
+            </div>
+            ${logoInfo ? `<div style="position: absolute; top: 0; right: 4px; text-align: right; pointer-events: none;"><img class="homeroom-council-logo" src="${logoInfo.dataUri}" alt="${esc(logoInfo.fileName)}" style="height: ${isCompact ? Math.round((logoInfo.previewHeight || 116) * 0.8) : (logoInfo.previewHeight || 116)}px; width: auto; object-fit: contain; display: block;"></div>` : ''}
+          </div>
+
+          <div style="text-align: center; margin-bottom: ${isCompact ? '6px' : '10px'};">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: ${isCompact ? '12.5pt' : '13.5pt'}; color: #1e3a8a; line-height: 1.45;">
+              គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${esc(clsName)}»
+            </div>
+            <div style="font-size: 9.8pt; font-weight: 700; color: #1e40af; margin-top: 1px;">
+              ឆ្នាំសិក្សា ${esc(yearKh)}${hm.classTotal > 0 ? ` &nbsp;|&nbsp; សិស្សសរុប ${esc(this.toKhmerNum(hm.classTotal))} នាក់ (ស្រី ${esc(this.toKhmerNum(hm.classFemale))} នាក់)` : ''}
+            </div>
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; text-decoration: underline; text-underline-offset: 4px; margin-top: 3px;">
+              រចនាសម្ព័ន្ធគណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន
+            </div>
+          </div>
+
+          <div style="width: 100%; margin: 0 auto;">
+            ${makeCard(topMem, '#eff6ff', isCompact ? 124 : 136)}
+            ${singleDropSvg(isCompact ? 16 : 22)}
+            ${makeCard(midMem, '#f0fdf4', isCompact ? 124 : 136)}
+            ${botRowsHtml}
+          </div>
+        </div>
+
+        <div class="mgmt-page-break"><span class="mgmt-page-badge">ទំព័រទី២ — សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប និងផែនការសកម្មភាព (អក្សរទំហំ ១១pt)</span></div>
+
+        <!-- ==================== PAGE 2: 7+ MEMBERS & ANNUAL PLAN (11pt) ==================== -->
+        <div class="class-mgmt-page2" style="font-size: 11pt; line-height: 1.55; color: #0f172a;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; border-bottom: 1.5px solid #4c1d95; padding-bottom: 4px; margin-bottom: 8px;">
+            សមាសភាពទាំង ${esc(this.toKhmerNum(members.length))} រូប មាន៖
+          </div>
+
+          <div style="margin-bottom: 12px;">
+            ${dossierListHtml}
+          </div>
+
+          <div style="margin-top: 12px; page-break-inside: avoid;">
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #312e81; text-align: center; margin-bottom: 6px;">
+              តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ
+            </div>
+            <table class="cm-plan-table" style="width: 100%; border-collapse: collapse; border: 1px solid #4c1d95; font-size: 11pt;">
+              <thead>
+                <tr style="background: #f5f3ff; color: #2e1065;">
+                  <th rowspan="2" style="border: 1px solid #4c1d95; padding: 5px 6px; text-align: left; font-size: 11pt; width: 54%;">សកម្មភាព</th>
+                  <th colspan="11" style="border: 1px solid #4c1d95; padding: 3px; text-align: center; font-size: 11pt;">កាលបរិច្ឆេទ (ខែ)</th>
+                </tr>
+                <tr style="background: #ede9fe; color: #312e81;">
+                  ${monthCols.map(m => `<th style="border: 1px solid #4c1d95; padding: 3px 2px; text-align: center; font-size: 11pt; width: 28px;">${esc(this.toKhmerNum(m))}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>
+                ${planRowsHtml}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 16px; page-break-inside: avoid; font-size: 11pt; line-height: 1.55; text-align: center;">
+            <div style="width: 48%;">
+              <div style="font-weight: 700; font-size: 11pt;">បានឃើញ និងអនុម័ត</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; margin-top: 2px;">គណៈកម្មាធិការគ្រប់គ្រងសាលារៀន</div>
+              <div style="font-weight: 700; font-size: 11pt; margin-top: 2px;">នាយកសាលា</div>
+              <div style="height: 48px;"></div>
+              ${mgmt.principalName ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a;">${esc(mgmt.principalName)}</div>` : ''}
+            </div>
+            <div style="width: 48%;">
+              <div style="font-size: 11pt; white-space: nowrap;">${esc(lunarDisplay)}</div>
+              <div style="font-size: 11pt; white-space: nowrap;">${esc(solarDisplay)}</div>
+              <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a; margin-top: 2px;">ប្រធានគណៈកម្មាធិការថ្នាក់រៀន</div>
+              <div style="height: 44px;"></div>
+              ${topMem && topMem.name ? `<div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt; color: #1e3a8a;">${esc(topMem.name)}</div>` : ''}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   buildHomeroomDiagramHtml(data) {
+    if (data && data.isClassMgmtCommittee) {
+      return this.buildClassMgmtDocumentHtml(data);
+    }
     const esc = v => this.escapeReportHtml(v);
     const dd = data.diagramData || {};
     const hm = data.homeroomMeta || {};
@@ -13625,6 +15151,9 @@ class ScoreManagementApp {
   }
 
   buildHomeroomCommitteeFooterHtml(data) {
+    if (data && data.isClassMgmtCommittee && data.isDiagram) {
+      return '';
+    }
     const f = data.filters || {};
     const hm = data.homeroomMeta || {};
     const youthNameVal = String(hm.youthTeacherName !== undefined ? hm.youthTeacherName : this.getHomeroomYouthTeacherName()).trim();
@@ -13882,6 +15411,8 @@ class ScoreManagementApp {
         .att-print-table tr { page-break-inside: avoid; break-inside: avoid; }
         @media print {
           .att-page-sep { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
+          .mgmt-page-break { border: none !important; margin: 0 !important; padding: 0 !important; height: 0 !important; page-break-after: always !important; break-after: page !important; }
+          .mgmt-page-badge { display: none !important; }
         }
         body { font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', sans-serif; color: #000; margin: 0; font-size: 10pt; }
         .moul { font-family: 'Khmer OS Muol Light', 'Moul', serif; }
@@ -14517,12 +16048,16 @@ class ScoreManagementApp {
     const usedNames = new Set();
     for (const clsName of targetClasses) {
       const clsData = this.buildHomeroomCommitteeReportData({ ...f, classVal: clsName }, itemKey, option);
-      const sheetName = sanitizeSheetName(clsName, usedNames);
-      const ws = wb.addWorksheet(sheetName, { views: [{ showGridLines: !isDiagram }] });
-      if (isDiagram) {
-        this.populateHomeroomDiagramWorksheet(wb, ws, clsData, dividerImgId);
+      if (isMgmt && isDiagram) {
+        this.populateClassMgmtDiagramWorksheets(wb, clsData, dividerImgId, sanitizeSheetName, usedNames, targetClasses.length > 1 ? clsName : '');
       } else {
-        this.populateHomeroomCommitteeWorksheet(wb, ws, clsData, dividerImgId);
+        const sheetName = sanitizeSheetName(clsName, usedNames);
+        const ws = wb.addWorksheet(sheetName, { views: [{ showGridLines: !isDiagram }] });
+        if (isDiagram) {
+          this.populateHomeroomDiagramWorksheet(wb, ws, clsData, dividerImgId);
+        } else {
+          this.populateHomeroomCommitteeWorksheet(wb, ws, clsData, dividerImgId);
+        }
       }
     }
 
@@ -14540,6 +16075,195 @@ class ScoreManagementApp {
     }, 250);
 
     this.showToast(`បាននាំចេញ ${baseName} (${targetClasses.join(', ')}) ជា Excel ដោយរក្សាទម្រង់ដើមជោគជ័យ!`, 'success');
+  }
+
+  populateClassMgmtDiagramWorksheets(wb, data, dividerImgId, sanitizeSheetName, usedNames, prefixCls = '') {
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const hm = data.homeroomMeta || {};
+    const mgmt = data.mgmtData || {};
+    const f = data.filters || {};
+    const members = Array.isArray(mgmt.members) && mgmt.members.length ? mgmt.members : this.getDefaultClassMgmtMembers(false);
+    const plans = Array.isArray(mgmt.plans) && mgmt.plans.length ? mgmt.plans : this.getDefaultClassMgmtPlans();
+    const monthCols = this.getClassMgmtMonthColumns();
+    const clsName = hm.className || '......';
+    const yearKh = this.toKhmerNum(mgmt.academicYear || this.activeYear || '2026-2027');
+
+    const sheet1Name = sanitizeSheetName(prefixCls ? `${prefixCls}_រចនា` : 'រចនាសម្ព័ន្ធ គ.គ.ថ', usedNames);
+    const ws1 = wb.addWorksheet(sheet1Name, { views: [{ showGridLines: false }] });
+    ws1.columns = Array.from({ length: 10 }, () => ({ width: 12 }));
+    ws1.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+    ws1.mergeCells('A1:J1');
+    ws1.getCell('A1').value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    ws1.getCell('A1').font = { name: FONT_MUOL, size: 12 };
+    ws1.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws1.mergeCells('A2:J2');
+    ws1.getCell('A2').value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    ws1.getCell('A2').font = { name: FONT_MUOL, size: 11 };
+    ws1.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws1.mergeCells('A3:E3');
+    ws1.getCell('A3').value = 'មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប';
+    ws1.getCell('A3').font = { name: FONT_MUOL, size: 10 };
+    ws1.mergeCells('A4:E4');
+    ws1.getCell('A4').value = 'វិទ្យាល័យ ២៨ មករា';
+    ws1.getCell('A4').font = { name: FONT_MUOL, size: 10 };
+    ws1.getCell('A4').alignment = { horizontal: 'center' };
+
+    ws1.mergeCells('A5:J5');
+    ws1.getCell('A5').value = `គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${clsName}» — ឆ្នាំសិក្សា ${yearKh}`;
+    ws1.getCell('A5').font = { name: FONT_MUOL, size: 12, color: { argb: 'FF1E3A8A' } };
+    ws1.getCell('A5').alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const thinBox = { style: 'thin', color: { argb: 'FF1E3A8A' } };
+    const fillCard = (c1, r, m, bgArgb) => {
+      ws1.mergeCells(r, c1, r + 3, c1 + 1);
+      const cell = ws1.getCell(r, c1);
+      const phonePart = m.phone ? `\n${m.phone}` : '';
+      cell.value = `${m.role || ''}\n${m.name || '................'}\n(${m.position || 'សមាជិក'})${phonePart}`;
+      cell.font = { name: FONT_SIEMREAP, size: 10, bold: true };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgArgb } };
+      cell.border = { top: thinBox, left: thinBox, bottom: thinBox, right: thinBox };
+      ws1.getRow(r).height = 20;
+      ws1.getRow(r + 1).height = 20;
+      ws1.getRow(r + 2).height = 20;
+      ws1.getRow(r + 3).height = 20;
+    };
+
+    if (members[0]) fillCard(5, 7, members[0], 'FFEFF6FF');
+    if (members[1]) fillCard(5, 12, members[1], 'FFF0FDF4');
+    const botMems = members.slice(2);
+    for (let i = 0; i < botMems.length; i += 5) {
+      const rowOffset = 17 + Math.floor(i / 5) * 5;
+      const chunk = botMems.slice(i, i + 5);
+      chunk.forEach((m, j) => {
+        fillCard(1 + j * 2, rowOffset, m, 'FFFFFFFF');
+      });
+    }
+
+    // Sheet 2: Page 2 Dossiers + Annual Action Plan + Signatures at 11pt
+    const sheet2Name = sanitizeSheetName(prefixCls ? `${prefixCls}_សមាសភាព` : 'សមាសភាព និងផែនការ', usedNames);
+    const ws2 = wb.addWorksheet(sheet2Name, { views: [{ showGridLines: true }] });
+    ws2.columns = [
+      { width: 8 },
+      { width: 24 },
+      { width: 9 },
+      { width: 10 },
+      { width: 18 },
+      { width: 14 },
+      { width: 18 },
+      { width: 32 },
+      { width: 6 },
+      { width: 6 },
+      { width: 6 },
+      { width: 6 },
+      { width: 6 }
+    ];
+    ws2.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+
+    ws2.mergeCells('A1:M1');
+    ws2.getCell('A1').value = `សមាសភាពទាំង ${this.toKhmerNum(members.length)} រូប — គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន ថ្នាក់ទី «${clsName}» (${yearKh})`;
+    ws2.getCell('A1').font = { name: FONT_MUOL, size: 11, color: { argb: 'FF312E81' } };
+
+    const headers2 = ['ល.រ', 'ឈ្មោះ', 'ភេទ', 'អាយុ', 'ក្រុមតំណាង', 'តួនាទី', 'មុខរបរបច្ចុប្បន្ន', 'ភារកិច្ចទទួលបន្ទុក', 'លេខទូរស័ព្ទ'];
+    const hdrRow = ws2.getRow(3);
+    headers2.forEach((h, i) => {
+      const c = hdrRow.getCell(i + 1);
+      c.value = h;
+      c.font = { name: FONT_SIEMREAP, size: 11, bold: true };
+      c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDE9FE' } };
+      c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+
+    let curRow = 4;
+    members.forEach((m, idx) => {
+      const row = ws2.getRow(curRow++);
+      const vals = [
+        this.toKhmerNum(idx + 1),
+        m.name || '',
+        m.gender || '',
+        m.age ? `${this.toKhmerNum(m.age)} ឆ្នាំ` : '',
+        m.role || '',
+        m.position || '',
+        m.job || '',
+        m.duty || '',
+        m.phone || ''
+      ];
+      vals.forEach((v, i) => {
+        const c = row.getCell(i + 1);
+        c.value = v;
+        c.font = { name: FONT_SIEMREAP, size: 11 };
+        c.alignment = { horizontal: i === 0 || i === 2 || i === 3 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+    });
+
+    curRow += 1;
+    ws2.mergeCells(curRow, 1, curRow, 13);
+    ws2.getCell(curRow, 1).value = 'តារាងផែនការសកម្មភាពប្រចាំឆ្នាំ';
+    ws2.getCell(curRow, 1).font = { name: FONT_MUOL, size: 11, color: { argb: 'FF312E81' } };
+    ws2.getCell(curRow, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    curRow += 1;
+
+    ws2.mergeCells(curRow, 1, curRow, 2);
+    ws2.getCell(curRow, 1).value = 'សកម្មភាព';
+    ws2.getCell(curRow, 1).font = { name: FONT_SIEMREAP, size: 11, bold: true };
+    ws2.getCell(curRow, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F3FF' } };
+    ws2.getCell(curRow, 1).border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    ws2.getCell(curRow, 2).border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+
+    monthCols.forEach((m, idx) => {
+      const c = ws2.getCell(curRow, 3 + idx);
+      c.value = this.toKhmerNum(m);
+      c.font = { name: FONT_SIEMREAP, size: 11, bold: true };
+      c.alignment = { horizontal: 'center', vertical: 'middle' };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDE9FE' } };
+      c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+    });
+    curRow += 1;
+
+    plans.forEach(p => {
+      const mSet = new Set(Array.isArray(p.months) ? p.months.map(n => Number(n)) : []);
+      ws2.mergeCells(curRow, 1, curRow, 2);
+      const tCell = ws2.getCell(curRow, 1);
+      tCell.value = p.title || '';
+      tCell.font = { name: FONT_SIEMREAP, size: 11 };
+      tCell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+      tCell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      ws2.getCell(curRow, 2).border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      monthCols.forEach((m, idx) => {
+        const checked = mSet.has(m);
+        const c = ws2.getCell(curRow, 3 + idx);
+        c.value = checked ? '✓' : '';
+        c.font = { name: FONT_SIEMREAP, size: 11, bold: true, color: { argb: checked ? 'FF1D4ED8' : 'FF000000' } };
+        c.alignment = { horizontal: 'center', vertical: 'middle' };
+        if (checked) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } };
+        c.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      });
+      curRow += 1;
+    });
+
+    curRow += 1;
+    const signDateVal = f.signDate || new Date().toISOString().slice(0, 10);
+    let lunarText = '';
+    try { lunarText = f.showDate !== false ? this.getKhmerLunarDate(signDateVal) : ''; } catch (_) { lunarText = ''; }
+    const locName = String(mgmt.location || 'ស្រីស្នំ').trim() || 'ស្រីស្នំ';
+    const solarText = f.showDate !== false ? this.formatKhmerDocSolarDate(signDateVal, locName) : '';
+    ws2.mergeCells(curRow, 1, curRow, 4);
+    ws2.getCell(curRow, 1).value = `បានឃើញ និងអនុម័ត\nគណៈកម្មាធិការគ្រប់គ្រងសាលារៀន\nនាយកសាលា${mgmt.principalName ? `\n\n${mgmt.principalName}` : ''}`;
+    ws2.getCell(curRow, 1).font = { name: FONT_SIEMREAP, size: 11 };
+    ws2.getCell(curRow, 1).alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+
+    ws2.mergeCells(curRow, 7, curRow, 13);
+    const chairName = members[0] && members[0].name ? `\n\n${members[0].name}` : '';
+    ws2.getCell(curRow, 7).value = `${lunarText || ''}\n${solarText || ''}\nប្រធានគណៈកម្មាធិការថ្នាក់រៀន${chairName}`;
+    ws2.getCell(curRow, 7).font = { name: FONT_SIEMREAP, size: 11 };
+    ws2.getCell(curRow, 7).alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+    ws2.getRow(curRow).height = 85;
   }
 
   populateHomeroomDiagramWorksheet(wb, ws, data, dividerImgId = null) {
@@ -14934,7 +16658,9 @@ class ScoreManagementApp {
     const totalKh = hm.classTotal !== undefined && hm.classTotal !== null ? this.toKhmerNum(hm.classTotal) : '';
     const femaleKh = hm.classFemale !== undefined && hm.classFemale !== null ? this.toKhmerNum(hm.classFemale) : '';
 
-    ws.columns = [6, 26, 8, 16, 24, 15, 14].map(w => ({ width: w }));
+    ws.columns = (data.isClassMgmtCommittee
+      ? [6, 22, 8, 10, 16, 14, 20, 15, 30]
+      : [6, 26, 8, 16, 24, 15, 14]).map(w => ({ width: w }));
     ws.pageSetup = {
       paperSize: 9,
       orientation: 'portrait',
