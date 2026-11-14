@@ -1146,7 +1146,11 @@ class ScoreManagementApp {
     if (this.roomSubjectSecrets && Object.keys(this.roomSubjectSecrets).length > 0 && !this.roomSubjectSecretsByPeriod[initPeriodKey]) {
       this.roomSubjectSecretsByPeriod[initPeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
     }
-    this.classSections = parsed.classSections || this.getDefaultClassSections();
+    this.classSections = (Array.isArray(parsed.classSections) && parsed.classSections.length > 0)
+      ? parsed.classSections
+      : ((parsed.classSections && typeof parsed.classSections === 'object' && Object.values(parsed.classSections).length > 0)
+          ? Object.values(parsed.classSections)
+          : this.getDefaultClassSections());
     this.mergeDefaultAndStudentSections();
     this.examSubjectOrders = parsed.examSubjectOrders || this.getDefaultExamSubjectOrders();
     const defaultSubjectOrders = this.getDefaultExamSubjectOrders();
@@ -1287,6 +1291,25 @@ class ScoreManagementApp {
         this.syncToSQLite();
       }
     }, 6000);
+  }
+
+  flushSaveState(options = {}) {
+    if (this._saveStateDebounceTimer) {
+      clearTimeout(this._saveStateDebounceTimer);
+      this._saveStateDebounceTimer = null;
+    }
+    if (this._sqliteSyncDebounceTimer) {
+      clearTimeout(this._sqliteSyncDebounceTimer);
+    }
+    this._sqliteSyncDebounceTimer = setTimeout(() => {
+      this._sqliteSyncDebounceTimer = null;
+      if (typeof window !== 'undefined' && window.requestIdleCallback) {
+        window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 2000 });
+      } else {
+        this.syncToSQLite();
+      }
+    }, 500);
+    return this.persistStateNow(options);
   }
 
   async persistStateNow(options = {}) {
@@ -5757,15 +5780,17 @@ class ScoreManagementApp {
       if (!entry) {
         entry = { ...def, sections: [...def.sections] };
         this.classSections.push(entry);
+      } else if (!Array.isArray(entry.sections)) {
+        entry.sections = [...def.sections];
       }
-      if (!Array.isArray(entry.sections)) entry.sections = [];
-      def.sections.forEach(sec => {
-        if (!entry.sections.includes(sec)) entry.sections.push(sec);
-      });
+      // Do NOT re-append default sections when an existing grade entry already has an array
+      // (otherwise user-deleted empty sections like 9E would reappear on refresh).
     });
 
-    // Scan all students and register any section letters found in student classes
+    // Scan active non-deleted students and register any section letters found in student classes
     (this.students || []).forEach(stu => {
+      if (!stu || stu.isDeleted) return;
+      if (typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(stu)) return;
       const cls = String(stu.class || stu.newClass || '').trim();
       if (!cls || cls.startsWith('ថ្នាក់ទី')) return;
       const numMatch = cls.match(/^(\d+)/);
@@ -5774,8 +5799,9 @@ class ScoreManagementApp {
       const letter = cls.replace(/^\d+/, '').trim().toUpperCase();
       if (!letter) return;
 
+      const gradePrefix = `grade_${gradeNum}`;
       this.classSections.forEach(entry => {
-        if (entry.gradeLevel && entry.gradeLevel.includes(gradeNum)) {
+        if (entry.gradeLevel && (entry.gradeLevel === gradePrefix || entry.gradeLevel.startsWith(`${gradePrefix}_`))) {
           if (gradeNum === '11' || gradeNum === '12') {
             const isSocLetter = ['D', 'E', 'F', 'G'].includes(letter);
             if (isSocLetter && entry.gradeLevel.endsWith('_soc')) {
@@ -22288,7 +22314,7 @@ class ScoreManagementApp {
   getClassListForGradeKey(gradeKey) {
     this.mergeDefaultAndStudentSections();
     const gradeEntry = this.classSections.find(c => c.gradeLevel === gradeKey);
-    let rawSections = (gradeEntry && Array.isArray(gradeEntry.sections) && gradeEntry.sections.length > 0)
+    let rawSections = (gradeEntry && Array.isArray(gradeEntry.sections))
       ? gradeEntry.sections
       : (gradeKey.endsWith('_soc') ? ['D', 'E', 'F'] : ['A', 'B', 'C', 'D', 'E']);
 
@@ -22296,9 +22322,9 @@ class ScoreManagementApp {
       .map(sec => this.formatSectionClassName(gradeKey, sec))
       .filter(Boolean);
 
-    // Also include any explicit class from students in this grade (current or new class)
+    // Also include any explicit class from active non-deleted students in this grade
     const studentClasses = (this.students || [])
-      .filter(s => this.studentMatchesGrade(s, gradeKey))
+      .filter(s => s && !s.isDeleted && !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) && this.studentMatchesGrade(s, gradeKey))
       .map(s => String(s.class || s.newClass || '').trim())
       .filter(c => c && !c.startsWith('ថ្នាក់ទី'));
 
@@ -24274,8 +24300,30 @@ class ScoreManagementApp {
     this.classSectionModal.classList.remove('open');
   }
 
+  countActiveStudentsInSection(gradeKey, gradeEntry, section) {
+    const formattedClassCode = this.formatSectionClassName(gradeKey, section);
+    const legacyClassName = gradeEntry ? `${gradeEntry.name} ${section}`.trim() : '';
+    return (this.students || []).filter(
+      s => s && !s.isDeleted &&
+        !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) &&
+        (s.class === formattedClassCode || (legacyClassName && s.class === legacyClassName))
+    ).length;
+  }
+
+  syncClassSectionDependentViews() {
+    this.renderClassSectionTable();
+    const studentClassInputEl = document.getElementById('studentClassInput');
+    if (studentClassInputEl) {
+      this.populateStudentSectionSelect(studentClassInputEl.value);
+    }
+    this.populateClassSectionToolbarFilter();
+    this.renderNavigation();
+    this.renderCurrentView();
+  }
+
   renderClassSectionTable() {
     const tbody = document.getElementById('classSectionConfigBody');
+    if (!tbody) return;
     tbody.innerHTML = '';
     const gradeKey = this.sectionGradeSelect ? this.sectionGradeSelect.value : 'grade_12_sci';
 
@@ -24284,10 +24332,7 @@ class ScoreManagementApp {
 
     sections.forEach((section, idx) => {
       const formattedClassCode = this.formatSectionClassName(gradeKey, section);
-      const legacyClassName = `${gradeEntry.name} ${section}`;
-      const studentCount = this.students.filter(
-        s => s.class === formattedClassCode || s.class === legacyClassName
-      ).length;
+      const studentCount = this.countActiveStudentsInSection(gradeKey, gradeEntry, section);
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>${formattedClassCode}</strong></td>
@@ -24327,7 +24372,8 @@ class ScoreManagementApp {
 
     gradeEntry.sections.push(nextLetter);
     this.renderClassSectionTable();
-    this.showToast(`បានបន្ថែមផ្នែកថ្នាក់ ${gradeEntry.name} ${nextLetter} រួចរាល់!`, 'success');
+    const addedCode = this.formatSectionClassName(gradeKey, nextLetter);
+    this.showToast(`បានបន្ថែមផ្នែកថ្នាក់ ${addedCode} រួចរាល់!`, 'success');
   }
 
   removeClassSection(index) {
@@ -24336,18 +24382,22 @@ class ScoreManagementApp {
     if (!gradeEntry || !gradeEntry.sections[index]) return;
 
     const section = gradeEntry.sections[index];
-    const className = `${gradeEntry.name} ${section}`;
-    const hasStudents = this.students.some(s => s.class === className);
+    const formattedClassCode = this.formatSectionClassName(gradeKey, section);
+    const matchingCount = this.countActiveStudentsInSection(gradeKey, gradeEntry, section);
 
-    if (hasStudents) {
-      this.showToast(`មិនអាចលុបផ្នែកថ្នាក់ ${className} ដោយមានសិស្សនៅក្នុងផ្នែកនេះហើយ!`, 'error');
+    if (matchingCount > 0) {
+      this.showToast(
+        `មិនអាចលុបផ្នែកថ្នាក់ "${formattedClassCode}" បានទេ ដោយសារមានសិស្សចំនួន ${matchingCount} នាក់កំពុងស្ថិតក្នុងថ្នាក់នេះ! សូមផ្ទេរ ឬប្តូរថ្នាក់សិស្សចេញជាមុនសិន។`,
+        'error'
+      );
       return;
     }
 
-    if (confirm(`តើអ្នកពិតជាចង់លុបផ្នែកថ្នាក់ "${className}" មែនទេ?`)) {
+    if (confirm(`តើអ្នកពិតជាចង់លុបផ្នែកថ្នាក់ "${formattedClassCode}" មែនទេ?`)) {
       gradeEntry.sections.splice(index, 1);
-      this.renderClassSectionTable();
-      this.showToast(`បានលុបផ្នែកថ្នាក់ ${className} រួចរាល់!`, 'info');
+      this.flushSaveState();
+      this.syncClassSectionDependentViews();
+      this.showToast(`បានលុបផ្នែកថ្នាក់ "${formattedClassCode}" និងរក្សាទុករួចរាល់!`, 'info');
     }
   }
 
@@ -24356,23 +24406,21 @@ class ScoreManagementApp {
     const gradeEntry = this.classSections.find(c => c.gradeLevel === gradeKey);
     if (!gradeEntry) return;
 
-    // Capture section name inputs
+    // Capture section name inputs (deduplicated)
     const updatedSections = [];
-    gradeEntry.sections.forEach((_, idx) => {
+    const seen = new Set();
+    gradeEntry.sections.forEach((origSec, idx) => {
       const nameInput = document.getElementById(`sec_name_${idx}`);
-      const val = nameInput ? nameInput.value.trim().toUpperCase() : '';
-      if (val) updatedSections.push(val);
+      const val = nameInput ? nameInput.value.trim().toUpperCase() : String(origSec || '').trim().toUpperCase();
+      if (val && !seen.has(val)) {
+        seen.add(val);
+        updatedSections.push(val);
+      }
     });
     gradeEntry.sections = updatedSections;
 
-    this.saveState();
-    this.renderClassSectionTable();
-    const studentClassInputEl = document.getElementById('studentClassInput');
-    if (studentClassInputEl) {
-      this.populateStudentSectionSelect(studentClassInputEl.value);
-    }
-    this.populateClassSectionToolbarFilter();
-    this.renderCurrentView();
+    this.flushSaveState();
+    this.syncClassSectionDependentViews();
     this.showToast('បានរក្សាទុកការកំណត់ផ្នែកថ្នាក់ជោគជ័យ!', 'success');
   }
 
@@ -36868,7 +36916,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             examLateStudentCounts: this.examLateStudentCounts || {},
             examGradeSettings: this.examGradeSettings || {},
             curriculumConfigs: this.curriculumConfigs || {},
-            classSections: this.classSections || {},
+            classSections: Array.isArray(this.classSections) ? this.classSections : [],
             examSubjectOrders: this.examSubjectOrders || {},
             updatedAt: nowIso
           },
@@ -36970,9 +37018,13 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
             if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
             if (v.classSections) {
-              this.classSections = Array.isArray(v.classSections)
+              const pulledSections = Array.isArray(v.classSections)
                 ? v.classSections
-                : (Array.isArray(this.classSections) ? this.classSections : Object.values(v.classSections));
+                : Object.values(v.classSections);
+              if (Array.isArray(pulledSections) && pulledSections.length > 0) {
+                this.classSections = pulledSections;
+                this.mergeDefaultAndStudentSections();
+              }
             }
             if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
           }
