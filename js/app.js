@@ -7241,6 +7241,28 @@ class ScoreManagementApp {
     if (this.btnOpenDeletedStudentsModal) {
       this.btnOpenDeletedStudentsModal.addEventListener('click', () => this.openDeletedStudentsModal());
     }
+    if (this.deletedStudentsModal) {
+      this.deletedStudentsModal.addEventListener('click', (e) => {
+        if (e.target === this.deletedStudentsModal) this.closeDeletedStudentsModal();
+      });
+    }
+    if (this.deletedStudentsTableBody) {
+      this.deletedStudentsTableBody.addEventListener('click', (e) => {
+        const actionBtn = e.target.closest('.btn-restore-deleted, .btn-perm-delete-deleted');
+        if (!actionBtn) return;
+        const rawId = actionBtn.getAttribute('data-student-id');
+        if (rawId === null) return;
+        const matched = Array.isArray(this.deletedStudents)
+          ? this.deletedStudents.find(d => String(d.id ?? '') === rawId)
+          : null;
+        const targetId = matched ? matched.id : rawId;
+        if (actionBtn.classList.contains('btn-restore-deleted')) {
+          this.restoreStudent(targetId);
+        } else {
+          this.permanentlyDeleteStudent(targetId);
+        }
+      });
+    }
     if (this.btnCloseDeletedStudentsModal) {
       this.btnCloseDeletedStudentsModal.addEventListener('click', () => this.closeDeletedStudentsModal());
     }
@@ -16352,6 +16374,10 @@ class ScoreManagementApp {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  escapeHtml(v) {
+    return this.escapeReportHtml(v).replace(/'/g, '&#39;');
+  }
+
   getKhmerHeaderDivider() {
     return (typeof window !== "undefined" && window.SMS_EMBEDDED_ASSETS && window.SMS_EMBEDDED_ASSETS.khmerHeaderDivider) || "";
   }
@@ -23030,8 +23056,8 @@ class ScoreManagementApp {
       this.deletedStudentSearchInput.value = '';
     }
     this.updateDeletedStudentsBadge();
-    this.renderDeletedStudentsTable();
     this.deletedStudentsModal.classList.add('open');
+    this.renderDeletedStudentsTable();
   }
 
   closeDeletedStudentsModal() {
@@ -23077,14 +23103,15 @@ class ScoreManagementApp {
         : '<span class="gender-tag male">ប្រុស</span>';
       const rawDob = stu.dob || '-';
       const cleanDob = (rawDob === '#NUM!' || rawDob === '#VALUE!' || rawDob === '#N/A' || rawDob === '#REF!') ? '-' : rawDob;
-      const delDate = stu.deletedDateStr || (stu.deletedAt ? new Date(stu.deletedAt).toLocaleDateString('km-KH') : '-');
+      const delDate = stu.deletedDateStr || (stu.deletedAt && !Number.isNaN(Date.parse(stu.deletedAt)) ? new Date(stu.deletedAt).toLocaleDateString('km-KH') : '-');
       const hasScores = stu.scoresBackup && Object.keys(stu.scoresBackup).length > 0;
       const scoreBadge = hasScores ? '<span style="font-size: 0.72rem; color: #16a34a; background: #dcfce7; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">មានពិន្ទុ</span>' : '';
+      const escapedId = this.escapeHtml(stu.id ?? '');
 
       return `
         <tr>
           <td style="text-align: center; font-weight: 500; color: #64748b;">${index + 1}</td>
-          <td><strong style="color: #1e293b;">${this.escapeHtml(stu.id || '')}</strong></td>
+          <td><strong style="color: #1e293b;">${escapedId}</strong></td>
           <td>
             <div style="font-weight: 600; color: #0f172a; display: flex; align-items: center;">
               ${this.escapeHtml(stu.khmerName || stu.name || '-')}
@@ -23098,10 +23125,10 @@ class ScoreManagementApp {
           <td style="text-align: center; font-size: 0.8rem; color: #64748b;">${this.escapeHtml(delDate)}</td>
           <td style="text-align: center;">
             <div style="display: flex; gap: 0.35rem; justify-content: center;">
-              <button type="button" class="btn btn-sm btn-primary" style="padding: 0.25rem 0.6rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 3px;" onclick="app.restoreStudent('${this.escapeHtml(stu.id)}')" title="ស្តារសិស្សចូលរៀនវិញ">
+              <button type="button" class="btn btn-sm btn-primary btn-restore-deleted" data-student-id="${escapedId}" style="padding: 0.25rem 0.6rem; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 3px;" title="ស្តារសិស្សចូលរៀនវិញ">
                 <i class="ri-restart-line"></i> ស្តារចូលរៀនវិញ
               </button>
-              <button type="button" class="btn btn-sm btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.78rem; color: #ef4444; border-color: #fca5a5;" onclick="app.permanentlyDeleteStudent('${this.escapeHtml(stu.id)}')" title="លុបជាស្ថាពរ">
+              <button type="button" class="btn btn-sm btn-outline btn-perm-delete-deleted" data-student-id="${escapedId}" style="padding: 0.25rem 0.5rem; font-size: 0.78rem; color: #ef4444; border-color: #fca5a5;" title="លុបជាស្ថាពរ">
                 <i class="ri-delete-bin-line"></i>
               </button>
             </div>
