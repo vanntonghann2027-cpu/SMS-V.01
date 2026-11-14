@@ -5486,6 +5486,20 @@
           </div>
 
           <div class="tm-field">
+            <label for="tmTeacherTypeSelect">ប្រភេទគ្រូ</label>
+            <select id="tmTeacherTypeSelect" name="teacherType">
+              <option value="">-- ជ្រើសរើសប្រភេទគ្រូ --</option>
+              <option value="គ្រូក្របខណ្ឌ">គ្រូក្របខណ្ឌ</option>
+              <option value="កិច្ចសន្យាមានកំណត់">កិច្ចសន្យាមានកំណត់</option>
+              <option value="កិច្ចសន្យាមិនកំណត់">កិច្ចសន្យាមិនកំណត់</option>
+              <option value="កិច្ចសន្យាក្រៅថវិកា">កិច្ចសន្យាក្រៅថវិកា</option>
+              <option value="កិច្ចសន្យាក្នុងថវិកា">កិច្ចសន្យាក្នុងថវិកា</option>
+              <option value="កុំស្យុង">កុំស្យុង</option>
+              <option value="គ្រូកិច្ចព្រមព្រៀងការងារ">គ្រូកិច្ចព្រមព្រៀងការងារ</option>
+            </select>
+          </div>
+
+          <div class="tm-field">
             <label for="tmTeacherFrameworkInput">ក្របខណ្ឌ / កាំប្រាក់</label>
             <input type="text" id="tmTeacherFrameworkInput" name="framework" list="tmFrameworkList" placeholder="ឧ. ក.១.១ ឬ ខ.២.៣">
             <datalist id="tmFrameworkList">
@@ -5552,9 +5566,123 @@
             </select>
           </div>
 
-          <div class="tm-field tm-col-span-2">
-            <label for="tmTeacherAddressInput">អាសយដ្ឋានបច្ចុប្បន្ន</label>
-            <textarea id="tmTeacherAddressInput" name="address" autocomplete="street-address" rows="2" maxlength="300" placeholder="ភូមិ ឃុំ/សង្កាត់ ស្រុក/ខណ្ឌ ខេត្ត/រាជធានី"></textarea>
+          <div class="tm-col-span-2 geo-address-card pob-card">
+            <div class="geo-card-header">
+              <div class="geo-card-title">
+                <i class="ri-home-heart-fill" aria-hidden="true"></i>
+                <span>ទីកន្លែងកំណើត</span>
+                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ ភូមិ)</small>
+              </div>
+              <div class="geo-card-actions">
+                <button type="button" id="btnClearTmPobSelection" class="btn-geo-action" title="សម្អាតការជ្រើសរើសទីកន្លែងកំណើត">
+                  <i class="ri-refresh-line" aria-hidden="true"></i> សម្អាតឡើងវិញ
+                </button>
+              </div>
+            </div>
+
+            <div class="geo-grid-selects" style="grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));">
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherPobProvince" class="geo-field-label">
+                  <span class="geo-step-num">១</span> ខេត្ត / រាជធានី
+                </label>
+                <select id="tmTeacherPobProvince" class="geo-select">
+                  <option value="">-- ជ្រើសរើស ខេត្ត/រាជធានី --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherPobDistrict" class="geo-field-label">
+                  <span class="geo-step-num">២</span> ស្រុក / ខណ្ឌ / ក្រុង
+                </label>
+                <select id="tmTeacherPobDistrict" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ស្រុក/ខណ្ឌ/ក្រុង --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherPobCommune" class="geo-field-label">
+                  <span class="geo-step-num">៣</span> ឃុំ / សង្កាត់
+                </label>
+                <select id="tmTeacherPobCommune" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ឃុំ/សង្កាត់ --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherPobVillage" class="geo-field-label">
+                  <span class="geo-step-num">៤</span> ភូមិ
+                </label>
+                <select id="tmTeacherPobVillage" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ភូមិ --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="geo-result-wrap">
+              <div class="geo-result-label-row">
+                <label for="tmTeacherBirthPlaceInput" class="geo-result-label">ទីកន្លែងកំណើតពេញលេញ (អាចកែសម្រួលបន្ថែមបាន)</label>
+                <span id="tmTeacherPobAutoBadge" class="geo-badge-auto"></span>
+              </div>
+              <input type="text" id="tmTeacherBirthPlaceInput" name="birthPlace" class="geo-result-input" maxlength="300" placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
+            </div>
+          </div>
+
+          <div class="tm-col-span-2 geo-address-card current-card">
+            <div class="geo-card-header">
+              <div class="geo-card-title">
+                <i class="ri-map-pin-2-fill" aria-hidden="true"></i>
+                <span>អាសយដ្ឋានបច្ចុប្បន្ន</span>
+                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ ភូមិ)</small>
+              </div>
+              <div class="geo-card-actions">
+                <button type="button" id="btnCopyTmPobToAddress" class="btn-geo-action btn-copy-address" title="យកទីកន្លែងកំណើតមកធ្វើជាអាសយដ្ឋានបច្ចុប្បន្នដោយស្វ័យប្រវត្តិ">
+                  <i class="ri-file-copy-2-line" aria-hidden="true"></i> ដូចទីកន្លែងកំណើត
+                </button>
+                <button type="button" id="btnClearTmAddressSelection" class="btn-geo-action" title="សម្អាតការជ្រើសរើសអាសយដ្ឋាន">
+                  <i class="ri-refresh-line" aria-hidden="true"></i> សម្អាតឡើងវិញ
+                </button>
+              </div>
+            </div>
+
+            <div class="geo-grid-selects" style="grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));">
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherAddressProvince" class="geo-field-label">
+                  <span class="geo-step-num">១</span> ខេត្ត / រាជធានី
+                </label>
+                <select id="tmTeacherAddressProvince" class="geo-select">
+                  <option value="">-- ជ្រើសរើស ខេត្ត/រាជធានី --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherAddressDistrict" class="geo-field-label">
+                  <span class="geo-step-num">២</span> ស្រុក / ខណ្ឌ / ក្រុង
+                </label>
+                <select id="tmTeacherAddressDistrict" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ស្រុក/ខណ្ឌ/ក្រុង --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherAddressCommune" class="geo-field-label">
+                  <span class="geo-step-num">៣</span> ឃុំ / សង្កាត់
+                </label>
+                <select id="tmTeacherAddressCommune" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ឃុំ/សង្កាត់ --</option>
+                </select>
+              </div>
+              <div class="geo-field-group" style="min-width: 0;">
+                <label for="tmTeacherAddressVillage" class="geo-field-label">
+                  <span class="geo-step-num">៤</span> ភូមិ
+                </label>
+                <select id="tmTeacherAddressVillage" class="geo-select" disabled>
+                  <option value="">-- ជ្រើសរើស ភូមិ --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="geo-result-wrap">
+              <div class="geo-result-label-row">
+                <label for="tmTeacherAddressInput" class="geo-result-label">អាសយដ្ឋានពេញលេញ (អាចបំពេញផ្ទះលេខ/ផ្លូវបន្ថែមបាន)</label>
+                <span id="tmTeacherAddressAutoBadge" class="geo-badge-auto"></span>
+              </div>
+              <input type="text" id="tmTeacherAddressInput" name="address" autocomplete="street-address" class="geo-result-input" maxlength="300" placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
+            </div>
           </div>
 
           <div class="tm-field tm-col-span-2">
@@ -5588,10 +5716,10 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261114_1"></script>
+  <script src="js/app.js?v=20261114_2"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
-  <script src="js/teacher_management.js?v=20261114_2"></script>
+  <script src="js/teacher_management.js?v=20261114_3"></script>
 </body>
 
 </html>

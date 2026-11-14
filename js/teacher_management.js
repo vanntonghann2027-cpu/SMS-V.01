@@ -35,6 +35,16 @@
     'ផ្សេងៗ'
   ];
 
+  const TM_TEACHER_TYPES = [
+    'គ្រូក្របខណ្ឌ',
+    'កិច្ចសន្យាមានកំណត់',
+    'កិច្ចសន្យាមិនកំណត់',
+    'កិច្ចសន្យាក្រៅថវិកា',
+    'កិច្ចសន្យាក្នុងថវិកា',
+    'កុំស្យុង',
+    'គ្រូកិច្ចព្រមព្រៀងការងារ'
+  ];
+
   const TM_ADMIN_OFFICE_POSITIONS = new Set([
     'នាយក', 'នាយិកា', 'នាយករង', 'នាយិការង', 'លេខាធិការ',
     'បណ្ណារក្ស', 'បរិច្ឆការី-កុំព្យូទ័រ', 'គណនេយ្យ', 'បេឡា',
@@ -137,13 +147,23 @@
         phone: String(item.phone || '').trim(),
         email: String(item.email || '').trim(),
         position: String(item.position || 'គ្រូបង្រៀន').trim() || 'គ្រូបង្រៀន',
+        teacherType: this.normalizeTmTeacherType(item.teacherType || ''),
         framework: String(item.framework || '').trim(),
         educationLevel: String(item.educationLevel || '').trim(),
         specialty: String(item.specialty || '').trim(),
         secondarySpecialty: String(item.secondarySpecialty || '').trim(),
         startWorkDate: String(item.startWorkDate || '').trim(),
         status: String(item.status || 'កំពុងបង្រៀន').trim() || 'កំពុងបង្រៀន',
+        birthPlace: String(item.birthPlace || '').trim(),
         address: String(item.address || '').trim(),
+        pobProvinceCode: String(item.pobProvinceCode || '').trim(),
+        pobDistrictCode: String(item.pobDistrictCode || '').trim(),
+        pobCommuneCode: String(item.pobCommuneCode || '').trim(),
+        pobVillageCode: String(item.pobVillageCode || '').trim(),
+        addressProvinceCode: String(item.addressProvinceCode || '').trim(),
+        addressDistrictCode: String(item.addressDistrictCode || '').trim(),
+        addressCommuneCode: String(item.addressCommuneCode || '').trim(),
+        addressVillageCode: String(item.addressVillageCode || '').trim(),
         photo: String(item.photo || ''),
         note: String(item.note || '').trim(),
         createdAt: String(item.createdAt || ''),
@@ -187,6 +207,7 @@
         searchQuery: '',
         statusFilter: 'ALL',
         positionFilter: 'ALL',
+        teacherTypeFilter: 'ALL',
         specialtyFilter: 'ALL',
         verifYear: this.activeYear || '2026-2027',
         verifFilter: 'ALL',
@@ -821,6 +842,7 @@
     return this.getSortedTeachers(tm.teachers).filter(t => {
       if (ui.statusFilter !== 'ALL' && t.status !== ui.statusFilter) return false;
       if (ui.positionFilter !== 'ALL' && t.position !== ui.positionFilter) return false;
+      if (ui.teacherTypeFilter !== 'ALL' && (t.teacherType || '') !== ui.teacherTypeFilter) return false;
       if (ui.specialtyFilter !== 'ALL') {
         const directMatch = t.specialty === ui.specialtyFilter || t.secondarySpecialty === ui.specialtyFilter;
         const familyMatch = this.doesTeacherSpecialtyMatchSubject(t.specialty, ui.specialtyFilter) ||
@@ -829,8 +851,8 @@
       }
       if (!q) return true;
       const hay = [
-        t.id, t.civilId, t.khmerName, t.latinName,
-        t.specialty, t.secondarySpecialty, t.phone, t.email, t.position, t.framework
+        t.id, t.civilId, t.khmerName, t.latinName, t.teacherType,
+        t.specialty, t.secondarySpecialty, t.phone, t.email, t.position, t.framework, t.birthPlace, t.address
       ].join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -851,6 +873,10 @@
     const positionOpts = Array.from(new Set([
       ...TM_POSITIONS,
       ...allTeachers.map(t => String(t.position || '').trim()).filter(Boolean)
+    ]));
+    const teacherTypeOpts = Array.from(new Set([
+      ...TM_TEACHER_TYPES,
+      ...allTeachers.map(t => String(t.teacherType || '').trim()).filter(Boolean)
     ]));
 
     const kpiHtml = this.renderTmKpiGridHtml([
@@ -905,13 +931,17 @@
                 <div class="tm-teacher-name-sub">កូដ៖ ${this.tmEsc(t.id)}${t.civilId ? ` • អត្តលេខ៖ ${this.tmEsc(t.civilId)}` : ''}</div>
               </td>
               <td>
-                <div>${this.tmEsc(t.position || 'គ្រូបង្រៀន')}</div>
+                <div>
+                  ${this.tmEsc(t.position || 'គ្រូបង្រៀន')}
+                  ${t.teacherType ? `<span class="tm-badge tm-badge-info" style="margin-left: 0.35rem; font-size: 0.72rem; padding: 0.1rem 0.45rem;">${this.tmEsc(t.teacherType)}</span>` : ''}
+                </div>
                 <div class="tm-teacher-name-sub">${this.tmEsc([t.framework, t.educationLevel].filter(Boolean).join(' • ') || '—')}</div>
               </td>
               <td>${this.tmEsc(specs)}</td>
               <td>
                 <div>${this.tmEsc(t.phone || '—')}</div>
                 ${t.email ? `<div class="tm-teacher-name-sub">${this.tmEsc(t.email)}</div>` : ''}
+                ${t.birthPlace ? `<div class="tm-teacher-name-sub" title="${this.tmEsc(t.birthPlace)}">កំណើត៖ ${this.tmEsc(t.birthPlace)}</div>` : ''}
               </td>
               <td class="tm-col-center">${this.getTmStatusBadgeHtml(t.status)}</td>
               <td class="tm-col-center">
@@ -947,6 +977,11 @@
             <select id="tmFilterPosition" class="tm-select">
               <option value="ALL">តួនាទី៖ ទាំងអស់</option>
               ${positionOpts.map(p => `<option value="${this.tmEsc(p)}" ${ui.positionFilter === p ? 'selected' : ''}>${this.tmEsc(p)}</option>`).join('')}
+            </select>
+            <label for="tmFilterTeacherType" class="visually-hidden">ចម្រោះតាមប្រភេទគ្រូ</label>
+            <select id="tmFilterTeacherType" class="tm-select">
+              <option value="ALL">ប្រភេទគ្រូ៖ ទាំងអស់</option>
+              ${teacherTypeOpts.map(tp => `<option value="${this.tmEsc(tp)}" ${ui.teacherTypeFilter === tp ? 'selected' : ''}>${this.tmEsc(tp)}</option>`).join('')}
             </select>
             <label for="tmFilterSpecialty" class="visually-hidden">ចម្រោះតាមឯកទេស</label>
             <select id="tmFilterSpecialty" class="tm-select">
@@ -1041,6 +1076,15 @@
       posSelect.appendChild(opt);
     }
     setVal('tmTeacherPositionSelect', targetPos);
+    const typeSelect = document.getElementById('tmTeacherTypeSelect');
+    const targetType = existing ? (existing.teacherType || '') : '';
+    if (typeSelect && targetType && !Array.from(typeSelect.options || []).some(o => o.value === targetType)) {
+      const opt = document.createElement('option');
+      opt.value = targetType;
+      opt.textContent = targetType;
+      typeSelect.appendChild(opt);
+    }
+    setVal('tmTeacherTypeSelect', targetType);
     setVal('tmTeacherFrameworkInput', existing ? existing.framework : '');
     setVal('tmTeacherEducationInput', existing ? existing.educationLevel : '');
     setVal('tmTeacherStartDateInput', existing ? existing.startWorkDate : '');
@@ -1049,8 +1093,36 @@
     setVal('tmTeacherPhoneInput', existing ? existing.phone : '');
     setVal('tmTeacherEmailInput', existing ? existing.email : '');
     setVal('tmTeacherStatusSelect', existing ? existing.status : 'កំពុងបង្រៀន');
+    setVal('tmTeacherBirthPlaceInput', existing ? existing.birthPlace : '');
     setVal('tmTeacherAddressInput', existing ? existing.address : '');
     setVal('tmTeacherNoteInput', existing ? existing.note : '');
+
+    if (typeof this.populateDropdownSet === 'function') {
+      this.populateDropdownSet({
+        provSelectId: 'tmTeacherPobProvince',
+        distSelectId: 'tmTeacherPobDistrict',
+        commSelectId: 'tmTeacherPobCommune',
+        villSelectId: 'tmTeacherPobVillage',
+        badgeId: 'tmTeacherPobAutoBadge',
+        pCode: existing?.pobProvinceCode || '',
+        dCode: existing?.pobDistrictCode || '',
+        cmCode: existing?.pobCommuneCode || '',
+        vCode: existing?.pobVillageCode || '',
+        rawAddress: existing?.birthPlace || ''
+      });
+      this.populateDropdownSet({
+        provSelectId: 'tmTeacherAddressProvince',
+        distSelectId: 'tmTeacherAddressDistrict',
+        commSelectId: 'tmTeacherAddressCommune',
+        villSelectId: 'tmTeacherAddressVillage',
+        badgeId: 'tmTeacherAddressAutoBadge',
+        pCode: existing?.addressProvinceCode || '',
+        dCode: existing?.addressDistrictCode || '',
+        cmCode: existing?.addressCommuneCode || '',
+        vCode: existing?.addressVillageCode || '',
+        rawAddress: existing?.address || ''
+      });
+    }
 
     const maleRadio = document.getElementById('tmGenderMale');
     const femaleRadio = document.getElementById('tmGenderFemale');
@@ -1155,13 +1227,23 @@
       phone: String(payload.phone || '').trim(),
       email: String(payload.email || '').trim(),
       position: String(payload.position || 'គ្រូបង្រៀន').trim() || 'គ្រូបង្រៀន',
+      teacherType: this.normalizeTmTeacherType(payload.teacherType !== undefined ? payload.teacherType : (prev ? prev.teacherType : '')),
       framework: String(payload.framework || '').trim(),
       educationLevel: String(payload.educationLevel || '').trim(),
       specialty: String(payload.specialty || '').trim(),
       secondarySpecialty: String(payload.secondarySpecialty || '').trim(),
       startWorkDate: String(payload.startWorkDate || '').trim(),
       status: String(payload.status || 'កំពុងបង្រៀន').trim() || 'កំពុងបង្រៀន',
+      birthPlace: payload.birthPlace !== undefined ? String(payload.birthPlace || '').trim() : (prev ? prev.birthPlace : ''),
       address: String(payload.address || '').trim(),
+      pobProvinceCode: payload.pobProvinceCode !== undefined ? String(payload.pobProvinceCode || '').trim() : (prev ? prev.pobProvinceCode : ''),
+      pobDistrictCode: payload.pobDistrictCode !== undefined ? String(payload.pobDistrictCode || '').trim() : (prev ? prev.pobDistrictCode : ''),
+      pobCommuneCode: payload.pobCommuneCode !== undefined ? String(payload.pobCommuneCode || '').trim() : (prev ? prev.pobCommuneCode : ''),
+      pobVillageCode: payload.pobVillageCode !== undefined ? String(payload.pobVillageCode || '').trim() : (prev ? prev.pobVillageCode : ''),
+      addressProvinceCode: payload.addressProvinceCode !== undefined ? String(payload.addressProvinceCode || '').trim() : (prev ? prev.addressProvinceCode : ''),
+      addressDistrictCode: payload.addressDistrictCode !== undefined ? String(payload.addressDistrictCode || '').trim() : (prev ? prev.addressDistrictCode : ''),
+      addressCommuneCode: payload.addressCommuneCode !== undefined ? String(payload.addressCommuneCode || '').trim() : (prev ? prev.addressCommuneCode : ''),
+      addressVillageCode: payload.addressVillageCode !== undefined ? String(payload.addressVillageCode || '').trim() : (prev ? prev.addressVillageCode : ''),
       photo: payload.photo !== undefined ? String(payload.photo || '') : (prev ? prev.photo : ''),
       note: String(payload.note || '').trim(),
       createdAt: (prev && prev.createdAt) || nowIso,
@@ -1252,16 +1334,27 @@
     return true;
   };
 
+  AppProto.normalizeTmTeacherType = function (raw) {
+    const val = String(raw == null ? '' : raw).trim();
+    if (!val) return '';
+    const typoMap = {
+      'កិច្ចស្យាមានកំណត់': 'កិច្ចសន្យាមានកំណត់',
+      'កិច្ចសន្យាក្រៅថវិក': 'កិច្ចសន្យាក្រៅថវិកា'
+    };
+    return typoMap[val] || val;
+  };
+
   AppProto.downloadTeacherImportTemplate = async function () {
     const headers = [
       'លេខកូដគ្រូ', 'អត្តលេខមន្ត្រី', 'គោត្តនាម និងនាម', 'ឈ្មោះឡាតាំង',
-      'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'តួនាទី', 'ក្របខណ្ឌ',
+      'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ទីកន្លែងកំណើត', 'ប្រភេទគ្រូ', 'តួនាទី', 'ក្របខណ្ឌ',
       'កម្រិតវប្បធម៌', 'មុខវិជ្ជាឯកទេសទី១', 'មុខវិជ្ជាឯកទេសទី២',
       'លេខទូរស័ព្ទ', 'ថ្ងៃចូលបម្រើការងារ', 'ស្ថានភាព', 'អាសយដ្ឋាន'
     ];
     const sampleRow = [
       'T001', '1900123456', 'សុខ សំណាង', 'SOK SOMNANG',
-      'ប្រុស', '1988-05-15', 'គ្រូបង្រៀន', 'ក.១.១',
+      'ប្រុស', '1988-05-15', 'ភូមិម្កាក់ ឃុំតាសោម ស្រុកអង្គរជុំ ខេត្តសៀមរាប', 'គ្រូក្របខណ្ឌ',
+      'គ្រូបង្រៀន', 'ក.១.១',
       'បរិញ្ញាបត្រ + ១', 'គណិតវិទ្យា', 'រូបវិទ្យា',
       '012345678', '2012-10-01', 'កំពុងបង្រៀន', 'ស្រីស្នំ សៀមរាប'
     ];
@@ -1271,8 +1364,8 @@
       subtitle: 'សូមបំពេញទិន្នន័យចាប់ពីជួរខាងក្រោម កុំលុបជួរក្បាលតារាង',
       headers,
       rows: [sampleRow],
-      centerCols: [0, 4, 5, 12],
-      colWidths: [14, 16, 22, 20, 10, 15, 18, 13, 18, 18, 18, 16, 15, 16, 24]
+      centerCols: [0, 4, 5, 14],
+      colWidths: [14, 16, 22, 20, 10, 15, 28, 18, 18, 13, 18, 18, 18, 16, 15, 16, 24]
     }], true);
   };
 
@@ -1512,8 +1605,14 @@
     const idxDob = findCol(
       ['ថ្ងៃខែឆ្នាំកំណើត', 'ថ្ងៃកំណើត', 'dob', 'date of birth', 'birth date'],
       ['ថ្ងៃខែឆ្នាំកំណើត', 'ថ្ងៃកំណើត', 'dob', 'birth'],
-      ['ទីកន្លែង', 'place'],
+      ['ទីកន្លែង', 'ទីកំណើត', 'place'],
       5
+    );
+    const idxBirthPlace = findCol(
+      ['ទីកន្លែងកំណើត', 'ទីកំណើត', 'birth place', 'place of birth', 'birthplace', 'pob'],
+      ['ទីកន្លែងកំណើត', 'ទីកំណើត', 'birth place', 'place of birth', 'pob'],
+      [],
+      -1
     );
     const idxEmail = findCol(['អ៊ីមែល', 'email', 'e-mail'], ['អ៊ីមែល', 'email'], [], -1);
     const idxPhone = findCol(['លេខទូរស័ព្ទ', 'ទូរស័ព្ទ', 'phone', 'tel', 'mobile'], ['ទូរស័ព្ទ', 'phone', 'tel'], [], 11);
@@ -1527,13 +1626,18 @@
     const idxStart = findCol(['ថ្ងៃចូលបម្រើការងារ', 'ថ្ងៃចូល', 'start date', 'start work date'], ['ចូលបម្រើ', 'ថ្ងៃចូល', 'start'], [], 12);
     const idxStatus = findCol(['ស្ថានភាព', 'status'], ['ស្ថានភាព', 'status'], [], 13);
     const idxAddr = findCol(['អាសយដ្ឋាន', 'address'], ['អាសយដ្ឋាន', 'address'], [], 14);
-    const idxProvince = findCol(['រាជធានី/ខេត្ត', 'ខេត្ត', 'province'], ['រាជធានី', 'ខេត្ត'], ['ទីកន្លែងកំណើត'], -1);
-    const idxDistrict = findCol(['ស្រុក/ខណ្ខ/ក្រុង', 'ស្រុក/ខណ្ឌ/ក្រុង', 'ស្រុក', 'district'], ['ស្រុក', 'ខណ្ឌ', 'ខណ្ខ'], ['ទីកន្លែងកំណើត'], -1);
-    const idxCommune = findCol(['ឃុំ/សង្កាត់', 'ឃុំ', 'សង្កាត់', 'commune'], ['ឃុំ', 'សង្កាត់'], ['ទីកន្លែងកំណើត'], -1);
+    const idxProvince = findCol(['រាជធានី/ខេត្ត', 'ខេត្ត', 'province'], ['រាជធានី', 'ខេត្ត'], ['ទីកន្លែងកំណើត', 'ទីកំណើត'], -1);
+    const idxDistrict = findCol(['ស្រុក/ខណ្ខ/ក្រុង', 'ស្រុក/ខណ្ឌ/ក្រុង', 'ស្រុក', 'district'], ['ស្រុក', 'ខណ្ឌ', 'ខណ្ខ'], ['ទីកន្លែងកំណើត', 'ទីកំណើត'], -1);
+    const idxCommune = findCol(['ឃុំ/សង្កាត់', 'ឃុំ', 'សង្កាត់', 'commune'], ['ឃុំ', 'សង្កាត់'], ['ទីកន្លែងកំណើត', 'ទីកំណើត'], -1);
     const idxHouse = findCol(['លេខផ្ទះ', 'house'], ['លេខផ្ទះ'], [], -1);
     const idxNote = findCol(['កំណត់ចំណាំ', 'note', 'notes', 'remark'], ['កំណត់ចំណាំ', 'note'], [], -1);
     const idxDept = findCol(['នាយកដ្ឋាន', 'department'], ['នាយកដ្ឋាន'], [], -1);
-    const idxTeacherType = findCol(['ប្រភេទនៃគ្រូ', 'ប្រភេទគ្រូ', 'teacher type'], ['ប្រភេទនៃគ្រូ'], [], -1);
+    const idxTeacherType = findCol(
+      ['ប្រភេទនៃគ្រូ', 'ប្រភេទគ្រូ', 'teacher type'],
+      ['ប្រភេទនៃគ្រូ', 'ប្រភេទគ្រូ', 'teacher type'],
+      [],
+      -1
+    );
 
     let imported = 0;
     let added = 0;
@@ -1579,6 +1683,7 @@
       const salaryStep = cell(idxSalaryStep);
       const combinedFramework = cell(idxFrame) || (salaryGrade && salaryStep ? `${salaryGrade}.${salaryStep}` : salaryGrade);
 
+      const rawBirthPlace = cell(idxBirthPlace);
       const rawAddr = cell(idxAddr);
       const combinedAddr = rawAddr || [cell(idxHouse), cell(idxCommune), cell(idxDistrict), cell(idxProvince)]
         .filter(Boolean)
@@ -1586,11 +1691,10 @@
 
       const rawNote = cell(idxNote);
       const dept = cell(idxDept);
-      const teacherType = cell(idxTeacherType);
+      const teacherType = this.normalizeTmTeacherType(cell(idxTeacherType));
       const noteParts = [];
       if (rawNote) noteParts.push(rawNote);
       if (dept) noteParts.push(`នាយកដ្ឋាន៖ ${dept}`);
-      if (teacherType) noteParts.push(`ប្រភេទ៖ ${teacherType}`);
 
       const res = this.upsertTeacherProfile({
         id: resolvedId,
@@ -1599,6 +1703,8 @@
         latinName: cell(idxLatin) || (existing ? existing.latinName : ''),
         gender,
         dob: this.parseTmImportDate(rawCell(idxDob)) || (existing ? existing.dob : ''),
+        birthPlace: rawBirthPlace || (existing ? existing.birthPlace : ''),
+        teacherType: teacherType || (existing ? existing.teacherType : ''),
         phone: this.normalizeTmImportedPhone(rawCell(idxPhone)) || (existing ? existing.phone : ''),
         email: cell(idxEmail) || (existing ? existing.email : ''),
         position,
@@ -1691,13 +1797,13 @@
     const list = this.getFilteredTeachers();
     const headers = [
       'ល.រ', 'លេខកូដគ្រូ', 'អត្តលេខមន្ត្រី', 'គោត្តនាម និងនាម', 'ឈ្មោះឡាតាំង',
-      'ភេទ', 'ថ្ងៃកំណើត', 'តួនាទី', 'ក្របខណ្ឌ', 'កម្រិតវប្បធម៌',
-      'ឯកទេសទី១', 'ឯកទេសទី២', 'លេខទូរស័ព្ទ', 'ស្ថានភាព', 'កំណត់ចំណាំ'
+      'ភេទ', 'ថ្ងៃកំណើត', 'ទីកន្លែងកំណើត', 'ប្រភេទគ្រូ', 'តួនាទី', 'ក្របខណ្ឌ', 'កម្រិតវប្បធម៌',
+      'ឯកទេសទី១', 'ឯកទេសទី២', 'លេខទូរស័ព្ទ', 'ស្ថានភាព', 'អាសយដ្ឋាន', 'កំណត់ចំណាំ'
     ];
     const rows = list.map((t, i) => [
       i + 1, t.id, t.civilId, t.khmerName, t.latinName,
-      t.gender, t.dob, t.position, t.framework, t.educationLevel,
-      t.specialty, t.secondarySpecialty, t.phone, t.status, t.note
+      t.gender, t.dob, t.birthPlace, t.teacherType, t.position, t.framework, t.educationLevel,
+      t.specialty, t.secondarySpecialty, t.phone, t.status, t.address, t.note
     ]);
     return this.exportTmExcelWorkbook(`Teacher_Profiles_${this.activeYear || '2026-2027'}.xlsx`, [{
       sheetName: 'ប្រវត្តិរូបគ្រូ',
@@ -1706,7 +1812,7 @@
       headers,
       rows,
       centerCols: [0, 1, 5, 6],
-      colWidths: [6, 12, 16, 22, 20, 8, 13, 18, 12, 18, 16, 16, 15, 16, 20]
+      colWidths: [6, 12, 16, 22, 20, 8, 13, 28, 18, 18, 12, 18, 16, 16, 15, 16, 28, 20]
     }], true);
   };
 
@@ -1720,9 +1826,12 @@
         <td class="tc">${this.tmEsc(t.civilId || '')}</td>
         <td><strong>${this.tmEsc(t.khmerName)}</strong></td>
         <td class="tc">${this.tmEsc(t.gender)}</td>
+        <td>${this.tmEsc(t.teacherType || '')}</td>
         <td>${this.tmEsc(t.position)}</td>
         <td class="tc">${this.tmEsc(t.framework || '')}</td>
         <td>${this.tmEsc([t.specialty, t.secondarySpecialty].filter(Boolean).join(' / '))}</td>
+        <td>${this.tmEsc(t.birthPlace || '')}</td>
+        <td>${this.tmEsc(t.address || '')}</td>
         <td>${this.tmEsc(t.phone || '')}</td>
         <td class="tc">${this.tmEsc(t.status)}</td>
       </tr>
@@ -1737,10 +1846,11 @@
           <thead>
             <tr>
               <th>ល.រ</th><th>កូដ</th><th>អត្តលេខ</th><th>គោត្តនាម និងនាម</th><th>ភេទ</th>
-              <th>តួនាទី</th><th>ក្របខណ្ឌ</th><th>មុខវិជ្ជាឯកទេស</th><th>លេខទូរស័ព្ទ</th><th>ស្ថានភាព</th>
+              <th>ប្រភេទគ្រូ</th><th>តួនាទី</th><th>ក្របខណ្ឌ</th><th>មុខវិជ្ជាឯកទេស</th>
+              <th>ទីកន្លែងកំណើត</th><th>អាសយដ្ឋាន</th><th>លេខទូរស័ព្ទ</th><th>ស្ថានភាព</th>
             </tr>
           </thead>
-          <tbody>${rowsHtml || '<tr><td colspan="10" class="tc">គ្មានទិន្នន័យ</td></tr>'}</tbody>
+          <tbody>${rowsHtml || '<tr><td colspan="13" class="tc">គ្មានទិន្នន័យ</td></tr>'}</tbody>
         </table>
       `
     });
@@ -3075,6 +3185,7 @@
         const tm = this.getTeacherManagementState();
 
         if (target.id === 'tmFilterStatus') { ui.statusFilter = target.value; this.renderTeacherManagementView(); return; }
+        if (target.id === 'tmFilterTeacherType') { ui.teacherTypeFilter = target.value; this.renderTeacherManagementView(); return; }
         if (target.id === 'tmFilterPosition') { ui.positionFilter = target.value; this.renderTeacherManagementView(); return; }
         if (target.id === 'tmFilterSpecialty') { ui.specialtyFilter = target.value; this.renderTeacherManagementView(); return; }
         if (target.id === 'tmVerifYearSelect') { ui.verifYear = target.value; this.renderTeacherManagementView(); return; }
@@ -3221,6 +3332,54 @@
       const cancelBtn = document.getElementById('btnCancelTeacherDialog');
       if (closeBtn) closeBtn.addEventListener('click', () => this.closeTeacherProfileDialog());
       if (cancelBtn) cancelBtn.addEventListener('click', () => this.closeTeacherProfileDialog());
+
+      if (typeof this.setupCascadingGeoDropdowns === 'function') {
+        this.setupCascadingGeoDropdowns({
+          provSelectId: 'tmTeacherPobProvince',
+          distSelectId: 'tmTeacherPobDistrict',
+          commSelectId: 'tmTeacherPobCommune',
+          villSelectId: 'tmTeacherPobVillage',
+          textInputId: 'tmTeacherBirthPlaceInput',
+          clearBtnId: 'btnClearTmPobSelection',
+          badgeId: 'tmTeacherPobAutoBadge'
+        });
+        this.setupCascadingGeoDropdowns({
+          provSelectId: 'tmTeacherAddressProvince',
+          distSelectId: 'tmTeacherAddressDistrict',
+          commSelectId: 'tmTeacherAddressCommune',
+          villSelectId: 'tmTeacherAddressVillage',
+          textInputId: 'tmTeacherAddressInput',
+          clearBtnId: 'btnClearTmAddressSelection',
+          badgeId: 'tmTeacherAddressAutoBadge'
+        });
+      }
+
+      const copyPobBtn = document.getElementById('btnCopyTmPobToAddress');
+      if (copyPobBtn) {
+        copyPobBtn.addEventListener('click', () => {
+          const valOf = (id) => {
+            const el = document.getElementById(id);
+            return el ? el.value : '';
+          };
+          const birthText = valOf('tmTeacherBirthPlaceInput');
+          const addrInput = document.getElementById('tmTeacherAddressInput');
+          if (addrInput) addrInput.value = birthText;
+          if (typeof this.populateDropdownSet === 'function') {
+            this.populateDropdownSet({
+              provSelectId: 'tmTeacherAddressProvince',
+              distSelectId: 'tmTeacherAddressDistrict',
+              commSelectId: 'tmTeacherAddressCommune',
+              villSelectId: 'tmTeacherAddressVillage',
+              badgeId: 'tmTeacherAddressAutoBadge',
+              pCode: valOf('tmTeacherPobProvince'),
+              dCode: valOf('tmTeacherPobDistrict'),
+              cmCode: valOf('tmTeacherPobCommune'),
+              vCode: valOf('tmTeacherPobVillage'),
+              rawAddress: birthText
+            });
+          }
+        });
+      }
     }
 
     const photoInput = document.getElementById('tmTeacherPhotoInput');
@@ -3293,6 +3452,12 @@
           latinName: val('tmTeacherLatinInput'),
           gender: genderChecked ? genderChecked.value : 'ប្រុស',
           dob: val('tmTeacherDobInput'),
+          birthPlace: val('tmTeacherBirthPlaceInput'),
+          pobProvinceCode: val('tmTeacherPobProvince'),
+          pobDistrictCode: val('tmTeacherPobDistrict'),
+          pobCommuneCode: val('tmTeacherPobCommune'),
+          pobVillageCode: val('tmTeacherPobVillage'),
+          teacherType: val('tmTeacherTypeSelect'),
           position: val('tmTeacherPositionSelect'),
           framework: val('tmTeacherFrameworkInput'),
           educationLevel: val('tmTeacherEducationInput'),
@@ -3303,6 +3468,10 @@
           email: val('tmTeacherEmailInput'),
           status: val('tmTeacherStatusSelect'),
           address: val('tmTeacherAddressInput'),
+          addressProvinceCode: val('tmTeacherAddressProvince'),
+          addressDistrictCode: val('tmTeacherAddressDistrict'),
+          addressCommuneCode: val('tmTeacherAddressCommune'),
+          addressVillageCode: val('tmTeacherAddressVillage'),
           note: val('tmTeacherNoteInput'),
           photo: ui.photoCleared ? '' : ui.pendingPhoto
         }, editingId);

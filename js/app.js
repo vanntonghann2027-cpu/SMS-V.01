@@ -2473,12 +2473,14 @@ class ScoreManagementApp {
           phone TEXT,
           email TEXT,
           position TEXT,
+          teacher_type TEXT,
           framework TEXT,
           education_level TEXT,
           specialty TEXT,
           secondary_specialty TEXT,
           start_work_date TEXT,
           status TEXT,
+          birth_place TEXT,
           address TEXT,
           photo TEXT,
           note TEXT,
@@ -2802,9 +2804,13 @@ class ScoreManagementApp {
         insertSpStu.free();
       }
 
+      // Ensure schema migration if loading an older SQLite database lacking new teacher columns
+      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN teacher_type TEXT;'); } catch (_) {}
+      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN birth_place TEXT;'); } catch (_) {}
+
       // Save full lossless state JSON into app_state table inside SQLite (.db)
       const tmData = this.normalizeTeacherManagementData(this.teacherManagement);
-      const insertTeacher = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teachers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
+      const insertTeacher = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teachers (id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, teacher_type, framework, education_level, specialty, secondary_specialty, start_work_date, status, birth_place, address, photo, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
       (tmData.teachers || []).forEach(t => {
         if (!t || !t.id) return;
         insertTeacher.run([
@@ -2817,12 +2823,14 @@ class ScoreManagementApp {
           String(t.phone || ''),
           String(t.email || ''),
           String(t.position || ''),
+          String(t.teacherType || ''),
           String(t.framework || ''),
           String(t.educationLevel || ''),
           String(t.specialty || ''),
           String(t.secondarySpecialty || ''),
           String(t.startWorkDate || ''),
           String(t.status || ''),
+          String(t.birthPlace || ''),
           String(t.address || ''),
           String(t.photo || ''),
           String(t.note || ''),
@@ -3119,7 +3127,7 @@ class ScoreManagementApp {
 
     // Teacher Management (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន)
     const tmDump = this.normalizeTeacherManagementData(this.teacherManagement);
-    sql += `\nCREATE TABLE IF NOT EXISTS teachers (id TEXT PRIMARY KEY, civil_id TEXT, khmer_name TEXT, latin_name TEXT, gender TEXT, dob TEXT, phone TEXT, email TEXT, position TEXT, framework TEXT, education_level TEXT, specialty TEXT, secondary_specialty TEXT, start_work_date TEXT, status TEXT, address TEXT, photo TEXT, note TEXT, created_at TEXT, updated_at TEXT);\n`;
+    sql += `\nCREATE TABLE IF NOT EXISTS teachers (id TEXT PRIMARY KEY, civil_id TEXT, khmer_name TEXT, latin_name TEXT, gender TEXT, dob TEXT, phone TEXT, email TEXT, position TEXT, teacher_type TEXT, framework TEXT, education_level TEXT, specialty TEXT, secondary_specialty TEXT, start_work_date TEXT, status TEXT, birth_place TEXT, address TEXT, photo TEXT, note TEXT, created_at TEXT, updated_at TEXT);\n`;
     sql += `CREATE TABLE IF NOT EXISTS teacher_verifications (academic_year TEXT, teacher_id TEXT, verification_status TEXT, employment_status TEXT, verified_date TEXT, verifier TEXT, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, teacher_id));\n`;
     sql += `CREATE TABLE IF NOT EXISTS teacher_subject_assignments (academic_year TEXT, grade_key TEXT, class_name TEXT, subject_code TEXT, teacher_id TEXT, hours_per_week REAL, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, class_name, subject_code));\n`;
     sql += `CREATE TABLE IF NOT EXISTS homeroom_teacher_assignments (academic_year TEXT, class_name TEXT, teacher_id TEXT, co_teacher_id TEXT, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, class_name));\n`;
@@ -3127,7 +3135,7 @@ class ScoreManagementApp {
     sql += `CREATE TABLE IF NOT EXISTS teacher_attendance (record_key TEXT, teacher_id TEXT, day INTEGER, status TEXT, PRIMARY KEY (record_key, teacher_id, day));\n`;
     (tmDump.teachers || []).forEach(t => {
       if (!t || !t.id) return;
-      sql += `INSERT OR REPLACE INTO teachers (id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, framework, education_level, specialty, secondary_specialty, start_work_date, status, address, photo, note, created_at, updated_at) VALUES ('${esc(t.id || '')}', '${esc(t.civilId || '')}', '${esc(t.khmerName || '')}', '${esc(t.latinName || '')}', '${esc(t.gender || '')}', '${esc(t.dob || '')}', '${esc(t.phone || '')}', '${esc(t.email || '')}', '${esc(t.position || '')}', '${esc(t.framework || '')}', '${esc(t.educationLevel || '')}', '${esc(t.specialty || '')}', '${esc(t.secondarySpecialty || '')}', '${esc(t.startWorkDate || '')}', '${esc(t.status || '')}', '${esc(t.address || '')}', '${esc(t.photo || '')}', '${esc(t.note || '')}', '${esc(t.createdAt || '')}', '${esc(t.updatedAt || '')}');\n`;
+      sql += `INSERT OR REPLACE INTO teachers (id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, teacher_type, framework, education_level, specialty, secondary_specialty, start_work_date, status, birth_place, address, photo, note, created_at, updated_at) VALUES ('${esc(t.id || '')}', '${esc(t.civilId || '')}', '${esc(t.khmerName || '')}', '${esc(t.latinName || '')}', '${esc(t.gender || '')}', '${esc(t.dob || '')}', '${esc(t.phone || '')}', '${esc(t.email || '')}', '${esc(t.position || '')}', '${esc(t.teacherType || '')}', '${esc(t.framework || '')}', '${esc(t.educationLevel || '')}', '${esc(t.specialty || '')}', '${esc(t.secondarySpecialty || '')}', '${esc(t.startWorkDate || '')}', '${esc(t.status || '')}', '${esc(t.birthPlace || '')}', '${esc(t.address || '')}', '${esc(t.photo || '')}', '${esc(t.note || '')}', '${esc(t.createdAt || '')}', '${esc(t.updatedAt || '')}');\n`;
     });
     Object.entries(tmDump.verifications || {}).forEach(([yr, byTeacher]) => {
       if (!byTeacher || typeof byTeacher !== 'object') return;
@@ -5234,31 +5242,73 @@ class ScoreManagementApp {
     } catch (_) { }
 
     try {
-      const tRes = db.exec(`SELECT id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, framework, education_level, specialty, secondary_specialty, start_work_date, status, address, photo, note, created_at, updated_at FROM teachers;`);
+      let tRes = null;
+      let hasNewCols = true;
+      try {
+        tRes = db.exec(`SELECT id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, teacher_type, framework, education_level, specialty, secondary_specialty, start_work_date, status, birth_place, address, photo, note, created_at, updated_at FROM teachers;`);
+      } catch (_) {
+        hasNewCols = false;
+        tRes = db.exec(`SELECT id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, framework, education_level, specialty, secondary_specialty, start_work_date, status, address, photo, note, created_at, updated_at FROM teachers;`);
+      }
       if (tRes && tRes.length > 0 && tRes[0].values && tRes[0].values.length > 0) {
         hasRelational = true;
-        tm.teachers = tRes[0].values.map(r => ({
-          id: r[0] || '',
-          civilId: r[1] || '',
-          khmerName: r[2] || '',
-          latinName: r[3] || '',
-          gender: r[4] || 'ប្រុស',
-          dob: r[5] || '',
-          phone: r[6] || '',
-          email: r[7] || '',
-          position: r[8] || 'គ្រូបង្រៀន',
-          framework: r[9] || '',
-          educationLevel: r[10] || '',
-          specialty: r[11] || '',
-          secondarySpecialty: r[12] || '',
-          startWorkDate: r[13] || '',
-          status: r[14] || 'កំពុងបង្រៀន',
-          address: r[15] || '',
-          photo: r[16] || '',
-          note: r[17] || '',
-          createdAt: r[18] || '',
-          updatedAt: r[19] || ''
-        }));
+        const appById = new Map((tm.teachers || []).map(t => [t.id, t]));
+        tm.teachers = tRes[0].values.map(r => {
+          const id = r[0] || '';
+          const prevApp = appById.get(id) || {};
+          if (hasNewCols) {
+            return {
+              ...prevApp,
+              id,
+              civilId: r[1] || '',
+              khmerName: r[2] || '',
+              latinName: r[3] || '',
+              gender: r[4] || 'ប្រុស',
+              dob: r[5] || '',
+              phone: r[6] || '',
+              email: r[7] || '',
+              position: r[8] || 'គ្រូបង្រៀន',
+              teacherType: r[9] || prevApp.teacherType || '',
+              framework: r[10] || '',
+              educationLevel: r[11] || '',
+              specialty: r[12] || '',
+              secondarySpecialty: r[13] || '',
+              startWorkDate: r[14] || '',
+              status: r[15] || 'កំពុងបង្រៀន',
+              birthPlace: r[16] || prevApp.birthPlace || '',
+              address: r[17] || '',
+              photo: r[18] || '',
+              note: r[19] || '',
+              createdAt: r[20] || '',
+              updatedAt: r[21] || ''
+            };
+          }
+          return {
+            ...prevApp,
+            id,
+            civilId: r[1] || '',
+            khmerName: r[2] || '',
+            latinName: r[3] || '',
+            gender: r[4] || 'ប្រុស',
+            dob: r[5] || '',
+            phone: r[6] || '',
+            email: r[7] || '',
+            position: r[8] || 'គ្រូបង្រៀន',
+            teacherType: prevApp.teacherType || '',
+            framework: r[9] || '',
+            educationLevel: r[10] || '',
+            specialty: r[11] || '',
+            secondarySpecialty: r[12] || '',
+            startWorkDate: r[13] || '',
+            status: r[14] || 'កំពុងបង្រៀន',
+            birthPlace: prevApp.birthPlace || '',
+            address: r[15] || '',
+            photo: r[16] || '',
+            note: r[17] || '',
+            createdAt: r[18] || '',
+            updatedAt: r[19] || ''
+          };
+        });
       }
     } catch (_) { }
 

@@ -655,12 +655,14 @@ def export_to_sqlite(data_dict, db_path):
             phone TEXT,
             email TEXT,
             position TEXT,
+            teacher_type TEXT,
             framework TEXT,
             education_level TEXT,
             specialty TEXT,
             secondary_specialty TEXT,
             start_work_date TEXT,
             status TEXT,
+            birth_place TEXT,
             address TEXT,
             photo TEXT,
             note TEXT,
@@ -950,6 +952,13 @@ def export_to_sqlite(data_dict, db_path):
     if not isinstance(tm_map, dict):
         tm_map = {}
 
+    # Ensure schema migration if an older SQLite database exists
+    existing_t_cols = {row[1] for row in c.execute('PRAGMA table_info(teachers)').fetchall()}
+    if 'teacher_type' not in existing_t_cols:
+        c.execute('ALTER TABLE teachers ADD COLUMN teacher_type TEXT')
+    if 'birth_place' not in existing_t_cols:
+        c.execute('ALTER TABLE teachers ADD COLUMN birth_place TEXT')
+
     c.execute('DELETE FROM teachers')
     c.execute('DELETE FROM teacher_verifications')
     c.execute('DELETE FROM teacher_subject_assignments')
@@ -971,12 +980,14 @@ def export_to_sqlite(data_dict, db_path):
             str(t.get('phone', '')),
             str(t.get('email', '')),
             str(t.get('position', '')),
+            str(t.get('teacherType', '')),
             str(t.get('framework', '')),
             str(t.get('educationLevel', '')),
             str(t.get('specialty', '')),
             str(t.get('secondarySpecialty', '')),
             str(t.get('startWorkDate', '')),
             str(t.get('status', '')),
+            str(t.get('birthPlace', '')),
             str(t.get('address', '')),
             str(t.get('photo', '')),
             str(t.get('note', '')),
@@ -984,7 +995,10 @@ def export_to_sqlite(data_dict, db_path):
             str(t.get('updatedAt', '')),
         ))
     if t_rows:
-        c.executemany('INSERT OR REPLACE INTO teachers VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', t_rows)
+        c.executemany(
+            'INSERT OR REPLACE INTO teachers (id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, teacher_type, framework, education_level, specialty, secondary_specialty, start_work_date, status, birth_place, address, photo, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            t_rows,
+        )
 
     tv_rows = []
     ver_map = tm_map.get('verifications') if isinstance(tm_map.get('verifications'), dict) else {}
