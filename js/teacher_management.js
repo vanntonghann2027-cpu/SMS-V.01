@@ -17,11 +17,53 @@
   const TM_POSITIONS = [
     'គ្រូបង្រៀន',
     'នាយក',
+    'នាយិកា',
     'នាយករង',
+    'នាយិការង',
     'ប្រធានក្រុមបច្ចេកទេស',
+    'អនុ. បច្ចេកទេស',
     'លេខាធិការ',
     'បណ្ណារក្ស',
-    'គ្រូកិច្ចសន្យា'
+    'បរិច្ឆការី-កុំព្យូទ័រ',
+    'គណនេយ្យ',
+    'បេឡា',
+    'ឃ្លាំង',
+    'បន្ទប់ពិសោធន៍',
+    'គ្រូយុវជន',
+    'បរ-ទទប',
+    'គ្រូកិច្ចសន្យា',
+    'ផ្សេងៗ'
+  ];
+
+  const TM_ADMIN_OFFICE_POSITIONS = new Set([
+    'នាយក', 'នាយិកា', 'នាយករង', 'នាយិការង', 'លេខាធិការ',
+    'បណ្ណារក្ស', 'បរិច្ឆការី-កុំព្យូទ័រ', 'គណនេយ្យ', 'បេឡា',
+    'ឃ្លាំង', 'បន្ទប់ពិសោធន៍', 'បរ-ទទប'
+  ]);
+
+  const TM_SPECIALTY_FAMILIES = [
+    { key: 'kh', terms: ['ភាសាខ្មែរ', 'អក្សរសាស្ត្រខ្មែរ', '(khmer', 'khmer)'] },
+    { key: 'kh_dict', terms: ['សរសេរតាមអាន', 'writing'] },
+    { key: 'kh_essay', terms: ['តែងសេចក្តី', 'តែងសេចក្ដី', 'essay'] },
+    { key: 'math', terms: ['គណិតវិទ្យា', '(math', 'math)'] },
+    { key: 'phy', terms: ['រូបវិទ្យា', 'physic'] },
+    { key: 'chem', terms: ['គីមីវិទ្យា', 'chemistry'] },
+    { key: 'bio', terms: ['ជីវវិទ្យា', 'biology'] },
+    { key: 'his', terms: ['ប្រវត្តិវិទ្យា', 'history'] },
+    { key: 'ict', terms: ['ព័ត៌មានវិទ្យា', 'ព័ត៏មានវិទ្យា', 'បច្ចេកវិទ្យាគមនាគមន៍', '(it)', 'ict'] },
+    { key: 'moral', terms: ['សីល-ពលរដ្ឋ', 'សីលធម', 'ពលរដ្ឋវិជ្ជា', 'morality', 'civics'] },
+    { key: 'geo_env', terms: ['ផែនដីវិទ្យា', 'ផែនដីបរិស្ថាន', 'earth science'] },
+    { key: 'geo', terms: ['ភូមិវិទ្យា', 'geography'] },
+    { key: 'home_ec', terms: ['គេហវិទ្យា', 'គេហកិច្ច', 'house education', 'home ec'] },
+    { key: 'sport', terms: ['អប់រំកាយ', 'កីឡា', 'sports'] },
+    { key: 'life_skills', terms: ['បំណិនជីវិត', 'បំនិនជីវិត', 'life skill'] },
+    { key: 'economics', terms: ['សេដ្ឋកិច្ច', 'economy', 'economics'] },
+    { key: 'art', terms: ['សិល្បៈ', '(art', 'art)'] },
+    { key: 'agriculture', terms: ['កសិកម្ម', 'agriculture'] },
+    { key: 'lang_en', terms: ['ភាសាអង់គ្លេស', 'english'] },
+    { key: 'lang_fr', terms: ['ភាសាបារាំង', 'french'] },
+    { key: 'lang_zh', terms: ['ភាសារចិន', 'ភាសាចិន', 'chinese'] },
+    { key: 'lang_generic', terms: ['ភាសាបរទេស', '(language'] }
   ];
 
   const TM_STATUSES = [
@@ -779,8 +821,11 @@
     return this.getSortedTeachers(tm.teachers).filter(t => {
       if (ui.statusFilter !== 'ALL' && t.status !== ui.statusFilter) return false;
       if (ui.positionFilter !== 'ALL' && t.position !== ui.positionFilter) return false;
-      if (ui.specialtyFilter !== 'ALL' && t.specialty !== ui.specialtyFilter && t.secondarySpecialty !== ui.specialtyFilter) {
-        return false;
+      if (ui.specialtyFilter !== 'ALL') {
+        const directMatch = t.specialty === ui.specialtyFilter || t.secondarySpecialty === ui.specialtyFilter;
+        const familyMatch = this.doesTeacherSpecialtyMatchSubject(t.specialty, ui.specialtyFilter) ||
+          this.doesTeacherSpecialtyMatchSubject(t.secondarySpecialty, ui.specialtyFilter);
+        if (!directMatch && !familyMatch) return false;
       }
       if (!q) return true;
       const hay = [
@@ -803,6 +848,10 @@
     const teachingCount = allTeachers.filter(t => t.status === 'កំពុងបង្រៀន').length;
     const adminOtherCount = allTeachers.filter(t => t.status !== 'កំពុងបង្រៀន').length;
     const specialtyOpts = this.getTeacherSubjectOptions();
+    const positionOpts = Array.from(new Set([
+      ...TM_POSITIONS,
+      ...allTeachers.map(t => String(t.position || '').trim()).filter(Boolean)
+    ]));
 
     const kpiHtml = this.renderTmKpiGridHtml([
       {
@@ -897,7 +946,7 @@
             <label for="tmFilterPosition" class="visually-hidden">ចម្រោះតាមតួនាទី</label>
             <select id="tmFilterPosition" class="tm-select">
               <option value="ALL">តួនាទី៖ ទាំងអស់</option>
-              ${TM_POSITIONS.map(p => `<option value="${this.tmEsc(p)}" ${ui.positionFilter === p ? 'selected' : ''}>${this.tmEsc(p)}</option>`).join('')}
+              ${positionOpts.map(p => `<option value="${this.tmEsc(p)}" ${ui.positionFilter === p ? 'selected' : ''}>${this.tmEsc(p)}</option>`).join('')}
             </select>
             <label for="tmFilterSpecialty" class="visually-hidden">ចម្រោះតាមឯកទេស</label>
             <select id="tmFilterSpecialty" class="tm-select">
@@ -983,7 +1032,15 @@
     setVal('tmTeacherNameInput', existing ? existing.khmerName : '');
     setVal('tmTeacherLatinInput', existing ? existing.latinName : '');
     setVal('tmTeacherDobInput', existing ? existing.dob : '');
-    setVal('tmTeacherPositionSelect', existing ? existing.position : 'គ្រូបង្រៀន');
+    const posSelect = document.getElementById('tmTeacherPositionSelect');
+    const targetPos = existing ? (existing.position || 'គ្រូបង្រៀន') : 'គ្រូបង្រៀន';
+    if (posSelect && targetPos && !Array.from(posSelect.options || []).some(o => o.value === targetPos)) {
+      const opt = document.createElement('option');
+      opt.value = targetPos;
+      opt.textContent = targetPos;
+      posSelect.appendChild(opt);
+    }
+    setVal('tmTeacherPositionSelect', targetPos);
     setVal('tmTeacherFrameworkInput', existing ? existing.framework : '');
     setVal('tmTeacherEducationInput', existing ? existing.educationLevel : '');
     setVal('tmTeacherStartDateInput', existing ? existing.startWorkDate : '');
@@ -1219,70 +1276,350 @@
     }], true);
   };
 
+  AppProto.extractTmCellText = function (val) {
+    if (val === null || val === undefined) return '';
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      const y = val.getUTCFullYear();
+      const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(val.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    if (typeof val === 'object') {
+      if (Array.isArray(val.richText)) {
+        return val.richText.map(part => (part && part.text) ? String(part.text) : '').join('').replace(/\u00a0/g, ' ').trim();
+      }
+      if (val.text !== undefined) return String(val.text).replace(/\u00a0/g, ' ').trim();
+      if (val.result !== undefined) return this.extractTmCellText(val.result);
+    }
+    return String(val).replace(/\u00a0/g, ' ').trim();
+  };
+
+  AppProto.parseTmImportDate = function (val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+      const y = val.getUTCFullYear();
+      const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(val.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    if (typeof val === 'number' && Number.isFinite(val) && val > 20000 && val < 90000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(val) * 86400000);
+      return dt.toISOString().slice(0, 10);
+    }
+    const str = this.extractTmCellText(val);
+    if (!str) return '';
+    if (/^\d{5}$/.test(str)) {
+      const num = Number(str);
+      if (num > 20000 && num < 90000) {
+        return new Date(Date.UTC(1899, 11, 30) + num * 86400000).toISOString().slice(0, 10);
+      }
+    }
+    const isoMatch = str.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+    if (isoMatch) {
+      return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+    }
+    const dmyMatch = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    if (dmyMatch) {
+      return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+    }
+    return str;
+  };
+
+  AppProto.normalizeTmImportedPhone = function (val) {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      const digits = String(Math.trunc(val));
+      if (!digits || digits === '0') return '';
+      if ((digits.length === 8 || digits.length === 9) && !digits.startsWith('0')) return `0${digits}`;
+      return digits;
+    }
+    const s = this.extractTmCellText(val);
+    return s === '0' ? '' : s;
+  };
+
+  AppProto.mapTmImportedPositionAndStatus = function (rawPos, rawStatus) {
+    const cleanPos = String(rawPos || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    const cleanStatus = String(rawStatus || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+
+    let position = cleanPos || 'គ្រូបង្រៀន';
+    let forcedStatus = '';
+    if (cleanPos === 'បង្រៀន') {
+      position = 'គ្រូបង្រៀន';
+    } else if (cleanPos === 'ប្រ. បច្ចេកទេស' || cleanPos === 'ប្រធានបច្ចេកទេស') {
+      position = 'ប្រធានក្រុមបច្ចេកទេស';
+    } else if (cleanPos === 'ព្យួរការងារ') {
+      position = 'គ្រូបង្រៀន';
+      forcedStatus = 'ព្យួរការងារ';
+    } else if (cleanPos === 'រៀនបន្ត') {
+      position = 'គ្រូបង្រៀន';
+      forcedStatus = 'លំហែ';
+    }
+
+    let status = '';
+    if (TM_STATUSES.includes(cleanStatus)) {
+      status = cleanStatus;
+    } else if (cleanStatus.includes('ប្តូរសាលា') || cleanStatus.includes('លាឈប់') || cleanStatus.includes('ផ្ទេរ')) {
+      status = 'ផ្ទេរចេញ';
+    } else if (cleanStatus.includes('និវត្ត')) {
+      status = 'ចូលនិវត្តន៍';
+    } else if (cleanStatus.includes('ព្យួរ')) {
+      status = 'ព្យួរការងារ';
+    } else if (cleanStatus.includes('លំហែ') || cleanStatus.includes('មាតុភាព') || cleanStatus.includes('សិក្សា')) {
+      status = 'លំហែ';
+    } else if (forcedStatus) {
+      status = forcedStatus;
+    } else {
+      status = TM_ADMIN_OFFICE_POSITIONS.has(position) ? 'បំពេញភារកិច្ចគ្រប់គ្រង' : 'កំពុងបង្រៀន';
+    }
+
+    if (forcedStatus && status !== 'ផ្ទេរចេញ' && status !== 'ចូលនិវត្តន៍') {
+      status = forcedStatus;
+    }
+
+    return { position, status };
+  };
+
+  AppProto.getSpecialtyFamilyKey = function (label) {
+    const clean = String(label || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!clean) return '';
+    const match = TM_SPECIALTY_FAMILIES.find(f => f.terms.some(t => clean.includes(t)));
+    return match ? match.key : '';
+  };
+
+  AppProto.doesTeacherSpecialtyMatchSubject = function (teacherSpec, targetSubject) {
+    const a = String(teacherSpec || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const b = String(targetSubject || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const famA = this.getSpecialtyFamilyKey(a);
+    const famB = this.getSpecialtyFamilyKey(b);
+    if (famA && famB) {
+      if (famA === famB) return true;
+      const langKeys = new Set(['lang_en', 'lang_fr', 'lang_zh', 'lang_generic']);
+      if ((famB === 'lang_generic' && langKeys.has(famA)) || (famA === 'lang_generic' && langKeys.has(famB))) {
+        return true;
+      }
+      return false;
+    }
+    return b.includes(a) || a.includes(b);
+  };
+
+  AppProto.parseTmCsvText = function (text) {
+    const cleanText = String(text || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let cur = '';
+    let inQ = false;
+
+    for (let i = 0; i < cleanText.length; i += 1) {
+      const ch = cleanText[i];
+      if (ch === '"') {
+        if (inQ && cleanText[i + 1] === '"') {
+          cur += '"';
+          i += 1;
+        } else {
+          inQ = !inQ;
+        }
+      } else if (ch === ',' && !inQ) {
+        row.push(cur);
+        cur = '';
+      } else if ((ch === '\r' || ch === '\n') && !inQ) {
+        if (ch === '\r' && cleanText[i + 1] === '\n') i += 1;
+        row.push(cur);
+        cur = '';
+        if (row.some(c => String(c || '').trim() !== '')) rows.push(row);
+        row = [];
+      } else {
+        cur += ch;
+      }
+    }
+    row.push(cur);
+    if (row.some(c => String(c || '').trim() !== '')) rows.push(row);
+    return rows;
+  };
+
   AppProto.importTeachersFromRows = function (rows) {
     if (!Array.isArray(rows) || rows.length === 0) return 0;
-    let imported = 0;
+    const tm = this.getTeacherManagementState();
 
-    // Detect header row
-    const firstRow = rows[0].map(c => String(c || '').trim());
-    const hasHeader = firstRow.some(cell =>
-      cell.includes('គោត្តនាម') || cell.includes('លេខកូដ') || cell.toLowerCase().includes('name') || cell.toLowerCase().includes('id')
-    );
-    const dataRows = hasHeader ? rows.slice(1) : rows;
-    const colIndex = (patterns, fallbackIdx) => {
-      if (!hasHeader) return fallbackIdx;
-      const found = firstRow.findIndex(h => {
-        const lh = h.toLowerCase();
-        return patterns.some(p => lh.includes(p));
-      });
-      return found >= 0 ? found : fallbackIdx;
+    const normHeader = (v) => this.extractTmCellText(v).replace(/\s+/g, ' ').trim().toLowerCase();
+    const isHeaderRowScore = (row) => {
+      if (!Array.isArray(row)) return 0;
+      const cells = row.map(normHeader).filter(Boolean);
+      if (cells.length < 2) return 0;
+      let score = 0;
+      const hasFirst = cells.some(c => c === 'នាមខ្លួន' || c.includes('នាមខ្លួន'));
+      const hasLast = cells.some(c => c === 'នាមត្រកូល' || c.includes('នាមត្រកូល'));
+      if (hasFirst && hasLast) score += 4;
+      if (cells.some(c => c.includes('គោត្តនាម') || c === 'ឈ្មោះគ្រូ' || c === 'full name' || c === 'teacher name')) score += 3;
+      if (cells.some(c => c.includes('លេខកូដ'))) score += 3;
+      if (cells.some(c => c.includes('អត្តលេខ'))) score += 2;
+      if (cells.some(c => c === 'ភេទ' || c === 'gender')) score += 2;
+      if (cells.some(c => c.includes('ផ្នែកឯកទេស') || c.includes('ឯកទេស'))) score += 2;
+      if (cells.some(c => c === 'តួនាទី' || c.includes('មុខតំណែង'))) score += 2;
+      if (cells.some(c => c.includes('ស្ថានភាព'))) score += 1;
+      if (cells.some(c => c.includes('ថ្ងៃខែឆ្នាំកំណើត') || c === 'ថ្ងៃកំណើត')) score += 2;
+      return score;
     };
 
-    const idxId = colIndex(['លេខកូដ', 'teacher_id', 'code', 'id'], 0);
-    const idxCivil = colIndex(['អត្តលេខ', 'civil'], 1);
-    const idxName = colIndex(['គោត្តនាម', 'ឈ្មោះគ្រូ', 'khmer', 'name'], 2);
-    const idxLatin = colIndex(['ឡាតាំង', 'latin'], 3);
-    const idxGender = colIndex(['ភេទ', 'gender', 'sex'], 4);
-    const idxDob = colIndex(['កំណើត', 'dob', 'birth'], 5);
-    const idxPos = colIndex(['តួនាទី', 'មុខតំណែង', 'position'], 6);
-    const idxFrame = colIndex(['ក្របខណ្ឌ', 'framework'], 7);
-    const idxEdu = colIndex(['វប្បធម៌', 'សញ្ញាបត្រ', 'education'], 8);
-    const idxSpec1 = colIndex(['ឯកទេសទី១', 'ឯកទេស', 'specialty'], 9);
-    const idxSpec2 = colIndex(['ឯកទេសទី២', 'secondary'], 10);
-    const idxPhone = colIndex(['ទូរស័ព្ទ', 'phone'], 11);
-    const idxStart = colIndex(['ចូលបម្រើ', 'start'], 12);
-    const idxStatus = colIndex(['ស្ថានភាព', 'status'], 13);
-    const idxAddr = colIndex(['អាសយដ្ឋាន', 'address'], 14);
+    let headerIdx = -1;
+    let bestScore = 0;
+    const scanLimit = Math.min(rows.length, 20);
+    for (let i = 0; i < scanLimit; i += 1) {
+      const s = isHeaderRowScore(rows[i]);
+      if (s >= 4 && s > bestScore) {
+        bestScore = s;
+        headerIdx = i;
+      }
+    }
+    // Fallback for short 2-3 column files with simple headers like ['លេខកូដ', 'ឈ្មោះ', 'ភេទ']
+    if (headerIdx < 0) {
+      headerIdx = rows.slice(0, scanLimit).findIndex(r => Array.isArray(r) && r.some(c => {
+        const lh = normHeader(c);
+        return lh.includes('គោត្តនាម') || lh.includes('លេខកូដ') || lh === 'name' || lh === 'id';
+      }));
+    }
 
-    dataRows.forEach(r => {
-      if (!Array.isArray(r)) return;
-      const cell = (idx) => (idx >= 0 && idx < r.length) ? String(r[idx] ?? '').trim() : '';
-      const khmerName = cell(idxName);
-      if (!khmerName) return;
-      const rawId = cell(idxId) || this.generateNextTeacherId();
+    const hasHeader = headerIdx >= 0;
+    const headerCells = hasHeader ? rows[headerIdx].map(normHeader) : [];
+    const dataRows = hasHeader ? rows.slice(headerIdx + 1) : rows;
+
+    const findCol = (exactList, includeList, excludeList, fallbackIdx) => {
+      if (!hasHeader) return fallbackIdx;
+      const isExcluded = (h) => Array.isArray(excludeList) && excludeList.some(ex => h.includes(ex));
+      for (let e = 0; e < (exactList || []).length; e += 1) {
+        const idx = headerCells.findIndex(h => h === exactList[e] && !isExcluded(h));
+        if (idx >= 0) return idx;
+      }
+      for (let p = 0; p < (includeList || []).length; p += 1) {
+        const idx = headerCells.findIndex(h => h.includes(includeList[p]) && !isExcluded(h));
+        if (idx >= 0) return idx;
+      }
+      return -1;
+    };
+
+    const idxCode = findCol(['លេខកូដគ្រូ', 'លេខកូដ', 'teacher_id', 'teacher id', 'code', 'id'], ['លេខកូដ', 'teacher_id', 'teacher code'], ['ល.រ', 'លេខរៀង', 'អត្តលេខ'], 0);
+    const idxCivil = findCol(['អត្តលេខ', 'អត្តលេខមន្ត្រី', 'civil_id', 'civil id'], ['អត្តលេខ', 'civil'], [], 1);
+    const idxLastName = findCol(['នាមត្រកូល', 'last name', 'surname', 'family name'], ['នាមត្រកូល'], ['និងនាម'], -1);
+    const idxFirstName = findCol(['នាមខ្លួន', 'first name', 'given name'], ['នាមខ្លួន'], [], -1);
+    const idxFullName = findCol(
+      ['គោត្តនាម និងនាម', 'គោត្តនាម-នាម', 'ឈ្មោះគ្រូ', 'ឈ្មោះពេញ', 'khmer name', 'full name', 'name'],
+      ['គោត្តនាម', 'ឈ្មោះគ្រូ', 'khmername', 'full name'],
+      ['ឡាតាំង', 'latin', 'នាមត្រកូល', 'នាមខ្លួន', 'ឈ្ផោហ'],
+      2
+    );
+    const idxLatin = findCol(['ឈ្មោះឡាតាំង', 'ឡាតាំង', 'latin name', 'latin', 'english name'], ['ឡាតាំង', 'latin'], [], 3);
+    const idxGender = findCol(['ភេទ', 'gender', 'sex'], ['ភេទ', 'gender', 'sex'], [], 4);
+    const idxDob = findCol(
+      ['ថ្ងៃខែឆ្នាំកំណើត', 'ថ្ងៃកំណើត', 'dob', 'date of birth', 'birth date'],
+      ['ថ្ងៃខែឆ្នាំកំណើត', 'ថ្ងៃកំណើត', 'dob', 'birth'],
+      ['ទីកន្លែង', 'place'],
+      5
+    );
+    const idxEmail = findCol(['អ៊ីមែល', 'email', 'e-mail'], ['អ៊ីមែល', 'email'], [], -1);
+    const idxPhone = findCol(['លេខទូរស័ព្ទ', 'ទូរស័ព្ទ', 'phone', 'tel', 'mobile'], ['ទូរស័ព្ទ', 'phone', 'tel'], [], 11);
+    const idxPos = findCol(['តួនាទី', 'មុខតំណែង', 'position', 'role'], ['តួនាទី', 'មុខតំណែង', 'position'], [], 6);
+    const idxFrame = findCol(['ក្របខណ្ឌ', 'framework'], ['ក្របខណ្ឌ', 'framework'], [], 7);
+    const idxSalaryGrade = findCol(['ប្រភេទកាំប្រាក់', 'កាំប្រាក់', 'salary grade'], ['ប្រភេទកាំប្រាក់'], ['ថ្ងៃខែឆ្នាំ'], -1);
+    const idxSalaryStep = findCol(['ថ្នាក់', 'salary step'], [], ['កំណើត', 'សាលា'], -1);
+    const idxEdu = findCol(['កម្រិតវប្បធម៌', 'គុណវុឌ្ឍិ', 'សញ្ញាបត្រ', 'education', 'education level', 'qualification'], ['វប្បធម៌', 'គុណវុឌ្ឍិ', 'សញ្ញាបត្រ', 'education'], [], 8);
+    const idxSpec1 = findCol(['មុខវិជ្ជាឯកទេសទី១', 'ឯកទេសទី១', 'ផ្នែកឯកទេស', 'ឯកទេស', 'specialty', 'subject'], ['ឯកទេសទី១', 'ផ្នែកឯកទេស', 'ឯកទេស', 'specialty'], ['ទី២', 'secondary'], 9);
+    const idxSpec2 = findCol(['មុខវិជ្ជាឯកទេសទី២', 'ឯកទេសទី២', 'secondary specialty', 'secondary'], ['ឯកទេសទី២', 'secondary'], [], 10);
+    const idxStart = findCol(['ថ្ងៃចូលបម្រើការងារ', 'ថ្ងៃចូល', 'start date', 'start work date'], ['ចូលបម្រើ', 'ថ្ងៃចូល', 'start'], [], 12);
+    const idxStatus = findCol(['ស្ថានភាព', 'status'], ['ស្ថានភាព', 'status'], [], 13);
+    const idxAddr = findCol(['អាសយដ្ឋាន', 'address'], ['អាសយដ្ឋាន', 'address'], [], 14);
+    const idxProvince = findCol(['រាជធានី/ខេត្ត', 'ខេត្ត', 'province'], ['រាជធានី', 'ខេត្ត'], ['ទីកន្លែងកំណើត'], -1);
+    const idxDistrict = findCol(['ស្រុក/ខណ្ខ/ក្រុង', 'ស្រុក/ខណ្ឌ/ក្រុង', 'ស្រុក', 'district'], ['ស្រុក', 'ខណ្ឌ', 'ខណ្ខ'], ['ទីកន្លែងកំណើត'], -1);
+    const idxCommune = findCol(['ឃុំ/សង្កាត់', 'ឃុំ', 'សង្កាត់', 'commune'], ['ឃុំ', 'សង្កាត់'], ['ទីកន្លែងកំណើត'], -1);
+    const idxHouse = findCol(['លេខផ្ទះ', 'house'], ['លេខផ្ទះ'], [], -1);
+    const idxNote = findCol(['កំណត់ចំណាំ', 'note', 'notes', 'remark'], ['កំណត់ចំណាំ', 'note'], [], -1);
+    const idxDept = findCol(['នាយកដ្ឋាន', 'department'], ['នាយកដ្ឋាន'], [], -1);
+    const idxTeacherType = findCol(['ប្រភេទនៃគ្រូ', 'ប្រភេទគ្រូ', 'teacher type'], ['ប្រភេទនៃគ្រូ'], [], -1);
+
+    let imported = 0;
+    let added = 0;
+    let updated = 0;
+
+    for (let rIdx = 0; rIdx < dataRows.length; rIdx += 1) {
+      const r = dataRows[rIdx];
+      if (!Array.isArray(r)) continue;
+
+      // Stop if concatenated MoEYS dropdown lookup tables start below teacher rows (CSV exports)
+      const c0 = normHeader(r[0]);
+      const c1 = normHeader(r[1]);
+      const c2 = normHeader(r[2]);
+      if (
+        (c0 === 'សញ្ជាតិ' && (c1 === 'ឈ្ផោហ' || c1 === 'ក្រុង' || c1 === 'ស្រុក' || c2 === 'ស្រុក' || c2 === 'ឃុំ')) ||
+        (c0 === 'ល.រ' && (c1 === 'អត្តលេខ' || c2 === 'នាមត្រកូល'))
+      ) {
+        if (imported > 0) break;
+        continue;
+      }
+
+      const cell = (idx) => (idx >= 0 && idx < r.length) ? this.extractTmCellText(r[idx]) : '';
+      const rawCell = (idx) => (idx >= 0 && idx < r.length) ? r[idx] : '';
+
+      const fullName = cell(idxFullName);
+      const splitName = [cell(idxLastName), cell(idxFirstName)].filter(Boolean).join(' ').trim();
+      const khmerName = (fullName || splitName).replace(/\s+/g, ' ').trim();
+      if (!khmerName || khmerName === 'នាមត្រកូល' || khmerName === 'នាមខ្លួន' || khmerName === 'ឈ្ផោហ') continue;
+
+      const rawCode = cell(idxCode);
+      const rawCivil = cell(idxCivil);
+      let existing = rawCode ? this.getTeacherById(rawCode) : null;
+      if (!existing && rawCivil) {
+        existing = tm.teachers.find(t => t.id === rawCivil || (t.civilId && t.civilId === rawCivil)) || null;
+      }
+
+      const resolvedId = existing ? existing.id : (rawCode || rawCivil || this.generateNextTeacherId());
       const rawGender = cell(idxGender);
       const gender = (rawGender === 'ស្រី' || rawGender.toUpperCase() === 'F' || rawGender.toLowerCase() === 'female') ? 'ស្រី' : 'ប្រុស';
 
-      const res = this.upsertTeacherProfile({
-        id: rawId,
-        civilId: cell(idxCivil),
-        khmerName,
-        latinName: cell(idxLatin),
-        gender,
-        dob: cell(idxDob),
-        position: cell(idxPos) || 'គ្រូបង្រៀន',
-        framework: cell(idxFrame),
-        educationLevel: cell(idxEdu),
-        specialty: cell(idxSpec1),
-        secondarySpecialty: cell(idxSpec2),
-        phone: cell(idxPhone),
-        startWorkDate: cell(idxStart),
-        status: cell(idxStatus) || 'កំពុងបង្រៀន',
-        address: cell(idxAddr)
-      });
-      if (res.ok) imported += 1;
-    });
+      const { position, status } = this.mapTmImportedPositionAndStatus(cell(idxPos), cell(idxStatus));
+      const salaryGrade = cell(idxSalaryGrade);
+      const salaryStep = cell(idxSalaryStep);
+      const combinedFramework = cell(idxFrame) || (salaryGrade && salaryStep ? `${salaryGrade}.${salaryStep}` : salaryGrade);
 
+      const rawAddr = cell(idxAddr);
+      const combinedAddr = rawAddr || [cell(idxHouse), cell(idxCommune), cell(idxDistrict), cell(idxProvince)]
+        .filter(Boolean)
+        .join(', ');
+
+      const rawNote = cell(idxNote);
+      const dept = cell(idxDept);
+      const teacherType = cell(idxTeacherType);
+      const noteParts = [];
+      if (rawNote) noteParts.push(rawNote);
+      if (dept) noteParts.push(`នាយកដ្ឋាន៖ ${dept}`);
+      if (teacherType) noteParts.push(`ប្រភេទ៖ ${teacherType}`);
+
+      const res = this.upsertTeacherProfile({
+        id: resolvedId,
+        civilId: rawCivil || (existing ? existing.civilId : ''),
+        khmerName,
+        latinName: cell(idxLatin) || (existing ? existing.latinName : ''),
+        gender,
+        dob: this.parseTmImportDate(rawCell(idxDob)) || (existing ? existing.dob : ''),
+        phone: this.normalizeTmImportedPhone(rawCell(idxPhone)) || (existing ? existing.phone : ''),
+        email: cell(idxEmail) || (existing ? existing.email : ''),
+        position,
+        framework: combinedFramework || (existing ? existing.framework : ''),
+        educationLevel: cell(idxEdu) || (existing ? existing.educationLevel : ''),
+        specialty: cell(idxSpec1) || (existing ? existing.specialty : ''),
+        secondarySpecialty: cell(idxSpec2) || (existing ? existing.secondarySpecialty : ''),
+        startWorkDate: this.parseTmImportDate(rawCell(idxStart)) || (existing ? existing.startWorkDate : ''),
+        status,
+        address: combinedAddr || (existing ? existing.address : ''),
+        note: noteParts.join(' • ') || (existing ? existing.note : '')
+      }, existing ? existing.id : '');
+
+      if (res.ok) {
+        imported += 1;
+        if (existing) updated += 1;
+        else added += 1;
+      }
+    }
+
+    this._lastTeacherImportStats = { total: imported, added, updated };
     return imported;
   };
 
@@ -1293,57 +1630,51 @@
       let rows = [];
       if (name.endsWith('.csv')) {
         const text = await file.text();
-        rows = text.split(/\r?\n/).filter(l => l.trim()).map(line => {
-          const out = [];
-          let cur = '';
-          let inQ = false;
-          for (let i = 0; i < line.length; i += 1) {
-            const ch = line[i];
-            if (ch === '"') {
-              if (inQ && line[i + 1] === '"') { cur += '"'; i += 1; }
-              else inQ = !inQ;
-            } else if (ch === ',' && !inQ) {
-              out.push(cur);
-              cur = '';
-            } else {
-              cur += ch;
+        rows = this.parseTmCsvText(text);
+      } else {
+        const rawBuf = await file.arrayBuffer();
+        const bytes = rawBuf instanceof Uint8Array ? rawBuf : new Uint8Array(rawBuf);
+        if (typeof ExcelJS !== 'undefined' && name.endsWith('.xlsx')) {
+          try {
+            const wb = new ExcelJS.Workbook();
+            await wb.xlsx.load(bytes);
+            const preferredSheet = (wb.worksheets || []).find(s =>
+              s && s.rowCount > 0 && /គ្រូ|teacher/i.test(String(s.name || ''))
+            ) || (wb.worksheets || []).find(s => s && s.rowCount > 0) || wb.worksheets[0];
+
+            if (preferredSheet) {
+              preferredSheet.eachRow((row) => {
+                const vals = [];
+                const maxC = Math.max(row.cellCount || 0, preferredSheet.columnCount || 0);
+                for (let c = 1; c <= maxC; c += 1) {
+                  const v = row.getCell(c).value;
+                  vals.push(v instanceof Date ? v : this.extractTmCellText(v));
+                }
+                if (vals.some(x => String(x || '').trim() !== '')) rows.push(vals);
+              });
             }
+          } catch (excelErr) {
+            if (typeof XLSX === 'undefined') throw excelErr;
+            rows = [];
           }
-          out.push(cur);
-          return out;
-        });
-      } else if (typeof ExcelJS !== 'undefined' && name.endsWith('.xlsx')) {
-        const buf = await file.arrayBuffer();
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(buf);
-        const ws = wb.worksheets[0];
-        if (ws) {
-          ws.eachRow((row) => {
-            const vals = [];
-            for (let c = 1; c <= row.cellCount; c += 1) {
-              const v = row.getCell(c).value;
-              vals.push(v && typeof v === 'object' && v.text ? v.text : (v ?? ''));
-            }
-            if (vals.some(x => String(x || '').trim() !== '')) rows.push(vals);
-          });
-          // Skip title/subtitle rows above actual header if imported from our template
-          const headerIdx = rows.findIndex(r => r.some(c => String(c).includes('គោត្តនាម') || String(c).includes('លេខកូដ')));
-          if (headerIdx > 0) rows = rows.slice(headerIdx);
         }
-      } else if (typeof XLSX !== 'undefined') {
-        const buf = await file.arrayBuffer();
-        const wb = XLSX.read(buf, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
-        const headerIdx = rows.findIndex(r => Array.isArray(r) && r.some(c => String(c).includes('គោត្តនាម') || String(c).includes('លេខកូដ')));
-        if (headerIdx > 0) rows = rows.slice(headerIdx);
+        if (rows.length === 0 && typeof XLSX !== 'undefined') {
+          const wb = XLSX.read(bytes, { type: 'array', cellDates: true });
+          const targetSheetName = wb.SheetNames.find(n => /គ្រូ|teacher/i.test(n)) || wb.SheetNames[0];
+          const ws = wb.Sheets[targetSheetName];
+          rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true });
+        }
       }
 
       const count = this.importTeachersFromRows(rows);
+      const stats = this._lastTeacherImportStats || { total: count, added: count, updated: 0 };
       if (count > 0) {
         this.saveAndRefreshTeacherView(true);
         if (typeof this.showToast === 'function') {
-          this.showToast(`បាននាំចូលប្រវត្តិរូបគ្រូចំនួន ${this.formatKhNum(count)} នាក់ជោគជ័យ!`, 'success');
+          const detail = stats.updated > 0 && stats.added > 0
+            ? ` (ថ្មី ${this.formatKhNum(stats.added)} • បច្ចុប្បន្នភាព ${this.formatKhNum(stats.updated)})`
+            : (stats.updated > 0 ? ` (ធ្វើបច្ចុប្បន្នភាព ${this.formatKhNum(stats.updated)} នាក់)` : '');
+          this.showToast(`បាននាំចូលប្រវត្តិរូបគ្រូចំនួន ${this.formatKhNum(count)} នាក់ជោគជ័យ!${detail}`, 'success');
         }
       } else if (typeof this.showToast === 'function') {
         this.showToast('រកមិនឃើញទិន្នន័យគ្រូត្រឹមត្រូវក្នុងឯកសារនេះទេ!', 'warning');
@@ -1690,12 +2021,7 @@
       hourCounts.set(t.id, w ? w.totalHours : 0);
     });
 
-    const matchesSubject = (teacherSpec, subName) => {
-      const a = String(teacherSpec || '').trim().toLowerCase();
-      const b = String(subName || '').trim().toLowerCase();
-      if (!a || !b) return false;
-      return a === b || b.includes(a) || a.includes(b);
-    };
+    const matchesSubject = (teacherSpec, subName) => this.doesTeacherSpecialtyMatchSubject(teacherSpec, subName);
 
     let matched = 0;
     const nowIso = new Date().toISOString();
