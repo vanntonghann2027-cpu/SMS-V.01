@@ -862,7 +862,7 @@ class ScoreManagementApp {
       this.applyParsedState(loadedData);
       // If examArrangements or roomSubjectSecrets are missing from local cache, pull from Supabase Cloud
       if ((!this.examArrangements || this.examArrangements.length === 0) ||
-          (!this.roomSubjectSecrets || Object.keys(this.roomSubjectSecrets).length === 0)) {
+        (!this.roomSubjectSecrets || Object.keys(this.roomSubjectSecrets).length === 0)) {
         this.pullFromSupabase({ silent: true }).then(() => {
           this.renderNavigation();
           this.renderCurrentView();
@@ -6029,13 +6029,13 @@ class ScoreManagementApp {
             localStorage.setItem('sms_db_config', JSON.stringify({ ...savedDbConfig, mode: 'supabase' }));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     } else {
       fetch('/api/supabase-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(savedDbConfig)
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     const btnToggleSupabaseKeyVis = document.getElementById('btnToggleSupabaseKeyVis');
@@ -6101,7 +6101,7 @@ class ScoreManagementApp {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(config)
-        }).catch(() => {});
+        }).catch(() => { });
       } catch (err) {
         console.warn('Could not save sms_db_config to localStorage:', err);
       }
@@ -7526,8 +7526,8 @@ class ScoreManagementApp {
             label: 'របាយការណ៍ផែនការ១ឆ្នាំសិស្ស',
             desc: 'ផែនការសិក្សារបស់សិស្សប្រចាំឆ្នាំ (តេស្តដើមឆ្នាំ គ្រោង ប៊ិកខៀវ និងជាក់ស្តែង ប៊ិកក្រហម តាមខែ និងចុងឆ្នាំ)',
             options: [
+              { v: 'all_class', label: 'សិស្សទាំងអស់ក្នុងថ្នាក់ (១សន្លឹក/ម្នាក់)', hint: 'បង្ហាញ បោះពុម្ព និងនាំចេញផែនការសិក្សាសិស្សគ្រប់រូបក្នុងថ្នាក់' },
               { v: 'single', label: 'សិស្សម្នាក់ (មានទិន្នន័យ)', hint: 'បង្ហាញ និងបោះពុម្ពផែនការសិក្សាសម្រាប់សិស្សដែលបានជ្រើសរើស' },
-              { v: 'all_class', label: 'សិស្សទាំងអស់ក្នុងថ្នាក់ (១សន្លឹក/ម្នាក់)', hint: 'បោះពុម្ព និងនាំចេញផែនការសិក្សាសិស្សគ្រប់រូបក្នុងថ្នាក់' },
               { v: 'blank', label: 'ទម្រង់ទទេ (បំពេញដោយដៃ)', hint: 'ទម្រង់ផ្លូវការទទេសម្រាប់បោះពុម្ពចែកសិស្ស' }
             ]
           }
@@ -8292,8 +8292,8 @@ class ScoreManagementApp {
     }
 
     if (isStudyPlan) {
-      if (this.reportState.option !== 'single' && this.reportState.option !== 'all_class' && this.reportState.option !== 'blank') {
-        this.reportState.option = 'single';
+      if (this.reportState.option !== 'all_class' && this.reportState.option !== 'single' && this.reportState.option !== 'blank') {
+        this.reportState.option = 'all_class';
       }
     } else if (isHomeroom && this.reportState.option !== 'diagram' && this.reportState.option !== 'table') {
       this.reportState.option = 'diagram';
@@ -9533,7 +9533,7 @@ class ScoreManagementApp {
         const dictRaw = this.getSubjectScore(pScores, 'kh_dict');
         const essayRaw = this.getSubjectScore(pScores, 'kh_essay');
         if ((dictRaw !== undefined && dictRaw !== null && String(dictRaw).trim() !== '') ||
-            (essayRaw !== undefined && essayRaw !== null && String(essayRaw).trim() !== '')) {
+          (essayRaw !== undefined && essayRaw !== null && String(essayRaw).trim() !== '')) {
           val = (parseFloat(dictRaw) || 0) + (parseFloat(essayRaw) || 0);
         }
       }
@@ -9717,7 +9717,6 @@ class ScoreManagementApp {
       return el ? String(el.value || '').trim() : null;
     };
 
-    const projTitle = readVal('#spProjectTitleInput');
     const provHead = readVal('#spProvinceHeaderInput');
     const schName = readVal('#spSchoolNameInput');
     const acadYr = readVal('#spAcademicYearInput');
@@ -9725,7 +9724,6 @@ class ScoreManagementApp {
     const tName = readVal('#spTeacherNameInput');
     const tPhone = readVal('#spTeacherPhoneInput');
 
-    if (projTitle !== null) rec.projectTitle = projTitle;
     if (provHead !== null) rec.schoolProvinceHeader = provHead;
     if (schName !== null) rec.schoolName = schName;
     if (acadYr !== null) rec.academicYear = acadYr;
@@ -9829,15 +9827,11 @@ class ScoreManagementApp {
         <div style="font-weight:700; color:#1e293b; font-size:0.9rem; margin-bottom:8px;">🏫 ព័ត៌មានសាលារៀន និងគ្រូបន្ទុកថ្នាក់ (ប្រើរួមសម្រាប់ថ្នាក់ទាំងមូល)</div>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(195px, 1fr)); gap:8px;">
           <div>
-            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">គម្រោង / ចំណងជើងទី២</label>
-            <input type="text" class="form-input" id="spProjectTitleInput" value="${esc(rec.projectTitle)}" style="width:100%; font-size:0.84rem;" />
-          </div>
-          <div>
-            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">មន្ទីរអប់រំ (បន្ទាត់ទី៣)</label>
+            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">មន្ទីរអប់រំ (បន្ទាត់ទី១)</label>
             <input type="text" class="form-input" id="spProvinceHeaderInput" value="${esc(rec.schoolProvinceHeader)}" style="width:100%; font-size:0.84rem;" />
           </div>
           <div>
-            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">ឈ្មោះសាលា (បន្ទាត់ទី៤)</label>
+            <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">ឈ្មោះសាលា (បន្ទាត់ទី២)</label>
             <input type="text" class="form-input" id="spSchoolNameInput" value="${esc(rec.schoolName)}" style="width:100%; font-size:0.84rem;" />
           </div>
           <div>
@@ -10839,7 +10833,7 @@ class ScoreManagementApp {
     const sheets = (data && Array.isArray(data.studyPlanSheets) && data.studyPlanSheets.length)
       ? data.studyPlanSheets
       : [{ isBlank: true, studentName: '', gender: '', className: '', familyStatus: '', fatherName: '', fatherContact: '', motherName: '', motherContact: '', photo: '', rows: [] }];
-    const rec = (data && data.studyPlanMeta) || {};
+    const rec = { ...((data && data.studyPlanMeta) || {}), ...this.getStudyPlanFormattedDates((data && data.studyPlanMeta) || {}, (data && data.filters) || {}) };
     const bodyPages = sheets.map((sheet, idx) => {
       const sheetHtml = this.buildStudentStudyPlanSheetHtml(sheet, rec, { isWord: true });
       return idx > 0
@@ -10848,7 +10842,8 @@ class ScoreManagementApp {
     }).join('\n');
 
     return `<!DOCTYPE html>
-<html xmlns:o="urn:schemas-microsoft-com:office:office"
+<html xmlns:v="urn:schemas-microsoft-com:vml"
+      xmlns:o="urn:schemas-microsoft-com:office:office"
       xmlns:w="urn:schemas-microsoft-com:office:word"
       xmlns="http://www.w3.org/TR/REC-html40">
 <head>
@@ -10856,10 +10851,16 @@ class ScoreManagementApp {
   <title>${this.escapeReportHtml((data && data.title) || 'ផែនការសិក្សារបស់សិស្ស')}</title>
   <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
   <style>
-    @page WordSection1 { size: 21cm 29.7cm; margin: 0.7cm 0.7cm 0.7cm 0.7cm; mso-header-margin: 0.25cm; mso-footer-margin: 0.25cm; }
+    @page WordSection1 { size: 21cm 29.7cm; margin: 0.75cm 0.7cm 0.7cm 0.7cm; mso-header-margin: 0.25cm; mso-footer-margin: 0.25cm; }
     div.WordSection1 { page: WordSection1; }
-    body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000000; margin: 0; }
-    table { border-collapse: collapse; }
+    body { font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; color: #000000; margin: 0; padding: 0; }
+    p, div { margin: 0; padding: 0; mso-margin-top-alt: 0pt; mso-margin-bottom-alt: 0pt; }
+    table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    td, th { mso-para-margin: 0pt; }
+    .sp-word-layout-table, .sp-word-layout-table td, .sp-word-layout-table th { border: none; mso-border-alt: none; }
+    .sp-word-matrix { width: 554pt; border-collapse: collapse; table-layout: fixed; }
+    .sp-word-matrix th, .sp-word-matrix td { border: 0.75pt solid #000000; mso-border-alt: solid #000000 .5pt; }
+    .sp-vert-th { layout-flow: vertical-ideographic; mso-layout-flow-alt: bottom-to-top; writing-mode: tb-rl; text-align: center; vertical-align: middle; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -12515,9 +12516,9 @@ class ScoreManagementApp {
     const valid = (this.students || []).filter(s => !this.isIncompleteLateStudent(s));
     const gradeClassesPool = (f.gradeKey && f.gradeKey !== 'ALL')
       ? [...new Set([
-          ...this.getClassListForGradeKey(f.gradeKey),
-          ...valid.filter(s => this.studentMatchesGrade(s, f.gradeKey)).map(s => String(s.class || s.newClass || '').trim()).filter(Boolean)
-        ])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+        ...this.getClassListForGradeKey(f.gradeKey),
+        ...valid.filter(s => this.studentMatchesGrade(s, f.gradeKey)).map(s => String(s.class || s.newClass || '').trim()).filter(Boolean)
+      ])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       : [...new Set(valid.map(s => String(s.class || s.newClass || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     const buildGradeOptions = () => {
@@ -12696,8 +12697,8 @@ class ScoreManagementApp {
             <span><span style="display: inline-block; width: 12px; height: 12px; background: #eff6ff; border: 1px solid #93c5fd; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ច = ច្បាប់ (ច្ប)</span>
             <span><span style="display: inline-block; width: 12px; height: 12px; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> អ = អត់ច្បាប់ (អ/ច្ប)</span>
             ${showSundays
-              ? '<span><span style="display: inline-block; width: 12px; height: 12px; background: #fef9c3; border: 1px solid #fde047; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ពណ៌លឿង = ថ្ងៃអាទិត្យ (អា)</span>'
-              : '<span style="color: #64748b;">ថ្ងៃអាទិត្យ៖ បានលាក់ (បង្ហាញតែ ចន្ទ–សៅរ៍)</span>'}
+        ? '<span><span style="display: inline-block; width: 12px; height: 12px; background: #fef9c3; border: 1px solid #fde047; border-radius: 2px; vertical-align: middle; margin-right: 2px;"></span> ពណ៌លឿង = ថ្ងៃអាទិត្យ (អា)</span>'
+        : '<span style="color: #64748b;">ថ្ងៃអាទិត្យ៖ បានលាក់ (បង្ហាញតែ ចន្ទ–សៅរ៍)</span>'}
           </div>
         </div>
 
@@ -13141,11 +13142,11 @@ class ScoreManagementApp {
         try {
           const l = this.getKhmerLunarDate(f.signDate);
           if (l) lunarLine = l;
-        } catch (_) {}
+        } catch (_) { }
         try {
           const s = this.formatKhmerDocSolarDate(f.signDate, loc);
           if (s) solarLine = s;
-        } catch (_) {}
+        } catch (_) { }
       }
       const dateLinesHtml = `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>`;
       const teacherName = page.teacherName || '';
@@ -13552,11 +13553,11 @@ class ScoreManagementApp {
         try {
           const l = this.getKhmerLunarDate(f.signDate);
           if (l) lunarDisplayText = l;
-        } catch (_) {}
+        } catch (_) { }
         try {
           const s = this.formatKhmerDocSolarDate(f.signDate, loc);
           if (s) dateDisplayText = s;
-        } catch (_) {}
+        } catch (_) { }
       }
 
       ws.mergeCells(`${sigColStart}${footerRow1}:${lastColLetter}${footerRow1}`);
@@ -14847,7 +14848,30 @@ class ScoreManagementApp {
     };
   }
 
-  buildStudentStudyPlanReportData(f, option = 'single') {
+  getStudyPlanFormattedDates(rec, filters = {}) {
+    const f = filters || {};
+    const loc = (rec && rec.location) || 'ស្រីស្នំ';
+    if (f.showDate === false) {
+      return {
+        lunarDate: 'ថ្ងៃ ............ ខែ ............ ឆ្នាំ ............ ព.ស. ២៥......',
+        solarDate: `${loc}, ថ្ងៃទី ...... ខែ ...... ឆ្នាំ២០...`
+      };
+    }
+    let signDateVal = f.signDate ? String(f.signDate).trim() : '';
+    if (!signDateVal) {
+      const d = new Date();
+      signDateVal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    let lunarDate = '';
+    try { lunarDate = this.getKhmerLunarDate(signDateVal); } catch (_) { lunarDate = ''; }
+    const solarDate = this.formatKhmerDocSolarDate(signDateVal, loc);
+    return {
+      lunarDate: lunarDate || 'ថ្ងៃ ............ ខែ ............ ឆ្នាំ ............ ព.ស. ២៥......',
+      solarDate: solarDate || `${loc}, ថ្ងៃទី ...... ខែ ...... ឆ្នាំ២០...`
+    };
+  }
+
+  buildStudentStudyPlanReportData(f, option = 'all_class') {
     let clsName = (f && f.classVal && f.classVal !== 'ALL') ? String(f.classVal).trim() : '';
     if (!clsName && typeof document !== 'undefined') {
       const classSel = document.getElementById('reportClassSelect');
@@ -14940,6 +14964,8 @@ class ScoreManagementApp {
       [r.finalPlan, r.finalAct].filter(Boolean).join('/')
     ]);
 
+    const formattedDates = this.getStudyPlanFormattedDates(rec, f);
+
     return {
       filters: { ...(f || {}), classVal: clsName },
       title: 'ផែនការសិក្សារបស់សិស្ស ១ឆ្នាំ',
@@ -14958,7 +14984,12 @@ class ScoreManagementApp {
         studentCount: sheets.length
       },
       studyPlanOption: option,
-      studyPlanMeta: { ...rec, periods: (rec.periods || []).map(p => ({ ...p })) },
+      studyPlanMeta: {
+        ...rec,
+        lunarDate: formattedDates.lunarDate,
+        solarDate: formattedDates.solarDate,
+        periods: (rec.periods || []).map(p => ({ ...p }))
+      },
       studyPlanSheets: sheets,
       note: '',
       summary: ''
@@ -15383,10 +15414,11 @@ class ScoreManagementApp {
       ? meta.periods
       : this.getStudyPlanDefaultPeriods();
     const rows = Array.isArray(s.rows) ? s.rows : [];
-    const emblemUri = this.getMoeysEmblemDataUri();
     const dividerUri = this.getKhmerHeaderDivider();
     const yearKh = this.toKhmerNum(meta.academicYear || this.activeYear || '2026-2027');
-    const loc = meta.location || 'ស្រីស្នំ';
+    const dates = (meta.lunarDate && meta.solarDate)
+      ? { lunarDate: meta.lunarDate, solarDate: meta.solarDate }
+      : this.getStudyPlanFormattedDates(meta, {});
 
     const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
     const genderDisp = isBlank ? '..........' : (s.gender || '......');
@@ -15404,11 +15436,11 @@ class ScoreManagementApp {
     const hasRasterPhoto = !isBlank && typeof s.photo === 'string' && /^data:image\/(jpeg|jpg|png|gif|bmp|webp);base64,/i.test(s.photo);
     const photoBoxHtml = isWord
       ? (hasRasterPhoto
-        ? `<table style="border-collapse:collapse; width:57pt; height:73.5pt; border:1pt solid #000000; margin-left:auto;">
-             <tr><td width="76" height="98" style="width:57pt; height:73.5pt; padding:0; border:1pt solid #000000; text-align:center; vertical-align:middle;"><img src="${s.photo}" width="74" height="96" style="width:55.5pt; height:72pt; display:block;" /></td></tr>
+        ? `<table border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse; width:57pt; height:73.5pt; border:0.75pt solid #000000; mso-border-alt:solid #000000 .5pt; margin-left:auto;">
+             <tr><td width="76" height="98" style="width:57pt; height:73.5pt; padding:0; border:0.75pt solid #000000; mso-border-alt:solid #000000 .5pt; text-align:center; vertical-align:middle;"><img src="${s.photo}" width="74" height="96" style="width:55.5pt; height:72pt; display:block;" /></td></tr>
            </table>`
-        : `<table style="border-collapse:collapse; width:57pt; height:73.5pt; border:1pt solid #000000; margin-left:auto;">
-             <tr><td width="76" height="98" style="width:57pt; height:73.5pt; padding:2pt; border:1pt solid #000000; text-align:center; vertical-align:middle; font-family:'Khmer OS Siemreap','Siemreap',sans-serif; font-size:8.5pt; color:#000000;">រូបថត ៤×៦</td></tr>
+        : `<table border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse; width:57pt; height:73.5pt; border:0.75pt solid #000000; mso-border-alt:solid #000000 .5pt; margin-left:auto;">
+             <tr><td width="76" height="98" style="width:57pt; height:73.5pt; padding:2pt; border:0.75pt solid #000000; mso-border-alt:solid #000000 .5pt; text-align:center; vertical-align:middle; font-family:'Khmer OS Siemreap','Siemreap',sans-serif; font-size:8.5pt; color:#000000;">រូបថត ៤×៦</td></tr>
            </table>`)
       : (hasRasterPhoto
         ? `<div style="width:74px; height:96px; border:1px solid #000000; margin-left:auto; overflow:hidden; display:flex; align-items:center; justify-content:center; background:#ffffff;">
@@ -15420,49 +15452,56 @@ class ScoreManagementApp {
 
     const fontMoul = "'Khmer OS Muol Light', 'Moul', serif";
     const fontBody = "'Khmer OS Siemreap', 'Siemreap', 'Battambang', sans-serif";
-    const borderCss = isWord ? '1pt solid #000000' : '1px solid #000000';
+    const borderCss = isWord ? '0.75pt solid #000000' : '1px solid #000000';
+    const wordLayoutClass = isWord ? ' class="sp-word-layout-table" border="0" cellspacing="0" cellpadding="0"' : '';
+    const sheetTableW = isWord ? '554pt' : '100%';
+    const colWidths = isWord
+      ? { no: '19pt', sub: '76pt', early: '35pt', p: '19pt', fin: '22pt' }
+      : { no: '3.5%', sub: '13.5%', early: '6.0%', p: '3.45%', fin: '4.0%' };
+
+    const colGroupHtml = `
+      <colgroup>
+        <col style="width:${colWidths.no};" />
+        <col style="width:${colWidths.sub};" />
+        <col style="width:${colWidths.early};" />
+        ${Array.from({ length: 20 }, () => `<col style="width:${colWidths.p};" />`).join('')}
+        <col style="width:${colWidths.fin};" />
+        <col style="width:${colWidths.fin};" />
+      </colgroup>`;
 
     const dividerImgHtml = (dividerUri && /^data:image\/(png|jpeg|jpg|gif);base64,/i.test(dividerUri))
       ? `<div style="text-align:center; margin-top:2px;"><img src="${dividerUri}" width="96" height="9" style="width:72pt; height:6.5pt; display:inline-block;" alt="" /></div>`
       : '';
 
-    const emblemImgHtml = emblemUri
-      ? `<div style="padding-left:${isWord ? '42pt' : '54px'}; margin-bottom:2px;"><img src="${emblemUri}" width="46" height="46" style="width:34.5pt; height:34.5pt; display:block;" alt="MoEYS" /></div>`
-      : '';
-
     const periodHeaderCells = periods.map(p => `
-      <th colspan="2" style="border:${borderCss}; padding:2px 1px; font-family:${fontBody}; font-size:8pt; font-weight:700; text-align:center; vertical-align:middle; height:${isWord ? '18pt' : '22px'};">${esc((p && p.label) || '') || '&nbsp;'}</th>`).join('');
+      <th colspan="2" style="border:${borderCss}; width:${isWord ? '38pt' : '6.9%'}; padding:2px 1px; font-family:${fontBody}; font-size:8pt; font-weight:700; text-align:center; vertical-align:middle; height:${isWord ? '18pt' : '22px'};">${esc((p && p.label) || '') || '&nbsp;'}</th>`).join('');
 
-    const subHeaderCell = (label) => isWord
-      ? `<th style="border:${borderCss}; width:3.5%; height:48pt; mso-rotate:90; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:7.8pt; font-weight:bold; padding:1pt 0;">${label}</th>`
-      : `<th style="border:${borderCss}; width:3.5%; height:62px; text-align:center; vertical-align:middle; font-family:${fontBody}; padding:2px 0;"><span style="display:inline-block; writing-mode:vertical-rl; transform:rotate(180deg); font-size:7.8pt; font-weight:700; line-height:1.1; white-space:nowrap;">${label}</span></th>`;
+    const subHeaderCell = (label, colW) => isWord
+      ? `<th class="sp-vert-th" style="border:${borderCss}; width:${colW}; height:56pt; layout-flow:vertical-ideographic; mso-layout-flow-alt:bottom-to-top; writing-mode:tb-rl; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:7.8pt; font-weight:bold; padding:2pt 0; white-space:nowrap;"><p style="margin:0; text-align:center; line-height:1.05; white-space:nowrap;">${label}</p></th>`
+      : `<th style="border:${borderCss}; width:${colW}; height:62px; text-align:center; vertical-align:middle; font-family:${fontBody}; padding:2px 0;"><span style="display:inline-block; writing-mode:vertical-rl; transform:rotate(180deg); font-size:7.8pt; font-weight:700; line-height:1.1; white-space:nowrap;">${label}</span></th>`;
 
-    const finalSubHeaderCell = (label) => isWord
-      ? `<th style="border:${borderCss}; width:4.0%; height:48pt; mso-rotate:90; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:7.8pt; font-weight:bold; padding:1pt 0;">${label}</th>`
-      : `<th style="border:${borderCss}; width:4.0%; height:62px; text-align:center; vertical-align:middle; font-family:${fontBody}; padding:2px 0;"><span style="display:inline-block; writing-mode:vertical-rl; transform:rotate(180deg); font-size:7.8pt; font-weight:700; line-height:1.1; white-space:nowrap;">${label}</span></th>`;
-
-    const periodSubHeaders = periods.map(() => `${subHeaderCell('គ្រោង')}${subHeaderCell('ជាក់ស្តែង')}`).join('');
-    const finalSubHeaders = `${finalSubHeaderCell('គ្រោង')}${finalSubHeaderCell('ជាក់ស្តែង')}`;
+    const periodSubHeaders = periods.map(() => `${subHeaderCell('គ្រោង', colWidths.p)}${subHeaderCell('ជាក់ស្តែង', colWidths.p)}`).join('');
+    const finalSubHeaders = `${subHeaderCell('គ្រោង', colWidths.fin)}${subHeaderCell('ជាក់ស្តែង', colWidths.fin)}`;
 
     const matrixRowsHtml = rows.map(r => {
-      const cell = (val, color, widthPct) =>
-        `<td style="border:${borderCss}; width:${widthPct}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:9pt; font-weight:600; color:${color}; height:${isWord ? '17pt' : '22px'};">${val ? esc(val) : '&nbsp;'}</td>`;
+      const cell = (val, color, widthVal) =>
+        `<td style="border:${borderCss}; width:${widthVal}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:9pt; font-weight:600; color:${color}; height:${isWord ? '18pt' : '22px'};">${val ? esc(val) : '&nbsp;'}</td>`;
       const pCells = (r.periods || []).map(p =>
-        `${cell(isBlank ? '' : p.plan, '#1d4ed8', '3.5%')}${cell(isBlank ? '' : p.act, '#dc2626', '3.5%')}`
+        `${cell(isBlank ? '' : p.plan, '#1d4ed8', colWidths.p)}${cell(isBlank ? '' : p.act, '#dc2626', colWidths.p)}`
       ).join('');
       return `
-        <tr>
-          <td style="border:${borderCss}; width:3.5%; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:8.8pt;">${esc(r.index)}</td>
-          <td style="border:${borderCss}; width:12.5%; padding:2px 4px; text-align:left; vertical-align:middle; font-family:${fontBody}; font-size:8.6pt; white-space:nowrap;">${esc(r.name)}</td>
-          ${cell(isBlank ? '' : r.early, '#000000', '6.0%')}
+        <tr style="height:${isWord ? '18pt' : '22px'};">
+          <td style="border:${borderCss}; width:${colWidths.no}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:8.8pt;">${esc(r.index)}</td>
+          <td style="border:${borderCss}; width:${colWidths.sub}; padding:2px 4px; text-align:left; vertical-align:middle; font-family:${fontBody}; font-size:8.5pt; white-space:nowrap;">${esc(r.name)}</td>
+          ${cell(isBlank ? '' : r.early, '#000000', colWidths.early)}
           ${pCells}
-          ${cell(isBlank ? '' : r.finalPlan, '#1d4ed8', '4.0%')}
-          ${cell(isBlank ? '' : r.finalAct, '#dc2626', '4.0%')}
+          ${cell(isBlank ? '' : r.finalPlan, '#1d4ed8', colWidths.fin)}
+          ${cell(isBlank ? '' : r.finalAct, '#dc2626', colWidths.fin)}
         </tr>`;
     }).join('');
 
     const contactRow = (label, value, isBoldRow = false) => `
-      <table style="width:100%; border-collapse:collapse; border:none;">
+      <table${wordLayoutClass} style="width:100%; border-collapse:collapse; border:none;">
         <tr>
           <td style="border:none; width:44%; padding:0; text-align:left; white-space:nowrap; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${label}</td>
           <td style="border:none; width:56%; padding:0; text-align:left; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${value || '&nbsp;'}</td>
@@ -15470,19 +15509,16 @@ class ScoreManagementApp {
       </table>`;
 
     return `
-      <div style="width:100%; color:#000000; font-family:${fontBody};">
-        <table style="width:100%; border-collapse:collapse; border:none;">
+      <div style="width:${sheetTableW}; color:#000000; font-family:${fontBody};">
+        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none;">
           <tr>
-            <td style="border:none; width:60%; vertical-align:top; text-align:left; padding:0;">
-              ${emblemImgHtml}
-              <div style="font-family:${fontMoul}; font-size:9pt; font-weight:700; line-height:1.5; color:#000000;">
-                <div>ក្រសួងអប់រំយុវជន និងកីឡា</div>
-                <div>${esc(meta.projectTitle || 'គម្រោងកែលម្អការអប់រំចំណេះទូទៅ (គ.ក.អ.ច)')}</div>
+            <td style="border:none; width:${isWord ? '332pt' : '60%'}; vertical-align:top; text-align:left; padding:${isWord ? '18pt 0 0 0' : '22px 0 0 0'};">
+              <div style="font-family:${fontMoul}; font-size:9.5pt; font-weight:700; line-height:1.55; color:#000000;">
                 <div>${esc(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប')}</div>
                 <div>${esc(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា')}</div>
               </div>
             </td>
-            <td style="border:none; width:40%; vertical-align:top; text-align:center; padding:0;">
+            <td style="border:none; width:${isWord ? '222pt' : '40%'}; vertical-align:top; text-align:center; padding:0;">
               <div style="font-family:${fontMoul}; font-size:10.5pt; line-height:1.55; color:#000000;">
                 <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
                 <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
@@ -15492,18 +15528,18 @@ class ScoreManagementApp {
           </tr>
         </table>
 
-        <div style="text-align:center; font-family:${fontMoul}; font-size:10.8pt; font-weight:700; margin:4px 0 8px 0; color:#000000;">
+        <div style="text-align:center; font-family:${fontMoul}; font-size:11pt; font-weight:700; margin:${isWord ? '6pt 0 8pt 0' : '6px 0 8px 0'}; color:#000000;">
           ផែនការសិក្សារបស់សិស្ស ឆ្នាំសិក្សា ${esc(yearKh)}
         </div>
 
-        <table style="width:100%; border-collapse:collapse; border:none; margin-bottom:6px;">
+        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none; margin-bottom:${isWord ? '6pt' : '6px'};">
           <tr>
-            <td style="border:none; width:14%; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">សិស្សឈ្មោះ៖</td>
-            <td style="border:none; width:23%; padding:1.5px 4px; font-family:${fontBody}; font-size:9.2pt; font-weight:700; white-space:nowrap;">${esc(stuNameDisp)}</td>
-            <td style="border:none; width:48%; padding:1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">
+            <td style="border:none; width:${isWord ? '76pt' : '14%'}; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">សិស្សឈ្មោះ៖</td>
+            <td style="border:none; width:${isWord ? '128pt' : '23%'}; padding:1.5px 4px; font-family:${fontBody}; font-size:9.2pt; font-weight:700; white-space:nowrap;">${esc(stuNameDisp)}</td>
+            <td style="border:none; width:${isWord ? '266pt' : '48%'}; padding:1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">
               ភេទ &nbsp;<span style="font-weight:700;">${esc(genderDisp)}</span> &nbsp;&nbsp;&nbsp; ថ្នាក់ទី &nbsp;<span style="font-weight:700;">${classDisp}</span> &nbsp;&nbsp;&nbsp; ស្ថានភាពគ្រួសារ &nbsp;&nbsp;<span>${famDisp}</span>
             </td>
-            <td rowspan="4" style="border:none; width:15%; padding:0; text-align:right; vertical-align:top;">
+            <td rowspan="4" style="border:none; width:${isWord ? '84pt' : '15%'}; padding:0; text-align:right; vertical-align:top;">
               ${photoBoxHtml}
             </td>
           </tr>
@@ -15524,19 +15560,20 @@ class ScoreManagementApp {
           </tr>
         </table>
 
-        <table class="sp-matrix-table" style="width:100%; border-collapse:collapse; table-layout:fixed;">
+        <table class="${isWord ? 'sp-word-matrix' : 'sp-matrix-table'}" style="width:${sheetTableW}; border-collapse:collapse; table-layout:fixed;"${isWord ? ' border="1" cellspacing="0" cellpadding="0"' : ''}>
+          ${colGroupHtml}
           <thead>
-            <tr>
-              <th rowspan="3" style="border:${borderCss}; width:3.5%; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">ល.រ</th>
-              <th rowspan="3" style="border:${borderCss}; width:12.5%; font-family:${fontBody}; font-size:8.6pt; font-weight:700; text-align:center; vertical-align:middle;">មុខវិជ្ជា</th>
-              <th rowspan="3" style="border:${borderCss}; width:6.0%; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.25;">តេស្ត<br>ដើមឆ្នាំ</th>
-              <th colspan="20" style="border:${borderCss}; padding:3px 2px; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ</th>
-              <th colspan="2" rowspan="2" style="border:${borderCss}; width:8.0%; padding:2px 1px; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.25;">ពិន្ទុ<br>ចុងឆ្នាំ</th>
+            <tr style="height:${isWord ? '20pt' : '24px'};">
+              <th rowspan="3" style="border:${borderCss}; width:${colWidths.no}; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">ល.រ</th>
+              <th rowspan="3" style="border:${borderCss}; width:${colWidths.sub}; font-family:${fontBody}; font-size:8.6pt; font-weight:700; text-align:center; vertical-align:middle;">មុខវិជ្ជា</th>
+              <th rowspan="3" style="border:${borderCss}; width:${colWidths.early}; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.2;">តេស្ត<br>ដើមឆ្នាំ</th>
+              <th colspan="20" style="border:${borderCss}; width:${isWord ? '380pt' : '69%'}; padding:3px 2px; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ</th>
+              <th colspan="2" rowspan="2" style="border:${borderCss}; width:${isWord ? '44pt' : '8.0%'}; padding:2px 1px; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.2;">ពិន្ទុ<br>ចុងឆ្នាំ</th>
             </tr>
-            <tr>
+            <tr style="height:${isWord ? '18pt' : '22px'};">
               ${periodHeaderCells}
             </tr>
-            <tr>
+            <tr style="height:${isWord ? '56pt' : '62px'};">
               ${periodSubHeaders}
               ${finalSubHeaders}
             </tr>
@@ -15546,30 +15583,30 @@ class ScoreManagementApp {
           </tbody>
         </table>
 
-        <div style="margin-top:5px; font-family:${fontBody}; font-size:8.2pt; line-height:1.45; color:#000000;">
+        <div style="margin-top:${isWord ? '5pt' : '5px'}; font-family:${fontBody}; font-size:8.2pt; line-height:1.45; color:#000000;">
           <div>កម្រិតនិទ្ទេស៖ F ក្រោម 50% &nbsp;&nbsp; E = 50%-60% &nbsp;&nbsp; D = 60%-70% &nbsp;&nbsp; C = 70%-80% &nbsp;&nbsp; B = 80%-90% &nbsp;&nbsp; A ចាប់ពី90% ឡើង</div>
           <div>• <u>បញ្ជាក់</u>៖ គ្រោងសូមសរសេរ <span style="color:#1d4ed8; font-weight:bold; font-style:italic;">ប៊ិកខៀវ</span> និង ជាក់ស្តែងសរសេរ <span style="color:#dc2626; font-weight:bold; font-style:italic;">ប៊ិកក្រហម</span></div>
         </div>
 
-        <table style="width:100%; border-collapse:collapse; border:none; margin-top:6px; font-family:${fontBody}; font-size:8.8pt; line-height:1.45; color:#000000;">
+        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none; margin-top:${isWord ? '6pt' : '6px'}; font-family:${fontBody}; font-size:8.5pt; line-height:1.45; color:#000000;">
           <tr>
             <td colspan="2" style="border:none; padding:0;"></td>
-            <td colspan="2" style="border:none; padding:0 0 1px 0; text-align:right; white-space:nowrap; font-size:8.5pt;">
-              ថ្ងៃ ............ ខែ ............ ឆ្នាំ ............ ព.ស. ២៥......
+            <td colspan="2" style="border:none; padding:0 2pt 1pt 0; text-align:right; white-space:nowrap; font-size:8.2pt;">
+              ${esc(dates.lunarDate)}
             </td>
           </tr>
           <tr>
-            <td style="border:none; width:24%; text-align:center; vertical-align:top; padding:0;">
+            <td style="border:none; width:${isWord ? '127pt' : '23%'}; text-align:center; vertical-align:top; padding:0;">
               <br>បានឃើញ និង ឯកភាព<br>គ្រូទទួលបន្ទុកថ្នាក់
             </td>
-            <td style="border:none; width:26%; text-align:center; vertical-align:top; padding:0;">
+            <td style="border:none; width:${isWord ? '138pt' : '25%'}; text-align:center; vertical-align:top; padding:0;">
               ហត្ថលេខា<br>ស្នាមមេដៃមាតាបិតា<br>ឬអ្នកអាណាព្យាបាលសិស្ស<br>ដើមឆ្នាំ
             </td>
-            <td style="border:none; width:26%; text-align:center; vertical-align:top; padding:0;">
+            <td style="border:none; width:${isWord ? '139pt' : '25%'}; text-align:center; vertical-align:top; padding:0;">
               ហត្ថលេខា<br>ស្នាមមេដៃមាតាបិតា<br>ឬអ្នកអាណាព្យាបាលសិស្ស<br>ចុងឆ្នាំ
             </td>
-            <td style="border:none; width:24%; text-align:center; vertical-align:top; padding:0;">
-              ${esc(loc)},ថ្ងៃទី ...... ខែ ...... ឆ្នាំ២០...<br>ហត្ថលេខា/ឈ្មោះសិស្ស
+            <td style="border:none; width:${isWord ? '150pt' : '27%'}; text-align:center; vertical-align:top; padding:0;">
+              <div style="white-space:nowrap; font-size:8pt;">${esc(dates.solarDate)}</div><div>ហត្ថលេខា/ឈ្មោះសិស្ស</div>
             </td>
           </tr>
           <tr>
@@ -15589,7 +15626,7 @@ class ScoreManagementApp {
     const sheets = (data && Array.isArray(data.studyPlanSheets) && data.studyPlanSheets.length)
       ? data.studyPlanSheets
       : [{ isBlank: true, studentName: '', gender: '', className: '', familyStatus: '', fatherName: '', fatherContact: '', motherName: '', motherContact: '', photo: '', rows: [] }];
-    const rec = (data && data.studyPlanMeta) || {};
+    const rec = { ...((data && data.studyPlanMeta) || {}), ...this.getStudyPlanFormattedDates((data && data.studyPlanMeta) || {}, (data && data.filters) || {}) };
     return sheets.map((sheet, idx) => {
       const sepStyle = (sheets.length > 1 && idx < sheets.length - 1)
         ? 'border-bottom: 2px dashed #cbd5e1; margin-bottom: 18px; padding-bottom: 14px;'
@@ -15916,12 +15953,12 @@ class ScoreManagementApp {
             ${theadHtml}
             <tbody>
               ${data.rows.map(r => `<tr>${r.map((c, i) => {
-                if (i === 1) {
-                  return `<td class="book-student-name" style="text-align: left; padding: 1.5px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
-                }
-                const align = 'center';
-                return `<td style="text-align:${align}; padding: 1.5px 1px; font-size: 11pt !important;">${esc(c)}</td>`;
-              }).join('')}</tr>`).join('')}
+          if (i === 1) {
+            return `<td class="book-student-name" style="text-align: left; padding: 1.5px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
+          }
+          const align = 'center';
+          return `<td style="text-align:${align}; padding: 1.5px 1px; font-size: 11pt !important;">${esc(c)}</td>`;
+        }).join('')}</tr>`).join('')}
               <!-- 3 Summary rows as shown in user image -->
               <tr>
                 <td colspan="3" style="text-align: center; font-weight: bold; padding: 2px; font-size: 11pt;">សរុប</td>
@@ -16028,12 +16065,12 @@ class ScoreManagementApp {
             ${theadHtml}
             <tbody>
               ${data.rows.map(r => `<tr>${r.map((c, i) => {
-                if (i === 1) {
-                  return `<td class="book-student-name" style="text-align: left; padding: 2px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
-                }
-                const align = 'center';
-                return `<td style="text-align:${align}; padding: 2px 1.5px; font-size: 11pt !important;">${esc(c)}</td>`;
-              }).join('')}</tr>`).join('')}
+          if (i === 1) {
+            return `<td class="book-student-name" style="text-align: left; padding: 2px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
+          }
+          const align = 'center';
+          return `<td style="text-align:${align}; padding: 2px 1.5px; font-size: 11pt !important;">${esc(c)}</td>`;
+        }).join('')}</tr>`).join('')}
               <!-- 3 Summary rows as shown in user image -->
               <tr>
                 <td colspan="3" style="text-align: center; font-weight: bold; padding: 2.5px; font-size: 11pt;">សរុប</td>
@@ -16112,12 +16149,12 @@ class ScoreManagementApp {
           ${theadHtml}
           <tbody>
             ${data.rows.map(r => `<tr>${r.map((c, i) => {
-              if (i === 1) {
-                return `<td class="book-student-name" style="text-align: left; padding: 2.5px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
-              }
-              const align = 'center';
-              return `<td style="text-align:${align}; padding: 2.5px 2px; font-size: 11pt !important;">${esc(c)}</td>`;
-            }).join('')}</tr>`).join('')}
+        if (i === 1) {
+          return `<td class="book-student-name" style="text-align: left; padding: 2.5px 3px; font-size: 11pt !important; font-weight: 600 !important; white-space: nowrap !important;">${esc(c)}</td>`;
+        }
+        const align = 'center';
+        return `<td style="text-align:${align}; padding: 2.5px 2px; font-size: 11pt !important;">${esc(c)}</td>`;
+      }).join('')}</tr>`).join('')}
             <!-- 3 Summary rows as shown in user image -->
             <tr>
               <td colspan="3" style="text-align: center; font-weight: bold; padding: 3px; font-size: 11pt;">សរុប</td>
@@ -16997,7 +17034,7 @@ class ScoreManagementApp {
       return;
     }
     if (itemKey === 'student_study_plan') {
-      await this.exportStudentStudyPlanExcel(data.filters, option || 'single');
+      await this.exportStudentStudyPlanExcel(data.filters, option || 'all_class');
       return;
     }
 
@@ -17581,8 +17618,8 @@ class ScoreManagementApp {
     this.showToast(`បាននាំចេញ ${baseName} (${targetClasses.join(', ')}) ជា Excel ដោយរក្សាទម្រង់ដើមជោគជ័យ!`, 'success');
   }
 
-  async exportStudentStudyPlanExcel(f, option = 'single') {
-    const data = this.buildStudentStudyPlanReportData(f, option || 'single');
+  async exportStudentStudyPlanExcel(f, option = 'all_class') {
+    const data = this.buildStudentStudyPlanReportData(f, option || 'all_class');
     const hm = data.homeroomMeta || {};
     const rec = data.studyPlanMeta || {};
     const sheets = Array.isArray(data.studyPlanSheets) && data.studyPlanSheets.length
@@ -17637,13 +17674,7 @@ class ScoreManagementApp {
     wb.creator = 'SMS-V.01';
     wb.created = new Date();
 
-    let emblemImgId = null;
-    try {
-      const embUri = this.getMoeysEmblemDataUri();
-      if (embUri && embUri.startsWith('data:image/png;base64,')) {
-        emblemImgId = wb.addImage({ base64: embUri, extension: 'png' });
-      }
-    } catch (_) { }
+    const emblemImgId = null;
 
     let dividerImgId = null;
     try {
@@ -17689,7 +17720,9 @@ class ScoreManagementApp {
       : this.getStudyPlanDefaultPeriods();
     const rows = Array.isArray(s.rows) ? s.rows : [];
     const yearKh = this.toKhmerNum(meta.academicYear || this.activeYear || '2026-2027');
-    const loc = meta.location || 'ស្រីស្នំ';
+    const dates = (meta.lunarDate && meta.solarDate)
+      ? { lunarDate: meta.lunarDate, solarDate: meta.solarDate }
+      : this.getStudyPlanFormattedDates(meta, {});
 
     ws.columns = [
       { width: 4.5 },
@@ -17708,12 +17741,9 @@ class ScoreManagementApp {
       right: { style: 'thin', color: { argb: 'FF000000' } }
     };
 
-    if (emblemImgId !== null) {
-      ws.addImage(emblemImgId, { tl: { col: 1.15, row: 0.1 }, ext: { width: 46, height: 46 } });
-    }
     ws.getRow(1).height = 20;
     ws.getRow(2).height = 20;
-    ws.getRow(3).height = 14;
+    ws.getRow(3).height = 12;
 
     ws.mergeCells('Q1:Y1');
     ws.getCell('Q1').value = 'ព្រះរាជាណាចក្រកម្ពុជា';
@@ -17730,8 +17760,6 @@ class ScoreManagementApp {
     }
 
     const leftLines = [
-      'ក្រសួងអប់រំយុវជន និងកីឡា',
-      meta.projectTitle || 'គម្រោងកែលម្អការអប់រំចំណេះទូទៅ (គ.ក.អ.ច)',
       meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប',
       meta.schoolName || 'វិទ្យាល័យ ២៨ មករា'
     ];
@@ -17741,9 +17769,11 @@ class ScoreManagementApp {
       ws.mergeCells(`A${rIdx}:N${rIdx}`);
       const c = ws.getCell(`A${rIdx}`);
       c.value = txt;
-      c.font = { name: FONT_MUOL, size: 9, bold: true };
+      c.font = { name: FONT_MUOL, size: 9.5, bold: true };
       c.alignment = { horizontal: 'left', vertical: 'middle' };
     });
+    ws.getRow(6).height = 6;
+    ws.getRow(7).height = 6;
 
     ws.getRow(8).height = 22;
     ws.mergeCells('A8:Y8');
@@ -17914,7 +17944,7 @@ class ScoreManagementApp {
 
     const sigTop = legStart + 3;
     ws.mergeCells(`O${sigTop}:Y${sigTop}`);
-    ws.getCell(`O${sigTop}`).value = 'ថ្ងៃ ............ ខែ ............ ឆ្នាំ ............ ព.ស. ២៥......';
+    ws.getCell(`O${sigTop}`).value = dates.lunarDate;
     ws.getCell(`O${sigTop}`).font = { name: FONT_BODY, size: 8.5 };
     ws.getCell(`O${sigTop}`).alignment = { horizontal: 'right', vertical: 'middle' };
 
@@ -17927,7 +17957,7 @@ class ScoreManagementApp {
     ws.mergeCells(`M${sigBodyRow}:S${sigBodyRow}`);
     ws.getCell(`M${sigBodyRow}`).value = 'ហត្ថលេខា\nស្នាមមេដៃមាតាបិតា\nឬអ្នកអាណាព្យាបាលសិស្ស\nចុងឆ្នាំ';
     ws.mergeCells(`T${sigBodyRow}:Y${sigBodyRow}`);
-    ws.getCell(`T${sigBodyRow}`).value = `${loc},ថ្ងៃទី ...... ខែ ...... ឆ្នាំ២០...\nហត្ថលេខា/ឈ្មោះសិស្ស`;
+    ws.getCell(`T${sigBodyRow}`).value = `${dates.solarDate}\nហត្ថលេខា/ឈ្មោះសិស្ស`;
 
     ['A', 'F', 'M', 'T'].forEach(col => {
       const c = ws.getCell(`${col}${sigBodyRow}`);
@@ -20292,7 +20322,7 @@ class ScoreManagementApp {
       // Check if this subject has been tested in this exam (has at least one student with recorded score in the grade)
       const isSubjectTestedInClass = targetStudents.some(stu => {
         const sData = (this.scores[stu.id] && this.scores[stu.id][period]) ||
-                      (period === 'test_early' && this.scores[stu.id] && this.scores[stu.id]['year_start_test']) || {};
+          (period === 'test_early' && this.scores[stu.id] && this.scores[stu.id]['year_start_test']) || {};
         let val = this.getSubjectScore(sData, sub.code);
         if (isGrade789 && sub.code === 'kh') {
           const dictRaw = this.getSubjectScore(sData, 'kh_dict');
@@ -20330,80 +20360,80 @@ class ScoreManagementApp {
     }
 
     const results = targetStudents.map(stu => {
-        let studentScores = (this.scores[stu.id] && this.scores[stu.id][period]) || {};
-        if ((!studentScores || Object.keys(studentScores).length === 0) && (period === 'sem1_exam' || period === 'sem1_overall')) {
-          studentScores = (this.scores[stu.id] && (this.scores[stu.id]['sem1_overall'] || this.scores[stu.id]['sem1_exam'])) || {};
-        }
-        if ((!studentScores || Object.keys(studentScores).length === 0) && (period === 'test_early' || period === 'year_start_test')) {
-          studentScores = (this.scores[stu.id] && (this.scores[stu.id]['test_early'] || this.scores[stu.id]['year_start_test'])) || {};
-        }
-        let totalWeighted = 0;
+      let studentScores = (this.scores[stu.id] && this.scores[stu.id][period]) || {};
+      if ((!studentScores || Object.keys(studentScores).length === 0) && (period === 'sem1_exam' || period === 'sem1_overall')) {
+        studentScores = (this.scores[stu.id] && (this.scores[stu.id]['sem1_overall'] || this.scores[stu.id]['sem1_exam'])) || {};
+      }
+      if ((!studentScores || Object.keys(studentScores).length === 0) && (period === 'test_early' || period === 'year_start_test')) {
+        studentScores = (this.scores[stu.id] && (this.scores[stu.id]['test_early'] || this.scores[stu.id]['year_start_test'])) || {};
+      }
+      let totalWeighted = 0;
 
-        // Auto-compute Khmer for Grade 7, 8, 9:
-        // Khmer (100) = Dictation (40) + Essay (60)
-        if (isGrade789 && hasKhmer) {
-          const dictRaw = this.getSubjectScore(studentScores, 'kh_dict');
-          const essayRaw = this.getSubjectScore(studentScores, 'kh_essay');
-          if (dictRaw !== undefined || essayRaw !== undefined) {
-            const dictVal = parseFloat(dictRaw) || 0;
-            const essayVal = parseFloat(essayRaw) || 0;
-            const khSum = Math.round((dictVal + essayVal) * 100) / 100;
-            studentScores['kh'] = khSum;
-            studentScores['K'] = khSum;
-            if (this.scores[stu.id] && this.scores[stu.id][period]) {
-              this.scores[stu.id][period]['kh'] = khSum;
-              this.scores[stu.id][period]['K'] = khSum;
-            }
+      // Auto-compute Khmer for Grade 7, 8, 9:
+      // Khmer (100) = Dictation (40) + Essay (60)
+      if (isGrade789 && hasKhmer) {
+        const dictRaw = this.getSubjectScore(studentScores, 'kh_dict');
+        const essayRaw = this.getSubjectScore(studentScores, 'kh_essay');
+        if (dictRaw !== undefined || essayRaw !== undefined) {
+          const dictVal = parseFloat(dictRaw) || 0;
+          const essayVal = parseFloat(essayRaw) || 0;
+          const khSum = Math.round((dictVal + essayVal) * 100) / 100;
+          studentScores['kh'] = khSum;
+          studentScores['K'] = khSum;
+          if (this.scores[stu.id] && this.scores[stu.id][period]) {
+            this.scores[stu.id][period]['kh'] = khSum;
+            this.scores[stu.id][period]['K'] = khSum;
           }
         }
+      }
 
-        activeSubjects.forEach(sub => {
-          if (sub.scoreType === 'none') return;
+      activeSubjects.forEach(sub => {
+        if (sub.scoreType === 'none') return;
 
-          // Rule for Grade 7, 8, 9:
-          // Do NOT add Dictation, Essay, or Reading Speed into Total Score.
-          // Sum starts from Khmer Language ('kh') to the last subject.
-          if (isGrade789 && (sub.code === 'kh_dict' || sub.code === 'kh_essay' || sub.code === 'reading_speed')) {
-            return;
-          }
+        // Rule for Grade 7, 8, 9:
+        // Do NOT add Dictation, Essay, or Reading Speed into Total Score.
+        // Sum starts from Khmer Language ('kh') to the last subject.
+        if (isGrade789 && (sub.code === 'kh_dict' || sub.code === 'kh_essay' || sub.code === 'reading_speed')) {
+          return;
+        }
 
-          const rawVal = this.getSubjectScore(studentScores, sub.code);
-          if (rawVal !== undefined && rawVal !== null && rawVal !== '' && !isNaN(parseFloat(rawVal))) {
-            const contrib = this.computeSubjectScoreContribution(rawVal, sub, matchedGradeKey, isSemester);
-            totalWeighted += contrib.weighted;
-          }
-        });
-
-        // Standard Cambodian Average: Total weighted divided by the grade level uniform divisor (e.g. 12 for Grade 8)
-        const average = gradeDivisor > 0 ? (totalWeighted / gradeDivisor) : 0;
-
-        // Percentage out of 100% (based on base of 50 or gradeMaxPossible)
-        const percentage = gradeMaxPossible > 0
-          ? (totalWeighted / gradeMaxPossible) * 100
-          : (gradeDivisor > 0 ? (average / 50) * 100 : 0);
-
-        // Cambodian MoEYS Mention System (Passing is average >= 25, percentage >= 50%)
-        let mention = 'F';
-        let mentionKhmer = 'ខ្សោយ';
-        if (percentage >= 85) { mention = 'A'; mentionKhmer = 'ល្អប្រសើរ'; }
-        else if (percentage >= 80) { mention = 'B'; mentionKhmer = 'ល្អណាស់'; }
-        else if (percentage >= 70) { mention = 'C'; mentionKhmer = 'ល្អ'; }
-        else if (percentage >= 60) { mention = 'D'; mentionKhmer = 'ល្អបង្គួរ'; }
-        else if (percentage >= 50) { mention = 'E'; mentionKhmer = 'មធ្យម'; }
-        else { mention = 'F'; mentionKhmer = 'ខ្សោយ'; }
-
-        const isPassed = percentage >= 50;
-
-        return {
-          student: stu,
-          total: Math.round(totalWeighted * 100) / 100,
-          average: Math.round(average * 100) / 100,
-          percentage: Math.round(percentage * 100) / 100,
-          mention: mention,
-          mentionKhmer: mentionKhmer,
-          isPassed: isPassed
-        };
+        const rawVal = this.getSubjectScore(studentScores, sub.code);
+        if (rawVal !== undefined && rawVal !== null && rawVal !== '' && !isNaN(parseFloat(rawVal))) {
+          const contrib = this.computeSubjectScoreContribution(rawVal, sub, matchedGradeKey, isSemester);
+          totalWeighted += contrib.weighted;
+        }
       });
+
+      // Standard Cambodian Average: Total weighted divided by the grade level uniform divisor (e.g. 12 for Grade 8)
+      const average = gradeDivisor > 0 ? (totalWeighted / gradeDivisor) : 0;
+
+      // Percentage out of 100% (based on base of 50 or gradeMaxPossible)
+      const percentage = gradeMaxPossible > 0
+        ? (totalWeighted / gradeMaxPossible) * 100
+        : (gradeDivisor > 0 ? (average / 50) * 100 : 0);
+
+      // Cambodian MoEYS Mention System (Passing is average >= 25, percentage >= 50%)
+      let mention = 'F';
+      let mentionKhmer = 'ខ្សោយ';
+      if (percentage >= 85) { mention = 'A'; mentionKhmer = 'ល្អប្រសើរ'; }
+      else if (percentage >= 80) { mention = 'B'; mentionKhmer = 'ល្អណាស់'; }
+      else if (percentage >= 70) { mention = 'C'; mentionKhmer = 'ល្អ'; }
+      else if (percentage >= 60) { mention = 'D'; mentionKhmer = 'ល្អបង្គួរ'; }
+      else if (percentage >= 50) { mention = 'E'; mentionKhmer = 'មធ្យម'; }
+      else { mention = 'F'; mentionKhmer = 'ខ្សោយ'; }
+
+      const isPassed = percentage >= 50;
+
+      return {
+        student: stu,
+        total: Math.round(totalWeighted * 100) / 100,
+        average: Math.round(average * 100) / 100,
+        percentage: Math.round(percentage * 100) / 100,
+        mention: mention,
+        mentionKhmer: mentionKhmer,
+        isPassed: isPassed
+      };
+    });
 
     // Rank sorting (higher total score = rank 1)
     results.sort((a, b) => b.total - a.total);
@@ -22508,8 +22538,8 @@ class ScoreManagementApp {
     this.deletedStudentsTableBody.innerHTML = filtered.map((stu, index) => {
       const cls = stu.newClass || stu.class || stu.oldClass || '-';
       const gender = stu.gender || '-';
-      const genderBadge = gender === 'ស្រី' || gender === 'F' 
-        ? '<span class="gender-tag female">ស្រី</span>' 
+      const genderBadge = gender === 'ស្រី' || gender === 'F'
+        ? '<span class="gender-tag female">ស្រី</span>'
         : '<span class="gender-tag male">ប្រុស</span>';
       const rawDob = stu.dob || '-';
       const cleanDob = (rawDob === '#NUM!' || rawDob === '#VALUE!' || rawDob === '#N/A' || rawDob === '#REF!') ? '-' : rawDob;
@@ -23400,7 +23430,7 @@ class ScoreManagementApp {
 
       const prevClass = stu.class || '';
       const nextClass = assigned.newClass || prevClass;
-      
+
       // Preserve the true original class:
       // If student already has a valid oldClass distinct from prevClass, KEEP IT so repeated distributions never overwrite the true original!
       let oldClassToStore = stu.oldClass || stu.initialClass || '';
@@ -31313,7 +31343,7 @@ class ScoreManagementApp {
   evaluateMathExpression(exprStr) {
     if (!exprStr) return 0;
     const clean = String(exprStr)
-      .replace(/[០-៩]/g, d => ({ '០':'0','១':'1','២':'2','៣':'3','៤':'4','៥':'5','៦':'6','៧':'7','៨':'8','៩':'9' })[d] || d)
+      .replace(/[០-៩]/g, d => ({ '០': '0', '១': '1', '២': '2', '៣': '3', '៤': '4', '៥': '5', '៦': '6', '៧': '7', '៨': '8', '៩': '9' })[d] || d)
       .replace(/[^0-9+\-*/.() ]/g, '')
       .trim();
 
