@@ -9678,10 +9678,50 @@ class ScoreManagementApp {
     if (block && block.getAttribute('data-class-name') === clsName && block.getAttribute('data-item-key') === 'student_study_plan') {
       this.renderStudentStudyPlanView(block, clsName);
     }
+    const pCard = document.getElementById('reportPreviewCard');
+    if (pCard && pCard.style.display !== 'none' && this.reportState && this.reportState.itemKey === 'student_study_plan') {
+      this.previewReport({ scroll: false });
+    }
     this.showToast(
       targetStuId
         ? 'បានបង្កើតគ្រោងផែនការស្វ័យប្រវត្តិសម្រាប់សិស្សនេះជោគជ័យ!'
         : `បានបង្កើតគ្រោងផែនការស្វ័យប្រវត្តិសម្រាប់សិស្សទាំង ${this.toKhmerNum(targets.length)} នាក់ជោគជ័យ!`,
+      'success'
+    );
+  }
+
+  clearStudentStudyPlanData(clsName, targetStuId = null) {
+    if (!clsName) return;
+    const rec = this.getStudyPlanClassRecord(clsName);
+    if (!rec.students || typeof rec.students !== 'object') rec.students = {};
+    if (targetStuId) {
+      const sid = String(targetStuId).trim();
+      if (rec.students[sid]) {
+        rec.students[sid].grades = {};
+        rec.students[sid].updatedAt = new Date().toISOString();
+      }
+    } else {
+      Object.keys(rec.students).forEach(sid => {
+        if (rec.students[sid] && typeof rec.students[sid] === 'object') {
+          rec.students[sid].grades = {};
+          rec.students[sid].updatedAt = new Date().toISOString();
+        }
+      });
+    }
+    rec.updatedAt = new Date().toISOString();
+    this.saveState(true);
+    const block = document.getElementById('homeroomReportOptionsBlock');
+    if (block && block.getAttribute('data-class-name') === clsName && block.getAttribute('data-item-key') === 'student_study_plan') {
+      this.renderStudentStudyPlanView(block, clsName);
+    }
+    const pCard = document.getElementById('reportPreviewCard');
+    if (pCard && pCard.style.display !== 'none' && this.reportState && this.reportState.itemKey === 'student_study_plan') {
+      this.previewReport({ scroll: false });
+    }
+    this.showToast(
+      targetStuId
+        ? 'បានសម្អាតផែនការគ្រោង និងពិន្ទុកែសម្រួលសម្រាប់សិស្សនេះរួចរាល់!'
+        : 'បានសម្អាតផែនការគ្រោង និងពិន្ទុកែសម្រួលសម្រាប់សិស្សទាំងអស់ក្នុងថ្នាក់រួចរាល់!',
       'success'
     );
   }
@@ -9818,7 +9858,8 @@ class ScoreManagementApp {
           <button type="button" class="btn" id="btnSpBlankWord" style="background:#fff; border:1px solid #93c5fd; color:#1d4ed8; padding:6px 11px; border-radius:8px; font-weight:700; cursor:pointer;">📄 គម្រូទទេ (Word)</button>
           <button type="button" class="btn" id="btnSpDownloadWord" style="background:#1d4ed8; color:#fff; border:none; padding:6px 11px; border-radius:8px; font-weight:700; cursor:pointer;">📘 ទាញយក Word</button>
           <button type="button" class="btn" id="btnSpSaveSqlite" style="background:#2563eb; color:#fff; border:none; padding:6px 11px; border-radius:8px; font-weight:700; cursor:pointer;">💾 រក្សាទុក SQLite</button>
-          <button type="button" class="btn" id="btnSpClearStudent" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:6px 10px; border-radius:8px; font-weight:700; cursor:pointer;">🗑️ សម្អាតសិស្សនេះ</button>
+          <button type="button" class="btn" id="btnSpClearStudent" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; padding:6px 10px; border-radius:8px; font-weight:700; cursor:pointer;">🗑️ សម្អាត (សិស្សនេះ)</button>
+          <button type="button" class="btn" id="btnSpClearAll" style="background:#dc2626; color:#fff; border:none; padding:6px 10px; border-radius:8px; font-weight:700; cursor:pointer;">🗑️ សម្អាត (ទាំងថ្នាក់)</button>
         </div>
       </div>`;
 
@@ -10135,11 +10176,14 @@ class ScoreManagementApp {
     const clearStuBtn = block.querySelector('#btnSpClearStudent');
     if (clearStuBtn && selectedStu) {
       clearStuBtn.addEventListener('click', () => {
-        delete rec.students[String(selectedStu.id || '').trim()];
-        rec.updatedAt = new Date().toISOString();
-        this.saveState(true);
-        this.renderStudentStudyPlanView(block, clsName);
-        this.showToast('បានសម្អាតទិន្នន័យកំណត់ត្រាសិស្សនេះរួចរាល់!', 'success');
+        this.clearStudentStudyPlanData(clsName, selectedStu.id);
+      });
+    }
+
+    const clearAllBtn = block.querySelector('#btnSpClearAll');
+    if (clearAllBtn) {
+      clearAllBtn.addEventListener('click', () => {
+        this.clearStudentStudyPlanData(clsName, null);
       });
     }
   }
@@ -10869,6 +10913,487 @@ class ScoreManagementApp {
 </html>`;
   }
 
+  createStoredZipBytes(entries) {
+    // Minimal RFC 1951 Store-mode ZIP writer (no external deps, works in Browser & Node)
+    const te = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
+    const encodeUtf8 = (str) => {
+      const s = String(str || '');
+      if (te) return te.encode(s);
+      if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(s, 'utf8'));
+      const bin = unescape(encodeURIComponent(s));
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    };
+    if (!this._crc32Table) {
+      const tbl = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        tbl[i] = c >>> 0;
+      }
+      this._crc32Table = tbl;
+    }
+    const crcTable = this._crc32Table;
+    const calcCrc = (u8) => {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    };
+
+    const now = new Date();
+    const dosTime = ((now.getHours() & 0x1F) << 11) | ((now.getMinutes() & 0x3F) << 5) | ((now.getSeconds() >> 1) & 0x1F);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7F) << 9) | (((now.getMonth() + 1) & 0x0F) << 5) | (now.getDate() & 0x1F);
+
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const item of entries) {
+      const nameBytes = encodeUtf8(item.name);
+      const dataBytes = item.bytes instanceof Uint8Array ? item.bytes : encodeUtf8(String(item.bytes || ''));
+      const crc = calcCrc(dataBytes);
+      const size = dataBytes.length;
+
+      const lfh = new Uint8Array(30 + nameBytes.length);
+      const ldv = new DataView(lfh.buffer);
+      ldv.setUint32(0, 0x04034B50, true);
+      ldv.setUint16(4, 20, true);
+      ldv.setUint16(6, 0x0800, true);
+      ldv.setUint16(8, 0, true);
+      ldv.setUint16(10, dosTime, true);
+      ldv.setUint16(12, dosDate, true);
+      ldv.setUint32(14, crc, true);
+      ldv.setUint32(18, size, true);
+      ldv.setUint32(22, size, true);
+      ldv.setUint16(26, nameBytes.length, true);
+      ldv.setUint16(28, 0, true);
+      lfh.set(nameBytes, 30);
+
+      localParts.push(lfh, dataBytes);
+
+      const cdf = new Uint8Array(46 + nameBytes.length);
+      const cdv = new DataView(cdf.buffer);
+      cdv.setUint32(0, 0x02014B50, true);
+      cdv.setUint16(4, 20, true);
+      cdv.setUint16(6, 20, true);
+      cdv.setUint16(8, 0x0800, true);
+      cdv.setUint16(10, 0, true);
+      cdv.setUint16(12, dosTime, true);
+      cdv.setUint16(14, dosDate, true);
+      cdv.setUint32(16, crc, true);
+      cdv.setUint32(20, size, true);
+      cdv.setUint32(24, size, true);
+      cdv.setUint16(28, nameBytes.length, true);
+      cdv.setUint16(30, 0, true);
+      cdv.setUint16(32, 0, true);
+      cdv.setUint16(34, 0, true);
+      cdv.setUint16(36, 0, true);
+      cdv.setUint32(38, 0, true);
+      cdv.setUint32(42, offset, true);
+      cdf.set(nameBytes, 46);
+
+      centralParts.push(cdf);
+      offset += lfh.length + dataBytes.length;
+    }
+
+    const centralSize = centralParts.reduce((s, b) => s + b.length, 0);
+    const eocd = new Uint8Array(22);
+    const edv = new DataView(eocd.buffer);
+    edv.setUint32(0, 0x06054B50, true);
+    edv.setUint16(4, 0, true);
+    edv.setUint16(6, 0, true);
+    edv.setUint16(8, entries.length, true);
+    edv.setUint16(10, entries.length, true);
+    edv.setUint32(12, centralSize, true);
+    edv.setUint32(16, offset, true);
+    edv.setUint16(20, 0, true);
+
+    const out = new Uint8Array(offset + centralSize + 22);
+    let pos = 0;
+    for (const p of localParts) { out.set(p, pos); pos += p.length; }
+    for (const p of centralParts) { out.set(p, pos); pos += p.length; }
+    out.set(eocd, pos);
+    return out;
+  }
+
+  buildStudentStudyPlanDocxBytes(data) {
+    const sheets = (data && Array.isArray(data.studyPlanSheets) && data.studyPlanSheets.length)
+      ? data.studyPlanSheets
+      : [{ isBlank: true, studentName: '', gender: '', className: '', familyStatus: '', fatherName: '', fatherContact: '', motherName: '', motherContact: '', photo: '', rows: [] }];
+    const meta = { ...((data && data.studyPlanMeta) || {}), ...this.getStudyPlanFormattedDates((data && data.studyPlanMeta) || {}, (data && data.filters) || {}) };
+    const periods = Array.isArray(meta.periods) && meta.periods.length === 10
+      ? meta.periods
+      : this.getStudyPlanDefaultPeriods();
+    const yearKh = this.toKhmerNum(meta.academicYear || this.activeYear || '2026-2027');
+    const dates = { lunarDate: meta.lunarDate || '', solarDate: meta.solarDate || '' };
+
+    const escXml = (raw) => String(raw === undefined || raw === null ? '' : raw)
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+    const decodeDataUri = (uri) => {
+      if (typeof uri !== 'string') return null;
+      const m = uri.match(/^data:image\/(png|jpeg|jpg|gif);base64,([A-Za-z0-9+/=]+)$/i);
+      if (!m) return null;
+      const extRaw = m[1].toLowerCase();
+      const ext = extRaw === 'jpg' ? 'jpeg' : extRaw;
+      const b64 = m[2];
+      let bytes;
+      if (typeof Buffer !== 'undefined') {
+        bytes = new Uint8Array(Buffer.from(b64, 'base64'));
+      } else {
+        const bin = atob(b64);
+        bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      }
+      return { ext, bytes };
+    };
+
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_BODY = 'Khmer OS Siemreap';
+    const mediaFiles = [];
+    const relEntries = [
+      { id: 'rId1', type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles', target: 'styles.xml' }
+    ];
+    const usedExts = new Set();
+    let nextRelNum = 2;
+    let nextPicId = 1;
+
+    const addMediaImage = (dataUri, prefixName) => {
+      const dec = decodeDataUri(dataUri);
+      if (!dec) return null;
+      usedExts.add(dec.ext);
+      const rId = `rId${nextRelNum++}`;
+      const fileName = `${prefixName}.${dec.ext === 'jpeg' ? 'jpg' : dec.ext}`;
+      mediaFiles.push({ name: `word/media/${fileName}`, bytes: dec.bytes });
+      relEntries.push({
+        id: rId,
+        type: 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image',
+        target: `media/${fileName}`
+      });
+      return rId;
+    };
+
+    const dividerRid = addMediaImage(this.getKhmerHeaderDivider(), 'divider');
+
+    const runXml = (text, { font = FONT_BODY, sz = 18, bold = false, italic = false, color = '', underline = false } = {}) => {
+      const rPrParts = [
+        `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>`,
+        bold ? '<w:b/><w:bCs/>' : '',
+        italic ? '<w:i/><w:iCs/>' : '',
+        color ? `<w:color w:val="${color}"/>` : '<w:color w:val="000000"/>',
+        `<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/>`,
+        underline ? '<w:u w:val="single"/>' : ''
+      ].join('');
+      return `<w:r><w:rPr>${rPrParts}</w:rPr><w:t xml:space="preserve">${escXml(text)}</w:t></w:r>`;
+    };
+
+    const inlineImgParagraph = (rId, cxEmu, cyEmu, jc = 'center', spacing = {}) => {
+      const picId = nextPicId++;
+      const spXml = `<w:spacing w:before="${spacing.before || 0}" w:after="${spacing.after || 0}"/>`;
+      const jcXml = jc ? `<w:jc w:val="${jc}"/>` : '';
+      return `<w:p><w:pPr>${spXml}${jcXml}</w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cxEmu}" cy="${cyEmu}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${picId}" name="Picture ${picId}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${picId}" name="Picture ${picId}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cxEmu}" cy="${cyEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    };
+
+    const paraXml = (runsXml, { jc = '', before = 0, after = 0, line = 240, lineRule = 'auto', tabs = '' } = {}) => {
+      const tabsXml = tabs ? `<w:tabs>${tabs}</w:tabs>` : '';
+      const spXml = `<w:spacing w:before="${before}" w:after="${after}" w:line="${line}" w:lineRule="${lineRule}"/>`;
+      const jcXml = jc ? `<w:jc w:val="${jc}"/>` : '';
+      return `<w:p><w:pPr>${tabsXml}${spXml}${jcXml}</w:pPr>${runsXml}</w:p>`;
+    };
+
+    const borderAllXml = (val = 'single', sz = 6) => val === 'none'
+      ? '<w:tcBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/></w:tcBorders>'
+      : `<w:tcBorders><w:top w:val="${val}" w:sz="${sz}" w:space="0" w:color="000000"/><w:left w:val="${val}" w:sz="${sz}" w:space="0" w:color="000000"/><w:bottom w:val="${val}" w:sz="${sz}" w:space="0" w:color="000000"/><w:right w:val="${val}" w:sz="${sz}" w:space="0" w:color="000000"/></w:tcBorders>`;
+
+    const tblBordersXml = (show) => show
+      ? '<w:tblBorders><w:top w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="6" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tblBorders>'
+      : '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>';
+
+    const tcXml = (contentXml, { w, span = 1, vMerge = '', border = '', mar = null, textDir = '', vAlign = 'center' } = {}) => {
+      const parts = [
+        `<w:tcW w:w="${w}" w:type="dxa"/>`,
+        span > 1 ? `<w:gridSpan w:val="${span}"/>` : '',
+        vMerge === 'restart' ? '<w:vMerge w:val="restart"/>' : (vMerge === 'continue' ? '<w:vMerge/>' : ''),
+        border,
+        mar ? `<w:tcMar><w:top w:w="${mar.t}" w:type="dxa"/><w:left w:w="${mar.l}" w:type="dxa"/><w:bottom w:w="${mar.b}" w:type="dxa"/><w:right w:w="${mar.r}" w:type="dxa"/></w:tcMar>` : '',
+        textDir ? `<w:textDirection w:val="${textDir}"/>` : '',
+        vAlign ? `<w:vAlign w:val="${vAlign}"/>` : ''
+      ].join('');
+      return `<w:tc><w:tcPr>${parts}</w:tcPr>${contentXml || '<w:p/>'}</w:tc>`;
+    };
+
+    const gridColsXml = (widths) => `<w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>`;
+
+    // 25 matrix columns summing strictly to 11000 twips (~19.4cm printable A4 Portrait)
+    const M_COLS = [
+      360,  // ល.រ
+      1520, // មុខវិជ្ជា
+      696,  // តេស្តដើមឆ្នាំ
+      ...Array.from({ length: 20 }, () => 366), // 10 months x 2 (7320)
+      552,  // ចុងឆ្នាំ គ្រោង
+      552   // ចុងឆ្នាំ ជាក់ស្តែង
+    ];
+
+    const bodySections = sheets.map((sheet, sIdx) => {
+      const s = sheet || {};
+      const isBlank = Boolean(s.isBlank);
+      const rows = Array.isArray(s.rows) ? s.rows : [];
+      const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
+      const genderDisp = isBlank ? '..........' : (s.gender || '......');
+      const classDisp = s.className ? String(s.className) : '..........';
+      const famDisp = isBlank ? '................' : String(s.familyStatus || 'មធ្យម');
+      const fatherNameDisp = isBlank ? '................................' : String(s.fatherName || '');
+      const fatherContactDisp = isBlank ? '............................' : String(s.fatherContact || '');
+      const motherNameDisp = isBlank ? '................................' : String(s.motherName || '');
+      const motherContactDisp = isBlank ? '............................' : String(s.motherContact || '');
+      const teacherNameDisp = String(meta.teacherName || (isBlank ? '................................' : ''));
+      const teacherPhoneDisp = String(meta.teacherPhone || (isBlank ? '............................' : ''));
+      const teacherSignName = meta.teacherName ? String(meta.teacherName) : '';
+      const studentSignName = (!isBlank && s.studentName) ? String(s.studentName) : '';
+
+      const photoRid = (!isBlank && s.photo) ? addMediaImage(s.photo, `photo_${sIdx + 1}`) : null;
+
+      // 1. Header table (province + school dropped 1 line lower below national motto)
+      const leftHeaderXml =
+        paraXml(runXml(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប', { font: FONT_MUOL, sz: 19, bold: true }), { before: 620, after: 20, line: 280 }) +
+        paraXml(runXml(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា', { font: FONT_MUOL, sz: 19, bold: true }), { before: 0, after: 0, line: 280 });
+      const rightHeaderXml =
+        paraXml(runXml('ព្រះរាជាណាចក្រកម្ពុជា', { font: FONT_MUOL, sz: 21 }), { jc: 'center', before: 0, after: 20, line: 290 }) +
+        paraXml(runXml('ជាតិ សាសនា ព្រះមហាក្សត្រ', { font: FONT_MUOL, sz: 20 }), { jc: 'center', before: 0, after: 20, line: 290 }) +
+        (dividerRid ? inlineImgParagraph(dividerRid, 914400, 82550, 'center', { before: 20, after: 0 }) : '');
+      const headerTbl = `
+        <w:tbl>
+          <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(false)}<w:tblLayout w:type="fixed"/></w:tblPr>
+          ${gridColsXml([6600, 4400])}
+          <w:tr>
+            ${tcXml(leftHeaderXml, { w: 6600, vAlign: 'top' })}
+            ${tcXml(rightHeaderXml, { w: 4400, vAlign: 'top' })}
+          </w:tr>
+        </w:tbl>`;
+
+      // 2. Title
+      const titlePara = paraXml(runXml(`ផែនការសិក្សារបស់សិស្ស ឆ្នាំសិក្សា ${yearKh}`, { font: FONT_MUOL, sz: 22, bold: true }), { jc: 'center', before: 90, after: 110 });
+
+      // 3. Student info + Photo box (1460 + 2540 + 5440 + 1560 = 11000)
+      const infoRowXml = (label, val, midRuns, rightCellXml, { boldLabel = false, boldVal = false } = {}) => `
+        <w:tr><w:trPr><w:trHeight w:val="310" w:hRule="atLeast"/></w:trPr>
+          ${tcXml(paraXml(runXml(label, { sz: 18, bold: boldLabel }), { line: 240 }), { w: 1460, border: borderAllXml('none'), mar: { t: 15, l: 20, b: 15, r: 20 } })}
+          ${tcXml(paraXml(runXml(val || ' ', { sz: 18, bold: boldVal }), { line: 240 }), { w: 2540, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
+          ${tcXml(paraXml(midRuns, { line: 240, tabs: '<w:tab w:val="left" w:pos="2350"/>' }), { w: 5440, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
+          ${rightCellXml}
+        </w:tr>`;
+      const photoContent = photoRid
+        ? inlineImgParagraph(photoRid, 685800, 889000, 'center', { before: 10, after: 10 })
+        : paraXml(runXml('រូបថត ៤×៦', { sz: 17 }), { jc: 'center' });
+      const photoMar = { t: 20, l: 20, b: 20, r: 20 };
+      const photoTopCell = tcXml(photoContent, { w: 1560, vMerge: 'restart', border: borderAllXml('single', 6), mar: photoMar, vAlign: 'center' });
+      const photoContCell = tcXml('<w:p/>', { w: 1560, vMerge: 'continue', border: borderAllXml('single', 6), mar: photoMar });
+
+      const row1Mid =
+        runXml('ភេទ ', { sz: 18 }) + runXml(genderDisp, { sz: 18, bold: true }) +
+        runXml('    ថ្នាក់ទី ', { sz: 18 }) + runXml(classDisp, { sz: 18, bold: true }) +
+        runXml('    ស្ថានភាពគ្រួសារ  ', { sz: 18 }) + runXml(famDisp, { sz: 18 });
+      const tabRun = '<w:r><w:tab/></w:r>';
+      const row2Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + runXml(fatherContactDisp, { sz: 18 });
+      const row3Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + runXml(motherContactDisp, { sz: 18 });
+      const row4Mid = runXml('លេខទូរស័ព្ទ', { sz: 18 }) + tabRun + runXml(teacherPhoneDisp, { sz: 18 });
+
+      const infoTbl = `
+        <w:tbl>
+          <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(false)}<w:tblLayout w:type="fixed"/></w:tblPr>
+          ${gridColsXml([1460, 2540, 5440, 1560])}
+          ${infoRowXml('សិស្សឈ្មោះ៖', stuNameDisp, row1Mid, photoTopCell, { boldVal: true })}
+          ${infoRowXml('ឪពុកឈ្មោះ៖', fatherNameDisp, row2Mid, photoContCell)}
+          ${infoRowXml('ម្តាយឈ្មោះ៖', motherNameDisp, row3Mid, photoContCell)}
+          ${infoRowXml('គ្រូបន្ទុកថ្នាក់', teacherNameDisp, row4Mid, photoContCell, { boldLabel: true, boldVal: true })}
+        </w:tbl>`;
+
+      // 4. 25-col grades matrix with genuine vertical bottom-to-top headers (w:textDirection w:val="btLr") & RED early test grades
+      const thMar = { t: 25, l: 15, b: 25, r: 15 };
+      const vertMar = { t: 25, l: 10, b: 25, r: 10 };
+      const tdMar = { t: 20, l: 15, b: 20, r: 15 };
+      const brXml = '<w:r><w:br/></w:r>';
+
+      const mHeader1 = `
+        <w:tr><w:trPr><w:trHeight w:val="360" w:hRule="atLeast"/><w:tblHeader/><w:cantSplit/></w:trPr>
+          ${tcXml(paraXml(runXml('ល.រ', { sz: 16, bold: true }), { jc: 'center' }), { w: M_COLS[0], vMerge: 'restart', mar: thMar })}
+          ${tcXml(paraXml(runXml('មុខវិជ្ជា', { sz: 17, bold: true }), { jc: 'center' }), { w: M_COLS[1], vMerge: 'restart', mar: thMar })}
+          ${tcXml(paraXml(runXml('តេស្ត', { sz: 16, bold: true }) + brXml + runXml('ដើមឆ្នាំ', { sz: 16, bold: true }), { jc: 'center', line: 220 }), { w: M_COLS[2], vMerge: 'restart', mar: thMar })}
+          ${tcXml(paraXml(runXml('លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ', { sz: 16, bold: true }), { jc: 'center' }), { w: 7320, span: 20, mar: thMar })}
+          ${tcXml(paraXml(runXml('ពិន្ទុ', { sz: 16, bold: true }) + brXml + runXml('ចុងឆ្នាំ', { sz: 16, bold: true }), { jc: 'center', line: 220 }), { w: 1104, span: 2, vMerge: 'restart', mar: thMar })}
+        </w:tr>`;
+
+      const mHeader2 = `
+        <w:tr><w:trPr><w:trHeight w:val="330" w:hRule="atLeast"/><w:tblHeader/><w:cantSplit/></w:trPr>
+          ${tcXml('<w:p/>', { w: M_COLS[0], vMerge: 'continue', mar: thMar })}
+          ${tcXml('<w:p/>', { w: M_COLS[1], vMerge: 'continue', mar: thMar })}
+          ${tcXml('<w:p/>', { w: M_COLS[2], vMerge: 'continue', mar: thMar })}
+          ${periods.map(p => tcXml(paraXml(runXml((p && p.label) || '', { sz: 15, bold: true }), { jc: 'center' }), { w: 732, span: 2, mar: thMar })).join('')}
+          ${tcXml('<w:p/>', { w: 1104, span: 2, vMerge: 'continue', mar: thMar })}
+        </w:tr>`;
+
+      const vertHeaderCell = (label, w) => tcXml(
+        paraXml(runXml(label, { sz: 15, bold: true }), { jc: 'center', line: 200 }),
+        { w, mar: vertMar, textDir: 'btLr', vAlign: 'center' }
+      );
+      const mHeader3 = `
+        <w:tr><w:trPr><w:trHeight w:val="1100" w:hRule="atLeast"/><w:tblHeader/><w:cantSplit/></w:trPr>
+          ${tcXml('<w:p/>', { w: M_COLS[0], vMerge: 'continue', mar: thMar })}
+          ${tcXml('<w:p/>', { w: M_COLS[1], vMerge: 'continue', mar: thMar })}
+          ${tcXml('<w:p/>', { w: M_COLS[2], vMerge: 'continue', mar: thMar })}
+          ${periods.map(() => `${vertHeaderCell('គ្រោង', 366)}${vertHeaderCell('ជាក់ស្តែង', 366)}`).join('')}
+          ${vertHeaderCell('គ្រោង', 552)}${vertHeaderCell('ជាក់ស្តែង', 552)}
+        </w:tr>`;
+
+      const gradeCell = (val, w, color) => tcXml(
+        paraXml(val ? runXml(val, { sz: 18, bold: true, color }) : '', { jc: 'center' }),
+        { w, mar: tdMar }
+      );
+      const mBodyRows = rows.map(r => {
+        const pCells = (r.periods || []).map(p =>
+          `${gradeCell(isBlank ? '' : (p.plan || ''), 366, '1D4ED8')}${gradeCell(isBlank ? '' : (p.act || ''), 366, 'DC2626')}`
+        ).join('');
+        return `
+          <w:tr><w:trPr><w:trHeight w:val="340" w:hRule="atLeast"/><w:cantSplit/></w:trPr>
+            ${tcXml(paraXml(runXml(r.index, { sz: 17 }), { jc: 'center' }), { w: M_COLS[0], mar: tdMar })}
+            ${tcXml(paraXml(runXml(r.name, { sz: 17 }), { jc: 'left' }), { w: M_COLS[1], mar: { t: 20, l: 45, b: 20, r: 30 } })}
+            ${gradeCell(isBlank ? '' : (r.early || ''), M_COLS[2], 'DC2626')}
+            ${pCells}
+            ${gradeCell(isBlank ? '' : (r.finalPlan || ''), 552, '1D4ED8')}
+            ${gradeCell(isBlank ? '' : (r.finalAct || ''), 552, 'DC2626')}
+          </w:tr>`;
+      }).join('');
+
+      const matrixTbl = `
+        <w:tbl>
+          <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(true)}<w:tblLayout w:type="fixed"/></w:tblPr>
+          ${gridColsXml(M_COLS)}
+          ${mHeader1}${mHeader2}${mHeader3}${mBodyRows}
+        </w:tbl>`;
+
+      // 5. Legend
+      const legendPara1 = paraXml(
+        runXml('កម្រិតនិទ្ទេស៖ F ក្រោម 50%   E = 50%-60%   D = 60%-70%   C = 70%-80%   B = 80%-90%   A ចាប់ពី90% ឡើង', { sz: 16 }),
+        { before: 70, after: 15, line: 230 }
+      );
+      const legendPara2 = paraXml(
+        runXml('• ', { sz: 16 }) +
+        runXml('បញ្ជាក់', { sz: 16, underline: true }) +
+        runXml('៖ គ្រោងសូមសរសេរ ', { sz: 16 }) +
+        runXml('ប៊ិកខៀវ', { sz: 16, bold: true, italic: true, color: '1D4ED8' }) +
+        runXml(' និង ជាក់ស្តែងសរសេរ ', { sz: 16 }) +
+        runXml('ប៊ិកក្រហម', { sz: 16, bold: true, italic: true, color: 'DC2626' }),
+        { before: 0, after: 70, line: 230 }
+      );
+
+      // 6. Signature block with automatic dates
+      const sigColW = [2530, 2750, 2750, 2970];
+      const multiLineCenter = (lines, sz = 17, bold = false) =>
+        lines.map(l => paraXml(runXml(l, { sz, bold }), { jc: 'center', line: 240 })).join('');
+      const sigTbl = `
+        <w:tbl>
+          <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(false)}<w:tblLayout w:type="fixed"/></w:tblPr>
+          ${gridColsXml(sigColW)}
+          <w:tr>
+            ${tcXml('<w:p/>', { w: 5280, span: 2 })}
+            ${tcXml(paraXml(runXml(dates.lunarDate, { sz: 16 }), { jc: 'right', before: 0, after: 20 }), { w: 5720, span: 2 })}
+          </w:tr>
+          <w:tr>
+            ${tcXml(multiLineCenter([' ', 'បានឃើញ និង ឯកភាព', 'គ្រូទទួលបន្ទុកថ្នាក់']), { w: sigColW[0], vAlign: 'top' })}
+            ${tcXml(multiLineCenter(['ហត្ថលេខា', 'ស្នាមមេដៃមាតាបិតា', 'ឬអ្នកអាណាព្យាបាលសិស្ស', 'ដើមឆ្នាំ']), { w: sigColW[1], vAlign: 'top' })}
+            ${tcXml(multiLineCenter(['ហត្ថលេខា', 'ស្នាមមេដៃមាតាបិតា', 'ឬអ្នកអាណាព្យាបាលសិស្ស', 'ចុងឆ្នាំ']), { w: sigColW[2], vAlign: 'top' })}
+            ${tcXml(multiLineCenter([dates.solarDate, 'ហត្ថលេខា/ឈ្មោះសិស្ស'], 16), { w: sigColW[3], vAlign: 'top' })}
+          </w:tr>
+          <w:tr><w:trPr><w:trHeight w:val="420" w:hRule="atLeast"/></w:trPr>
+            ${tcXml('<w:p/>', { w: 11000, span: 4 })}
+          </w:tr>
+          <w:tr>
+            ${tcXml(paraXml(runXml(teacherSignName, { sz: 18, bold: true }), { jc: 'center' }), { w: sigColW[0] })}
+            ${tcXml('<w:p/>', { w: sigColW[1] })}
+            ${tcXml('<w:p/>', { w: sigColW[2] })}
+            ${tcXml(paraXml(runXml(studentSignName, { sz: 18, bold: true }), { jc: 'center' }), { w: sigColW[3] })}
+          </w:tr>
+        </w:tbl>`;
+
+      const tblSep = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="40" w:lineRule="exact"/></w:pPr></w:p>';
+      const pageBreak = sIdx > 0 ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '';
+      return `${pageBreak}${headerTbl}${titlePara}${infoTbl}${tblSep}${matrixTbl}${legendPara1}${legendPara2}${sigTbl}`;
+    }).join('\n');
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+  <w:body>
+    ${bodySections}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838"/>
+      <w:pgMar w:top="510" w:right="453" w:bottom="510" w:left="453" w:header="200" w:footer="200" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`;
+
+    const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault>
+      <w:rPr>
+        <w:rFonts w:ascii="${FONT_BODY}" w:hAnsi="${FONT_BODY}" w:cs="${FONT_BODY}"/>
+        <w:sz w:val="18"/><w:szCs w:val="18"/>
+      </w:rPr>
+    </w:rPrDefault>
+    <w:pPrDefault>
+      <w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>
+    </w:pPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+    <w:qFormat/>
+  </w:style>
+</w:styles>`;
+
+    const contentTypeExts = Array.from(usedExts).map(ext => {
+      const mime = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : 'image/jpeg');
+      const eName = ext === 'jpeg' ? 'jpg' : ext;
+      return `<Default Extension="${eName}" ContentType="${mime}"/>`;
+    }).join('');
+    const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  ${contentTypeExts}
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`;
+
+    const rootRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`;
+
+    const docRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  ${relEntries.map(r => `<Relationship Id="${r.id}" Type="${r.type}" Target="${r.target}"/>`).join('')}
+</Relationships>`;
+
+    return this.createStoredZipBytes([
+      { name: '[Content_Types].xml', bytes: contentTypesXml },
+      { name: '_rels/.rels', bytes: rootRelsXml },
+      { name: 'word/document.xml', bytes: documentXml },
+      { name: 'word/styles.xml', bytes: stylesXml },
+      { name: 'word/_rels/document.xml.rels', bytes: docRelsXml },
+      ...mediaFiles
+    ]);
+  }
+
   buildHomeroomWordHtml(data) {
     if (data && data.isStudentStudyPlan) {
       return this.buildStudentStudyPlanWordHtml(data);
@@ -11185,15 +11710,24 @@ class ScoreManagementApp {
     const data = customData || this.buildReportData();
     const hm = data.homeroomMeta || {};
     const clsName = hm.className || '';
-    const htmlStr = this.buildHomeroomWordHtml(data);
 
     const safeTitle = String(data.title || 'រចនាសម្ព័ន្ធគណៈកម្មាធិការថ្នាក់').replace(/[\\/:*?"<>|]/g, '_');
     const prefix = isTemplate ? 'គម្រូ_' : '';
     const suffixCls = clsName && clsName !== '......' ? `_${clsName}` : '';
     const suffixStu = (data.isStudentStudyPlan && hm.studentName && !isTemplate) ? `_${String(hm.studentName).replace(/[\\/:*?"<>|]/g, '_')}` : '';
-    const fileName = `${prefix}${safeTitle}${suffixCls}${suffixStu}.doc`;
 
-    const blob = new Blob(['\ufeff', htmlStr], { type: 'application/msword;charset=utf-8' });
+    let fileName;
+    let blob;
+    if (data.isStudentStudyPlan) {
+      const docxBytes = this.buildStudentStudyPlanDocxBytes(data);
+      fileName = `${prefix}${safeTitle}${suffixCls}${suffixStu}.docx`;
+      blob = new Blob([docxBytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    } else {
+      const htmlStr = this.buildHomeroomWordHtml(data);
+      fileName = `${prefix}${safeTitle}${suffixCls}${suffixStu}.doc`;
+      blob = new Blob(['\ufeff', htmlStr], { type: 'application/msword;charset=utf-8' });
+    }
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -15493,7 +16027,7 @@ class ScoreManagementApp {
         <tr style="height:${isWord ? '18pt' : '22px'};">
           <td style="border:${borderCss}; width:${colWidths.no}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:8.8pt;">${esc(r.index)}</td>
           <td style="border:${borderCss}; width:${colWidths.sub}; padding:2px 4px; text-align:left; vertical-align:middle; font-family:${fontBody}; font-size:8.5pt; white-space:nowrap;">${esc(r.name)}</td>
-          ${cell(isBlank ? '' : r.early, '#000000', colWidths.early)}
+          ${cell(isBlank ? '' : r.early, '#dc2626', colWidths.early)}
           ${pCells}
           ${cell(isBlank ? '' : r.finalPlan, '#1d4ed8', colWidths.fin)}
           ${cell(isBlank ? '' : r.finalAct, '#dc2626', colWidths.fin)}
@@ -15512,7 +16046,7 @@ class ScoreManagementApp {
       <div style="width:${sheetTableW}; color:#000000; font-family:${fontBody};">
         <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none;">
           <tr>
-            <td style="border:none; width:${isWord ? '332pt' : '60%'}; vertical-align:top; text-align:left; padding:${isWord ? '18pt 0 0 0' : '22px 0 0 0'};">
+            <td style="border:none; width:${isWord ? '332pt' : '60%'}; vertical-align:top; text-align:left; padding:${isWord ? '32pt 0 0 0' : '40px 0 0 0'};">
               <div style="font-family:${fontMoul}; font-size:9.5pt; font-weight:700; line-height:1.55; color:#000000;">
                 <div>${esc(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប')}</div>
                 <div>${esc(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា')}</div>
@@ -17759,12 +18293,13 @@ class ScoreManagementApp {
       ws.addImage(dividerImgId, { tl: { col: 18.2, row: 2.05 }, ext: { width: 92, height: 9 } });
     }
 
+    ws.getRow(4).height = 14;
     const leftLines = [
       meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប',
       meta.schoolName || 'វិទ្យាល័យ ២៨ មករា'
     ];
     leftLines.forEach((txt, i) => {
-      const rIdx = 4 + i;
+      const rIdx = 5 + i;
       ws.getRow(rIdx).height = 17;
       ws.mergeCells(`A${rIdx}:N${rIdx}`);
       const c = ws.getCell(`A${rIdx}`);
@@ -17772,7 +18307,6 @@ class ScoreManagementApp {
       c.font = { name: FONT_MUOL, size: 9.5, bold: true };
       c.alignment = { horizontal: 'left', vertical: 'middle' };
     });
-    ws.getRow(6).height = 6;
     ws.getRow(7).height = 6;
 
     ws.getRow(8).height = 22;
@@ -17894,7 +18428,7 @@ class ScoreManagementApp {
 
       const c3 = ws.getCell(rowNum, 3);
       c3.value = isBlank ? '' : (r.early || '');
-      c3.font = { name: FONT_BODY, size: 9.5, bold: true, color: { argb: 'FF000000' } };
+      c3.font = { name: FONT_BODY, size: 9.5, bold: true, color: { argb: 'FFDC2626' } };
       c3.alignment = { horizontal: 'center', vertical: 'middle' };
 
       (r.periods || []).forEach((p, pIdx) => {
