@@ -619,6 +619,32 @@ def export_to_sqlite(data_dict, db_path):
             months_json TEXT,
             PRIMARY KEY (class_name, plan_order)
         );
+        CREATE TABLE IF NOT EXISTS student_study_plan_meta (
+            class_name TEXT PRIMARY KEY,
+            academic_year TEXT,
+            location TEXT,
+            school_name TEXT,
+            province_header TEXT,
+            project_title TEXT,
+            teacher_name TEXT,
+            teacher_phone TEXT,
+            periods_json TEXT,
+            selected_student_id TEXT,
+            updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS student_study_plans (
+            class_name TEXT,
+            student_id TEXT,
+            family_status TEXT,
+            father_name TEXT,
+            father_contact TEXT,
+            mother_name TEXT,
+            mother_contact TEXT,
+            photo TEXT,
+            grades_json TEXT,
+            updated_at TEXT,
+            PRIMARY KEY (class_name, student_id)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
             key TEXT PRIMARY KEY,
             value TEXT
@@ -804,10 +830,60 @@ def export_to_sqlite(data_dict, db_path):
     if mgmt_plan_rows:
         c.executemany('INSERT OR REPLACE INTO class_mgmt_plans VALUES (?,?,?,?,?)', mgmt_plan_rows)
 
+    sp_map = data_dict.get('studentStudyPlans', {})
+    sp_meta_rows = []
+    sp_stu_rows = []
+    if isinstance(sp_map, dict):
+        for cls_key, rec in sp_map.items():
+            if not isinstance(rec, dict):
+                continue
+            cls_name = str(rec.get('className') or cls_key or '')
+            if not cls_name:
+                continue
+            periods_val = rec.get('periods') if isinstance(rec.get('periods'), list) else []
+            sp_meta_rows.append((
+                cls_name,
+                str(rec.get('academicYear', '')),
+                str(rec.get('location', '')),
+                str(rec.get('schoolName', '')),
+                str(rec.get('schoolProvinceHeader', '')),
+                str(rec.get('projectTitle', '')),
+                str(rec.get('teacherName', '')),
+                str(rec.get('teacherPhone', '')),
+                json.dumps(periods_val, ensure_ascii=False),
+                str(rec.get('selectedStudentId', '')),
+                str(rec.get('updatedAt', '')),
+            ))
+            stu_map = rec.get('students') if isinstance(rec.get('students'), dict) else {}
+            for s_key, s_rec in stu_map.items():
+                if not isinstance(s_rec, dict):
+                    continue
+                stu_id = str(s_rec.get('studentId') or s_key or '')
+                if not stu_id:
+                    continue
+                grades_val = s_rec.get('grades') if isinstance(s_rec.get('grades'), dict) else {}
+                sp_stu_rows.append((
+                    cls_name,
+                    stu_id,
+                    str(s_rec.get('familyStatus', '')),
+                    str(s_rec.get('fatherName', '')),
+                    str(s_rec.get('fatherContact', '')),
+                    str(s_rec.get('motherName', '')),
+                    str(s_rec.get('motherContact', '')),
+                    str(s_rec.get('photo', '')),
+                    json.dumps(grades_val, ensure_ascii=False),
+                    str(s_rec.get('updatedAt', '')),
+                ))
+    if sp_meta_rows:
+        c.executemany('INSERT OR REPLACE INTO student_study_plan_meta VALUES (?,?,?,?,?,?,?,?,?,?,?)', sp_meta_rows)
+    if sp_stu_rows:
+        c.executemany('INSERT OR REPLACE INTO student_study_plans VALUES (?,?,?,?,?,?,?,?,?,?)', sp_stu_rows)
+
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('full_state', json.dumps(data_dict, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('room_subject_secrets', json.dumps(rss, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('class_mgmt_committees', json.dumps(mgmt_map if isinstance(mgmt_map, dict) else {}, ensure_ascii=False)))
+    c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_study_plans', json.dumps(sp_map if isinstance(sp_map, dict) else {}, ensure_ascii=False)))
     conn.commit()
     conn.close()
 
@@ -1017,7 +1093,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 now_ts = time.time()
                 force_backup = isinstance(parsed_json, dict) and bool(parsed_json.pop('_forceBackup', False))
                 last_backup_ts = getattr(ProxyHTTPRequestHandler, '_last_auto_backup_ts', 0.0)
-                if isinstance(parsed_json, dict) and (parsed_json.get('students') or parsed_json.get('classMgmtCommittees')) and (force_backup or (now_ts - last_backup_ts >= 90.0)):
+                if isinstance(parsed_json, dict) and (parsed_json.get('students') or parsed_json.get('classMgmtCommittees') or parsed_json.get('studentStudyPlans')) and (force_backup or (now_ts - last_backup_ts >= 90.0)):
                     ProxyHTTPRequestHandler._last_auto_backup_ts = now_ts
                     ts = time.strftime('%Y%m%d_%H%M%S')
                     backup_file = os.path.join(BACKUP_DIR, f"backup_{ts}.json")
