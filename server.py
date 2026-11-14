@@ -645,6 +645,73 @@ def export_to_sqlite(data_dict, db_path):
             updated_at TEXT,
             PRIMARY KEY (class_name, student_id)
         );
+        CREATE TABLE IF NOT EXISTS teachers (
+            id TEXT PRIMARY KEY,
+            civil_id TEXT,
+            khmer_name TEXT,
+            latin_name TEXT,
+            gender TEXT,
+            dob TEXT,
+            phone TEXT,
+            email TEXT,
+            position TEXT,
+            framework TEXT,
+            education_level TEXT,
+            specialty TEXT,
+            secondary_specialty TEXT,
+            start_work_date TEXT,
+            status TEXT,
+            address TEXT,
+            photo TEXT,
+            note TEXT,
+            created_at TEXT,
+            updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS teacher_verifications (
+            academic_year TEXT,
+            teacher_id TEXT,
+            verification_status TEXT,
+            employment_status TEXT,
+            verified_date TEXT,
+            verifier TEXT,
+            note TEXT,
+            updated_at TEXT,
+            PRIMARY KEY (academic_year, teacher_id)
+        );
+        CREATE TABLE IF NOT EXISTS teacher_subject_assignments (
+            academic_year TEXT,
+            grade_key TEXT,
+            class_name TEXT,
+            subject_code TEXT,
+            teacher_id TEXT,
+            hours_per_week REAL,
+            note TEXT,
+            updated_at TEXT,
+            PRIMARY KEY (academic_year, class_name, subject_code)
+        );
+        CREATE TABLE IF NOT EXISTS homeroom_teacher_assignments (
+            academic_year TEXT,
+            class_name TEXT,
+            teacher_id TEXT,
+            co_teacher_id TEXT,
+            note TEXT,
+            updated_at TEXT,
+            PRIMARY KEY (academic_year, class_name)
+        );
+        CREATE TABLE IF NOT EXISTS teacher_attendance_meta (
+            record_key TEXT PRIMARY KEY,
+            year TEXT,
+            month INTEGER,
+            note TEXT,
+            updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS teacher_attendance (
+            record_key TEXT,
+            teacher_id TEXT,
+            day INTEGER,
+            status TEXT,
+            PRIMARY KEY (record_key, teacher_id, day)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
             key TEXT PRIMARY KEY,
             value TEXT
@@ -879,11 +946,155 @@ def export_to_sqlite(data_dict, db_path):
     if sp_stu_rows:
         c.executemany('INSERT OR REPLACE INTO student_study_plans VALUES (?,?,?,?,?,?,?,?,?,?)', sp_stu_rows)
 
+    tm_map = data_dict.get('teacherManagement', {})
+    if not isinstance(tm_map, dict):
+        tm_map = {}
+
+    c.execute('DELETE FROM teachers')
+    c.execute('DELETE FROM teacher_verifications')
+    c.execute('DELETE FROM teacher_subject_assignments')
+    c.execute('DELETE FROM homeroom_teacher_assignments')
+    c.execute('DELETE FROM teacher_attendance_meta')
+    c.execute('DELETE FROM teacher_attendance')
+
+    t_rows = []
+    for t in (tm_map.get('teachers') or []):
+        if not isinstance(t, dict) or not t.get('id'):
+            continue
+        t_rows.append((
+            str(t.get('id', '')),
+            str(t.get('civilId', '')),
+            str(t.get('khmerName', '')),
+            str(t.get('latinName', '')),
+            str(t.get('gender', '')),
+            str(t.get('dob', '')),
+            str(t.get('phone', '')),
+            str(t.get('email', '')),
+            str(t.get('position', '')),
+            str(t.get('framework', '')),
+            str(t.get('educationLevel', '')),
+            str(t.get('specialty', '')),
+            str(t.get('secondarySpecialty', '')),
+            str(t.get('startWorkDate', '')),
+            str(t.get('status', '')),
+            str(t.get('address', '')),
+            str(t.get('photo', '')),
+            str(t.get('note', '')),
+            str(t.get('createdAt', '')),
+            str(t.get('updatedAt', '')),
+        ))
+    if t_rows:
+        c.executemany('INSERT OR REPLACE INTO teachers VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', t_rows)
+
+    tv_rows = []
+    ver_map = tm_map.get('verifications') if isinstance(tm_map.get('verifications'), dict) else {}
+    for yr, by_teacher in ver_map.items():
+        if not isinstance(by_teacher, dict):
+            continue
+        for t_id, v_rec in by_teacher.items():
+            if not isinstance(v_rec, dict) or not t_id:
+                continue
+            tv_rows.append((
+                str(yr or ''),
+                str(t_id),
+                str(v_rec.get('verificationStatus', '')),
+                str(v_rec.get('employmentStatus', '')),
+                str(v_rec.get('verifiedDate', '')),
+                str(v_rec.get('verifier', '')),
+                str(v_rec.get('note', '')),
+                str(v_rec.get('updatedAt', '')),
+            ))
+    if tv_rows:
+        c.executemany('INSERT OR REPLACE INTO teacher_verifications VALUES (?,?,?,?,?,?,?,?)', tv_rows)
+
+    ts_rows = []
+    sub_map = tm_map.get('subjectAssignments') if isinstance(tm_map.get('subjectAssignments'), dict) else {}
+    for yr, by_cls in sub_map.items():
+        if not isinstance(by_cls, dict):
+            continue
+        for cls_name, by_sub in by_cls.items():
+            if not isinstance(by_sub, dict):
+                continue
+            for sub_code, a_rec in by_sub.items():
+                if not isinstance(a_rec, dict) or not sub_code:
+                    continue
+                try:
+                    hrs = float(a_rec.get('hoursPerWeek', 0) or 0)
+                except (ValueError, TypeError):
+                    hrs = 0.0
+                ts_rows.append((
+                    str(yr or ''),
+                    str(a_rec.get('gradeKey', '')),
+                    str(cls_name or ''),
+                    str(sub_code or ''),
+                    str(a_rec.get('teacherId', '')),
+                    hrs,
+                    str(a_rec.get('note', '')),
+                    str(a_rec.get('updatedAt', '')),
+                ))
+    if ts_rows:
+        c.executemany('INSERT OR REPLACE INTO teacher_subject_assignments VALUES (?,?,?,?,?,?,?,?)', ts_rows)
+
+    th_rows = []
+    hr_map = tm_map.get('homeroomAssignments') if isinstance(tm_map.get('homeroomAssignments'), dict) else {}
+    for yr, by_cls in hr_map.items():
+        if not isinstance(by_cls, dict):
+            continue
+        for cls_name, h_rec in by_cls.items():
+            if not isinstance(h_rec, dict) or not cls_name:
+                continue
+            th_rows.append((
+                str(yr or ''),
+                str(cls_name or ''),
+                str(h_rec.get('teacherId', '')),
+                str(h_rec.get('coTeacherId', '')),
+                str(h_rec.get('note', '')),
+                str(h_rec.get('updatedAt', '')),
+            ))
+    if th_rows:
+        c.executemany('INSERT OR REPLACE INTO homeroom_teacher_assignments VALUES (?,?,?,?,?,?)', th_rows)
+
+    ta_meta_rows = []
+    ta_rows = []
+    t_att_map = tm_map.get('attendance') if isinstance(tm_map.get('attendance'), dict) else {}
+    for rec_key, a_rec in t_att_map.items():
+        if not isinstance(a_rec, dict):
+            continue
+        try:
+            m_num = int(a_rec.get('month', 1) or 1)
+        except (ValueError, TypeError):
+            m_num = 1
+        ta_meta_rows.append((
+            str(rec_key),
+            str(a_rec.get('year', '')),
+            m_num,
+            str(a_rec.get('note', '')),
+            str(a_rec.get('updatedAt', '')),
+        ))
+        recs = a_rec.get('records') if isinstance(a_rec.get('records'), dict) else {}
+        for t_id, days_obj in recs.items():
+            if not isinstance(days_obj, dict) or not t_id:
+                continue
+            for d_key, mark in days_obj.items():
+                m_str = str(mark or '').strip()
+                if not m_str:
+                    continue
+                try:
+                    d_num = int(d_key)
+                except (ValueError, TypeError):
+                    continue
+                ta_rows.append((str(rec_key), str(t_id), d_num, m_str))
+    if ta_meta_rows:
+        c.executemany('INSERT OR REPLACE INTO teacher_attendance_meta VALUES (?,?,?,?,?)', ta_meta_rows)
+    if ta_rows:
+        c.executemany('INSERT OR REPLACE INTO teacher_attendance VALUES (?,?,?,?)', ta_rows)
+
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('full_state', json.dumps(data_dict, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('room_subject_secrets', json.dumps(rss, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('class_mgmt_committees', json.dumps(mgmt_map if isinstance(mgmt_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_study_plans', json.dumps(sp_map if isinstance(sp_map, dict) else {}, ensure_ascii=False)))
+    c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('teacher_management', json.dumps(tm_map, ensure_ascii=False)))
     conn.commit()
     conn.close()
 

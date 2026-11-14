@@ -516,6 +516,46 @@ const PERIOD_DEFINITIONS = {
     desc: 'បញ្ចូលពិន្ទុប្រឡងតាមអក្សរសម្ងាត់ ឬតាមតារាងមុខវិជ្ជា និងពិនិត្យទិន្នន័យ',
     icon: 'ri-edit-circle-line',
     type: 'exam_score'
+  },
+  teacher_profile: {
+    id: 'teacher_profile',
+    title: 'ប្រវត្តិរូបគ្រូ',
+    desc: 'គ្រប់គ្រងព័ត៌មានប្រវត្តិរូប លេខកូដ អត្តលេខ ក្របខណ្ឌ និងមុខវិជ្ជាឯកទេសរបស់គ្រូបង្រៀន',
+    icon: 'ri-user-settings-line',
+    type: 'teacher_management',
+    subView: 'profile'
+  },
+  teacher_verification: {
+    id: 'teacher_verification',
+    title: 'ផ្ទៀងផ្ទាត់បច្ចុប្បន្នភាពគ្រូ',
+    desc: 'ត្រួតពិនិត្យ និងផ្ទៀងផ្ទាត់បច្ចុប្បន្នភាពស្ថានភាពគ្រូបង្រៀនប្រចាំឆ្នាំសិក្សា',
+    icon: 'ri-shield-check-line',
+    type: 'teacher_management',
+    subView: 'verification'
+  },
+  teacher_assignment: {
+    id: 'teacher_assignment',
+    title: 'ការចាត់តាំងគ្រូបង្រៀន',
+    desc: 'បែងចែកគ្រូបង្រៀនតាមកម្រិតថ្នាក់ មុខវិជ្ជា និងម៉ោងសិក្សាប្រចាំសប្តាហ៍',
+    icon: 'ri-book-open-line',
+    type: 'teacher_management',
+    subView: 'assignment'
+  },
+  teacher_homeroom: {
+    id: 'teacher_homeroom',
+    title: 'ការចាត់តាំងគ្រូបន្ទុកថ្នាក់',
+    desc: 'កំណត់គ្រូទទួលបន្ទុកថ្នាក់នីមួយៗ និងភ្ជាប់ទៅកាន់បញ្ជីវត្តមាន និងរបាយការណ៍គ្រូបន្ទុកថ្នាក់',
+    icon: 'ri-home-heart-line',
+    type: 'teacher_management',
+    subView: 'homeroom'
+  },
+  teacher_attendance: {
+    id: 'teacher_attendance',
+    title: 'វត្តមានរបស់គ្រូ',
+    desc: 'ស្រង់ និងតាមដានវត្តមាន ច្បាប់ និងការអវត្តមានរបស់គ្រូបង្រៀនប្រចាំខែ',
+    icon: 'ri-calendar-check-line',
+    type: 'teacher_management',
+    subView: 'attendance'
   }
 };
 
@@ -739,6 +779,7 @@ class ScoreManagementApp {
     this.currentAttendanceMonth = 11;
     this.currentAttendanceYear = null;
     this.attendanceShowSundays = true;
+    this.teacherManagement = this.createDefaultTeacherManagementState();
     this.sqliteDb = null;
     this._voiceSecretListeningActive = true;
     this._currentVoiceSecretActiveInput = null;
@@ -1134,6 +1175,10 @@ class ScoreManagementApp {
     }
     this.studentAttendance = parsed.studentAttendance || {};
     this.attendanceShowSundays = parsed.attendanceShowSundays !== false;
+    this.teacherManagement = this.normalizeTeacherManagementData(parsed.teacherManagement);
+    if (typeof this.updateTeacherSidebarBadge === 'function') {
+      this.updateTeacherSidebarBadge();
+    }
 
     // Active Class resolution & sync
     let targetGrade = parsed.activeClass;
@@ -1269,6 +1314,7 @@ class ScoreManagementApp {
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       studentAttendance: this.studentAttendance || {},
       attendanceShowSundays: this.attendanceShowSundays !== false,
+      teacherManagement: this.normalizeTeacherManagementData(this.teacherManagement),
       deletedStudents: this.deletedStudents || [],
       _restoreEpoch: this._restoreEpoch || null,
       updatedAt: new Date().toISOString()
@@ -1353,6 +1399,7 @@ class ScoreManagementApp {
         studentStudyPlans: this.studentStudyPlans || {},
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
+        teacherManagement: this.normalizeTeacherManagementData(this.teacherManagement),
         updatedAt: new Date().toISOString()
       }
     };
@@ -2416,6 +2463,73 @@ class ScoreManagementApp {
           updated_at TEXT,
           PRIMARY KEY (class_name, student_id)
         );
+        CREATE TABLE IF NOT EXISTS teachers (
+          id TEXT PRIMARY KEY,
+          civil_id TEXT,
+          khmer_name TEXT,
+          latin_name TEXT,
+          gender TEXT,
+          dob TEXT,
+          phone TEXT,
+          email TEXT,
+          position TEXT,
+          framework TEXT,
+          education_level TEXT,
+          specialty TEXT,
+          secondary_specialty TEXT,
+          start_work_date TEXT,
+          status TEXT,
+          address TEXT,
+          photo TEXT,
+          note TEXT,
+          created_at TEXT,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS teacher_verifications (
+          academic_year TEXT,
+          teacher_id TEXT,
+          verification_status TEXT,
+          employment_status TEXT,
+          verified_date TEXT,
+          verifier TEXT,
+          note TEXT,
+          updated_at TEXT,
+          PRIMARY KEY (academic_year, teacher_id)
+        );
+        CREATE TABLE IF NOT EXISTS teacher_subject_assignments (
+          academic_year TEXT,
+          grade_key TEXT,
+          class_name TEXT,
+          subject_code TEXT,
+          teacher_id TEXT,
+          hours_per_week REAL,
+          note TEXT,
+          updated_at TEXT,
+          PRIMARY KEY (academic_year, class_name, subject_code)
+        );
+        CREATE TABLE IF NOT EXISTS homeroom_teacher_assignments (
+          academic_year TEXT,
+          class_name TEXT,
+          teacher_id TEXT,
+          co_teacher_id TEXT,
+          note TEXT,
+          updated_at TEXT,
+          PRIMARY KEY (academic_year, class_name)
+        );
+        CREATE TABLE IF NOT EXISTS teacher_attendance_meta (
+          record_key TEXT PRIMARY KEY,
+          year TEXT,
+          month INTEGER,
+          note TEXT,
+          updated_at TEXT
+        );
+        CREATE TABLE IF NOT EXISTS teacher_attendance (
+          record_key TEXT,
+          teacher_id TEXT,
+          day INTEGER,
+          status TEXT,
+          PRIMARY KEY (record_key, teacher_id, day)
+        );
         CREATE TABLE IF NOT EXISTS app_state (
           key TEXT PRIMARY KEY,
           value TEXT
@@ -2442,7 +2556,7 @@ class ScoreManagementApp {
     try {
       this.createSQLiteTables();
       this.sqliteDb.run('BEGIN TRANSACTION;');
-      this.sqliteDb.run('DELETE FROM students; DELETE FROM subjects; DELETE FROM scores; DELETE FROM exam_arrangements; DELETE FROM room_subject_secrets; DELETE FROM student_attendance_meta; DELETE FROM student_attendance; DELETE FROM class_mgmt_committees; DELETE FROM class_mgmt_members; DELETE FROM class_mgmt_plans; DELETE FROM student_study_plan_meta; DELETE FROM student_study_plans; DELETE FROM app_state;');
+      this.sqliteDb.run('DELETE FROM students; DELETE FROM subjects; DELETE FROM scores; DELETE FROM exam_arrangements; DELETE FROM room_subject_secrets; DELETE FROM student_attendance_meta; DELETE FROM student_attendance; DELETE FROM class_mgmt_committees; DELETE FROM class_mgmt_members; DELETE FROM class_mgmt_plans; DELETE FROM student_study_plan_meta; DELETE FROM student_study_plans; DELETE FROM teachers; DELETE FROM teacher_verifications; DELETE FROM teacher_subject_assignments; DELETE FROM homeroom_teacher_assignments; DELETE FROM teacher_attendance_meta; DELETE FROM teacher_attendance; DELETE FROM app_state;');
 
       // Insert students safely (ensure no undefined bindings)
       const insertStu = this.sqliteDb.prepare(`INSERT OR REPLACE INTO students VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
@@ -2689,6 +2803,118 @@ class ScoreManagementApp {
       }
 
       // Save full lossless state JSON into app_state table inside SQLite (.db)
+      const tmData = this.normalizeTeacherManagementData(this.teacherManagement);
+      const insertTeacher = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teachers VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
+      (tmData.teachers || []).forEach(t => {
+        if (!t || !t.id) return;
+        insertTeacher.run([
+          String(t.id || ''),
+          String(t.civilId || ''),
+          String(t.khmerName || ''),
+          String(t.latinName || ''),
+          String(t.gender || ''),
+          String(t.dob || ''),
+          String(t.phone || ''),
+          String(t.email || ''),
+          String(t.position || ''),
+          String(t.framework || ''),
+          String(t.educationLevel || ''),
+          String(t.specialty || ''),
+          String(t.secondarySpecialty || ''),
+          String(t.startWorkDate || ''),
+          String(t.status || ''),
+          String(t.address || ''),
+          String(t.photo || ''),
+          String(t.note || ''),
+          String(t.createdAt || ''),
+          String(t.updatedAt || '')
+        ]);
+      });
+      insertTeacher.free();
+
+      const insertTVer = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teacher_verifications VALUES (?, ?, ?, ?, ?, ?, ?, ?);`);
+      Object.entries(tmData.verifications || {}).forEach(([yr, byTeacher]) => {
+        if (!byTeacher || typeof byTeacher !== 'object') return;
+        Object.entries(byTeacher).forEach(([tId, vRec]) => {
+          if (!vRec || typeof vRec !== 'object' || !tId) return;
+          insertTVer.run([
+            String(yr || ''),
+            String(tId || ''),
+            String(vRec.verificationStatus || ''),
+            String(vRec.employmentStatus || ''),
+            String(vRec.verifiedDate || ''),
+            String(vRec.verifier || ''),
+            String(vRec.note || ''),
+            String(vRec.updatedAt || '')
+          ]);
+        });
+      });
+      insertTVer.free();
+
+      const insertTSub = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teacher_subject_assignments VALUES (?, ?, ?, ?, ?, ?, ?, ?);`);
+      Object.entries(tmData.subjectAssignments || {}).forEach(([yr, byClass]) => {
+        if (!byClass || typeof byClass !== 'object') return;
+        Object.entries(byClass).forEach(([clsName, bySub]) => {
+          if (!bySub || typeof bySub !== 'object') return;
+          Object.entries(bySub).forEach(([subCode, aRec]) => {
+            if (!aRec || typeof aRec !== 'object' || !subCode) return;
+            insertTSub.run([
+              String(yr || ''),
+              String(aRec.gradeKey || ''),
+              String(clsName || ''),
+              String(subCode || ''),
+              String(aRec.teacherId || ''),
+              Number(aRec.hoursPerWeek) || 0,
+              String(aRec.note || ''),
+              String(aRec.updatedAt || '')
+            ]);
+          });
+        });
+      });
+      insertTSub.free();
+
+      const insertTHr = this.sqliteDb.prepare(`INSERT OR REPLACE INTO homeroom_teacher_assignments VALUES (?, ?, ?, ?, ?, ?);`);
+      Object.entries(tmData.homeroomAssignments || {}).forEach(([yr, byClass]) => {
+        if (!byClass || typeof byClass !== 'object') return;
+        Object.entries(byClass).forEach(([clsName, hRec]) => {
+          if (!hRec || typeof hRec !== 'object' || !clsName) return;
+          insertTHr.run([
+            String(yr || ''),
+            String(clsName || ''),
+            String(hRec.teacherId || ''),
+            String(hRec.coTeacherId || ''),
+            String(hRec.note || ''),
+            String(hRec.updatedAt || '')
+          ]);
+        });
+      });
+      insertTHr.free();
+
+      const insertTAttMeta = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teacher_attendance_meta VALUES (?, ?, ?, ?, ?);`);
+      const insertTAtt = this.sqliteDb.prepare(`INSERT OR REPLACE INTO teacher_attendance VALUES (?, ?, ?, ?);`);
+      Object.entries(tmData.attendance || {}).forEach(([recKey, aRec]) => {
+        if (!aRec || typeof aRec !== 'object') return;
+        insertTAttMeta.run([
+          String(recKey),
+          String(aRec.year || ''),
+          Number(aRec.month) || 1,
+          String(aRec.note || ''),
+          String(aRec.updatedAt || '')
+        ]);
+        Object.entries(aRec.records || {}).forEach(([tId, daysObj]) => {
+          if (!daysObj || typeof daysObj !== 'object' || !tId) return;
+          Object.entries(daysObj).forEach(([dKey, mark]) => {
+            const mStr = String(mark || '').trim();
+            if (!mStr) return;
+            const dNum = parseInt(dKey, 10);
+            if (Number.isNaN(dNum)) return;
+            insertTAtt.run([String(recKey), String(tId), dNum, mStr]);
+          });
+        });
+      });
+      insertTAttMeta.free();
+      insertTAtt.free();
+
       const fullStatePayload = {
         students: this.students || [],
         subjects: this.subjects || [],
@@ -2710,6 +2936,7 @@ class ScoreManagementApp {
         studentStudyPlans: this.studentStudyPlans || {},
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
+        teacherManagement: tmData,
         updatedAt: new Date().toISOString()
       };
       const insertState = this.sqliteDb.prepare(`INSERT OR REPLACE INTO app_state VALUES (?, ?);`);
@@ -2719,6 +2946,7 @@ class ScoreManagementApp {
       insertState.run(['class_mgmt_committees', JSON.stringify(this.classMgmtCommittees || {})]);
       insertState.run(['student_study_plans', JSON.stringify(this.studentStudyPlans || {})]);
       insertState.run(['homeroom_youth_teacher_name', this.getHomeroomYouthTeacherName()]);
+      insertState.run(['teacher_management', JSON.stringify(tmData)]);
       insertState.free();
 
       this.sqliteDb.run('COMMIT;');
@@ -2889,6 +3117,57 @@ class ScoreManagementApp {
       });
     }
 
+    // Teacher Management (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន)
+    const tmDump = this.normalizeTeacherManagementData(this.teacherManagement);
+    sql += `\nCREATE TABLE IF NOT EXISTS teachers (id TEXT PRIMARY KEY, civil_id TEXT, khmer_name TEXT, latin_name TEXT, gender TEXT, dob TEXT, phone TEXT, email TEXT, position TEXT, framework TEXT, education_level TEXT, specialty TEXT, secondary_specialty TEXT, start_work_date TEXT, status TEXT, address TEXT, photo TEXT, note TEXT, created_at TEXT, updated_at TEXT);\n`;
+    sql += `CREATE TABLE IF NOT EXISTS teacher_verifications (academic_year TEXT, teacher_id TEXT, verification_status TEXT, employment_status TEXT, verified_date TEXT, verifier TEXT, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, teacher_id));\n`;
+    sql += `CREATE TABLE IF NOT EXISTS teacher_subject_assignments (academic_year TEXT, grade_key TEXT, class_name TEXT, subject_code TEXT, teacher_id TEXT, hours_per_week REAL, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, class_name, subject_code));\n`;
+    sql += `CREATE TABLE IF NOT EXISTS homeroom_teacher_assignments (academic_year TEXT, class_name TEXT, teacher_id TEXT, co_teacher_id TEXT, note TEXT, updated_at TEXT, PRIMARY KEY (academic_year, class_name));\n`;
+    sql += `CREATE TABLE IF NOT EXISTS teacher_attendance_meta (record_key TEXT PRIMARY KEY, year TEXT, month INTEGER, note TEXT, updated_at TEXT);\n`;
+    sql += `CREATE TABLE IF NOT EXISTS teacher_attendance (record_key TEXT, teacher_id TEXT, day INTEGER, status TEXT, PRIMARY KEY (record_key, teacher_id, day));\n`;
+    (tmDump.teachers || []).forEach(t => {
+      if (!t || !t.id) return;
+      sql += `INSERT OR REPLACE INTO teachers (id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, framework, education_level, specialty, secondary_specialty, start_work_date, status, address, photo, note, created_at, updated_at) VALUES ('${esc(t.id || '')}', '${esc(t.civilId || '')}', '${esc(t.khmerName || '')}', '${esc(t.latinName || '')}', '${esc(t.gender || '')}', '${esc(t.dob || '')}', '${esc(t.phone || '')}', '${esc(t.email || '')}', '${esc(t.position || '')}', '${esc(t.framework || '')}', '${esc(t.educationLevel || '')}', '${esc(t.specialty || '')}', '${esc(t.secondarySpecialty || '')}', '${esc(t.startWorkDate || '')}', '${esc(t.status || '')}', '${esc(t.address || '')}', '${esc(t.photo || '')}', '${esc(t.note || '')}', '${esc(t.createdAt || '')}', '${esc(t.updatedAt || '')}');\n`;
+    });
+    Object.entries(tmDump.verifications || {}).forEach(([yr, byTeacher]) => {
+      if (!byTeacher || typeof byTeacher !== 'object') return;
+      Object.entries(byTeacher).forEach(([tId, vRec]) => {
+        if (!vRec || typeof vRec !== 'object' || !tId) return;
+        sql += `INSERT OR REPLACE INTO teacher_verifications (academic_year, teacher_id, verification_status, employment_status, verified_date, verifier, note, updated_at) VALUES ('${esc(yr)}', '${esc(tId)}', '${esc(vRec.verificationStatus || '')}', '${esc(vRec.employmentStatus || '')}', '${esc(vRec.verifiedDate || '')}', '${esc(vRec.verifier || '')}', '${esc(vRec.note || '')}', '${esc(vRec.updatedAt || '')}');\n`;
+      });
+    });
+    Object.entries(tmDump.subjectAssignments || {}).forEach(([yr, byClass]) => {
+      if (!byClass || typeof byClass !== 'object') return;
+      Object.entries(byClass).forEach(([clsName, bySub]) => {
+        if (!bySub || typeof bySub !== 'object') return;
+        Object.entries(bySub).forEach(([subCode, aRec]) => {
+          if (!aRec || typeof aRec !== 'object' || !subCode) return;
+          sql += `INSERT OR REPLACE INTO teacher_subject_assignments (academic_year, grade_key, class_name, subject_code, teacher_id, hours_per_week, note, updated_at) VALUES ('${esc(yr)}', '${esc(aRec.gradeKey || '')}', '${esc(clsName)}', '${esc(subCode)}', '${esc(aRec.teacherId || '')}', ${Number(aRec.hoursPerWeek) || 0}, '${esc(aRec.note || '')}', '${esc(aRec.updatedAt || '')}');\n`;
+        });
+      });
+    });
+    Object.entries(tmDump.homeroomAssignments || {}).forEach(([yr, byClass]) => {
+      if (!byClass || typeof byClass !== 'object') return;
+      Object.entries(byClass).forEach(([clsName, hRec]) => {
+        if (!hRec || typeof hRec !== 'object' || !clsName) return;
+        sql += `INSERT OR REPLACE INTO homeroom_teacher_assignments (academic_year, class_name, teacher_id, co_teacher_id, note, updated_at) VALUES ('${esc(yr)}', '${esc(clsName)}', '${esc(hRec.teacherId || '')}', '${esc(hRec.coTeacherId || '')}', '${esc(hRec.note || '')}', '${esc(hRec.updatedAt || '')}');\n`;
+      });
+    });
+    Object.entries(tmDump.attendance || {}).forEach(([recKey, aRec]) => {
+      if (!aRec || typeof aRec !== 'object') return;
+      sql += `INSERT OR REPLACE INTO teacher_attendance_meta (record_key, year, month, note, updated_at) VALUES ('${esc(recKey)}', '${esc(aRec.year || '')}', ${Number(aRec.month) || 1}, '${esc(aRec.note || '')}', '${esc(aRec.updatedAt || '')}');\n`;
+      Object.entries(aRec.records || {}).forEach(([tId, daysObj]) => {
+        if (!daysObj || typeof daysObj !== 'object' || !tId) return;
+        Object.entries(daysObj).forEach(([dKey, mark]) => {
+          const mStr = String(mark || '').trim();
+          if (!mStr) return;
+          const dNum = parseInt(dKey, 10);
+          if (Number.isNaN(dNum)) return;
+          sql += `INSERT OR REPLACE INTO teacher_attendance (record_key, teacher_id, day, status) VALUES ('${esc(recKey)}', '${esc(tId)}', ${dNum}, '${esc(mStr)}');\n`;
+        });
+      });
+    });
+
     // App state JSON snapshot
     const fullPayload = {
       students: this.students || [],
@@ -2908,6 +3187,7 @@ class ScoreManagementApp {
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       bookLending: this.bookLending || {},
       studentAttendance: this.studentAttendance || {},
+      teacherManagement: tmDump,
       updatedAt: new Date().toISOString()
     };
     sql += `\nCREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT);\n`;
@@ -2916,6 +3196,7 @@ class ScoreManagementApp {
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('class_mgmt_committees', '${esc(JSON.stringify(this.classMgmtCommittees || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_study_plans', '${esc(JSON.stringify(this.studentStudyPlans || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('homeroom_youth_teacher_name', '${esc(this.getHomeroomYouthTeacherName())}');\n`;
+    sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('teacher_management', '${esc(JSON.stringify(tmDump))}');\n`;
 
     sql += `\nCOMMIT;\n`;
 
@@ -4826,6 +5107,275 @@ class ScoreManagementApp {
     return Object.keys(spObj).length > 0 ? spObj : null;
   }
 
+  createDefaultTeacherManagementState() {
+    const now = new Date();
+    return {
+      teachers: [],
+      verifications: {},
+      subjectAssignments: {},
+      homeroomAssignments: {},
+      attendance: {},
+      attendanceShowSundays: true,
+      currentAttendanceMonth: now.getMonth() + 1,
+      currentAttendanceYear: now.getFullYear()
+    };
+  }
+
+  normalizeTeacherManagementData(raw) {
+    const def = this.createDefaultTeacherManagementState();
+    if (typeof this.normalizeTeacherManagementState === 'function') {
+      return this.normalizeTeacherManagementState(raw);
+    }
+    if (!raw || typeof raw !== 'object') return def;
+    return {
+      ...def,
+      teachers: Array.isArray(raw.teachers) ? raw.teachers : [],
+      verifications: raw.verifications && typeof raw.verifications === 'object' ? raw.verifications : {},
+      subjectAssignments: raw.subjectAssignments && typeof raw.subjectAssignments === 'object' ? raw.subjectAssignments : {},
+      homeroomAssignments: raw.homeroomAssignments && typeof raw.homeroomAssignments === 'object' ? raw.homeroomAssignments : {},
+      attendance: raw.attendance && typeof raw.attendance === 'object' ? raw.attendance : {},
+      attendanceShowSundays: raw.attendanceShowSundays !== false,
+      currentAttendanceMonth: Number(raw.currentAttendanceMonth) || def.currentAttendanceMonth,
+      currentAttendanceYear: Number(raw.currentAttendanceYear) || def.currentAttendanceYear
+    };
+  }
+
+  mergeTeacherManagementStates(localRaw, remoteRaw) {
+    const local = this.normalizeTeacherManagementData(localRaw);
+    const remote = this.normalizeTeacherManagementData(remoteRaw);
+    const teacherMap = new Map();
+    (remote.teachers || []).forEach(t => {
+      if (t && t.id) teacherMap.set(String(t.id), { ...t });
+    });
+    (local.teachers || []).forEach(t => {
+      if (!t || !t.id) return;
+      const id = String(t.id);
+      const prev = teacherMap.get(id);
+      if (!prev) {
+        teacherMap.set(id, { ...t });
+      } else {
+        const localTime = Date.parse(t.updatedAt || '') || 0;
+        const remoteTime = Date.parse(prev.updatedAt || '') || 0;
+        teacherMap.set(id, localTime >= remoteTime ? { ...prev, ...t } : { ...t, ...prev });
+      }
+    });
+
+    const mergeNestedTwo = (baseObj, overObj) => {
+      const out = { ...(baseObj || {}) };
+      Object.entries(overObj || {}).forEach(([k1, v1]) => {
+        if (!v1 || typeof v1 !== 'object') return;
+        out[k1] = { ...(out[k1] || {}), ...v1 };
+      });
+      return out;
+    };
+
+    const mergeSubjectAssignments = (baseObj, overObj) => {
+      const out = { ...(baseObj || {}) };
+      Object.entries(overObj || {}).forEach(([yr, byCls]) => {
+        if (!byCls || typeof byCls !== 'object') return;
+        if (!out[yr]) out[yr] = {};
+        Object.entries(byCls).forEach(([cls, bySub]) => {
+          if (!bySub || typeof bySub !== 'object') return;
+          out[yr][cls] = { ...(out[yr][cls] || {}), ...bySub };
+        });
+      });
+      return out;
+    };
+
+    const mergeAttendance = (baseObj, overObj) => {
+      const out = { ...(baseObj || {}) };
+      Object.entries(overObj || {}).forEach(([rKey, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        const cur = out[rKey] || { year: rec.year || '', month: rec.month || 1, note: '', records: {} };
+        const mergedRecords = { ...(cur.records || {}) };
+        Object.entries(rec.records || {}).forEach(([tId, days]) => {
+          if (!days || typeof days !== 'object') return;
+          mergedRecords[tId] = { ...(mergedRecords[tId] || {}), ...days };
+        });
+        out[rKey] = {
+          ...cur,
+          ...rec,
+          note: rec.note || cur.note || '',
+          records: mergedRecords
+        };
+      });
+      return out;
+    };
+
+    return this.normalizeTeacherManagementData({
+      teachers: Array.from(teacherMap.values()),
+      verifications: mergeNestedTwo(remote.verifications, local.verifications),
+      subjectAssignments: mergeSubjectAssignments(remote.subjectAssignments, local.subjectAssignments),
+      homeroomAssignments: mergeNestedTwo(remote.homeroomAssignments, local.homeroomAssignments),
+      attendance: mergeAttendance(remote.attendance, local.attendance),
+      attendanceShowSundays: local.attendanceShowSundays,
+      currentAttendanceMonth: local.currentAttendanceMonth,
+      currentAttendanceYear: local.currentAttendanceYear
+    });
+  }
+
+  getResolvedHomeroomTeacherInfo(clsName, academicYear = null) {
+    if (typeof this.getAssignedHomeroomTeacher === 'function') {
+      return this.getAssignedHomeroomTeacher(clsName, academicYear || this.activeYear);
+    }
+    return null;
+  }
+
+  readTeacherManagementFromSQLiteDb(db) {
+    const tm = this.createDefaultTeacherManagementState();
+    let hasRelational = false;
+
+    try {
+      const appRes = db.exec(`SELECT value FROM app_state WHERE key = 'teacher_management' LIMIT 1;`);
+      if (appRes && appRes.length > 0 && appRes[0].values && appRes[0].values.length > 0 && appRes[0].values[0][0]) {
+        const parsedApp = JSON.parse(appRes[0].values[0][0]);
+        Object.assign(tm, this.normalizeTeacherManagementData(parsedApp));
+      }
+    } catch (_) { }
+
+    try {
+      const tRes = db.exec(`SELECT id, civil_id, khmer_name, latin_name, gender, dob, phone, email, position, framework, education_level, specialty, secondary_specialty, start_work_date, status, address, photo, note, created_at, updated_at FROM teachers;`);
+      if (tRes && tRes.length > 0 && tRes[0].values && tRes[0].values.length > 0) {
+        hasRelational = true;
+        tm.teachers = tRes[0].values.map(r => ({
+          id: r[0] || '',
+          civilId: r[1] || '',
+          khmerName: r[2] || '',
+          latinName: r[3] || '',
+          gender: r[4] || 'ប្រុស',
+          dob: r[5] || '',
+          phone: r[6] || '',
+          email: r[7] || '',
+          position: r[8] || 'គ្រូបង្រៀន',
+          framework: r[9] || '',
+          educationLevel: r[10] || '',
+          specialty: r[11] || '',
+          secondarySpecialty: r[12] || '',
+          startWorkDate: r[13] || '',
+          status: r[14] || 'កំពុងបង្រៀន',
+          address: r[15] || '',
+          photo: r[16] || '',
+          note: r[17] || '',
+          createdAt: r[18] || '',
+          updatedAt: r[19] || ''
+        }));
+      }
+    } catch (_) { }
+
+    try {
+      const vRes = db.exec(`SELECT academic_year, teacher_id, verification_status, employment_status, verified_date, verifier, note, updated_at FROM teacher_verifications;`);
+      if (vRes && vRes.length > 0 && vRes[0].values && vRes[0].values.length > 0) {
+        hasRelational = true;
+        tm.verifications = {};
+        vRes[0].values.forEach(r => {
+          const yr = r[0] || '';
+          const tId = r[1] || '';
+          if (!yr || !tId) return;
+          if (!tm.verifications[yr]) tm.verifications[yr] = {};
+          tm.verifications[yr][tId] = {
+            verificationStatus: r[2] || 'pending',
+            employmentStatus: r[3] || 'កំពុងបង្រៀន',
+            verifiedDate: r[4] || '',
+            verifier: r[5] || '',
+            note: r[6] || '',
+            updatedAt: r[7] || ''
+          };
+        });
+      }
+    } catch (_) { }
+
+    try {
+      const sRes = db.exec(`SELECT academic_year, grade_key, class_name, subject_code, teacher_id, hours_per_week, note, updated_at FROM teacher_subject_assignments;`);
+      if (sRes && sRes.length > 0 && sRes[0].values && sRes[0].values.length > 0) {
+        hasRelational = true;
+        tm.subjectAssignments = {};
+        sRes[0].values.forEach(r => {
+          const yr = r[0] || '';
+          const gKey = r[1] || '';
+          const cls = r[2] || '';
+          const sub = r[3] || '';
+          if (!yr || !cls || !sub) return;
+          if (!tm.subjectAssignments[yr]) tm.subjectAssignments[yr] = {};
+          if (!tm.subjectAssignments[yr][cls]) tm.subjectAssignments[yr][cls] = {};
+          tm.subjectAssignments[yr][cls][sub] = {
+            gradeKey: gKey,
+            teacherId: r[4] || '',
+            hoursPerWeek: parseFloat(r[5]) || 0,
+            note: r[6] || '',
+            updatedAt: r[7] || ''
+          };
+        });
+      }
+    } catch (_) { }
+
+    try {
+      const hRes = db.exec(`SELECT academic_year, class_name, teacher_id, co_teacher_id, note, updated_at FROM homeroom_teacher_assignments;`);
+      if (hRes && hRes.length > 0 && hRes[0].values && hRes[0].values.length > 0) {
+        hasRelational = true;
+        tm.homeroomAssignments = {};
+        hRes[0].values.forEach(r => {
+          const yr = r[0] || '';
+          const cls = r[1] || '';
+          if (!yr || !cls) return;
+          if (!tm.homeroomAssignments[yr]) tm.homeroomAssignments[yr] = {};
+          tm.homeroomAssignments[yr][cls] = {
+            teacherId: r[2] || '',
+            coTeacherId: r[3] || '',
+            note: r[4] || '',
+            updatedAt: r[5] || ''
+          };
+        });
+      }
+    } catch (_) { }
+
+    try {
+      const mRes = db.exec(`SELECT record_key, year, month, note, updated_at FROM teacher_attendance_meta;`);
+      if (mRes && mRes.length > 0 && mRes[0].values && mRes[0].values.length > 0) {
+        hasRelational = true;
+        tm.attendance = {};
+        mRes[0].values.forEach(r => {
+          const rKey = r[0] || '';
+          if (!rKey) return;
+          tm.attendance[rKey] = {
+            year: r[1] || '',
+            month: Number(r[2]) || 1,
+            note: r[3] || '',
+            updatedAt: r[4] || '',
+            records: {}
+          };
+        });
+      }
+    } catch (_) { }
+
+    try {
+      const aRes = db.exec(`SELECT record_key, teacher_id, day, status FROM teacher_attendance;`);
+      if (aRes && aRes.length > 0 && aRes[0].values && aRes[0].values.length > 0) {
+        hasRelational = true;
+        aRes[0].values.forEach(r => {
+          const rKey = r[0] || '';
+          const tId = r[1] || '';
+          const dayNum = parseInt(r[2], 10);
+          const status = r[3] || '';
+          if (!rKey || !tId || Number.isNaN(dayNum) || !status) return;
+          if (!tm.attendance[rKey]) {
+            const parts = rKey.split('__');
+            tm.attendance[rKey] = { year: parts[0] || '', month: Number(parts[1]) || 1, note: '', updatedAt: '', records: {} };
+          }
+          if (!tm.attendance[rKey].records[tId]) tm.attendance[rKey].records[tId] = {};
+          tm.attendance[rKey].records[tId][dayNum] = status;
+        });
+      }
+    } catch (_) { }
+
+    const hasAnyData = hasRelational ||
+      tm.teachers.length > 0 ||
+      Object.keys(tm.verifications).length > 0 ||
+      Object.keys(tm.subjectAssignments).length > 0 ||
+      Object.keys(tm.homeroomAssignments).length > 0 ||
+      Object.keys(tm.attendance).length > 0;
+    return hasAnyData ? this.normalizeTeacherManagementData(tm) : null;
+  }
+
   extractStateFromSQLiteDb(db) {
     // 1. Check if full_state JSON snapshot exists in app_state table
     try {
@@ -4834,7 +5384,14 @@ class ScoreManagementApp {
         const rawJson = stateRes[0].values[0][0];
         if (rawJson) {
           const parsed = JSON.parse(rawJson);
-          if (parsed && ((Array.isArray(parsed.students) && parsed.students.length > 0) || (parsed.classMgmtCommittees && Object.keys(parsed.classMgmtCommittees).length > 0) || (parsed.studentStudyPlans && Object.keys(parsed.studentStudyPlans).length > 0))) {
+          const hasTm = parsed && parsed.teacherManagement && (
+            (Array.isArray(parsed.teacherManagement.teachers) && parsed.teacherManagement.teachers.length > 0) ||
+            Object.keys(parsed.teacherManagement.homeroomAssignments || {}).length > 0 ||
+            Object.keys(parsed.teacherManagement.subjectAssignments || {}).length > 0 ||
+            Object.keys(parsed.teacherManagement.verifications || {}).length > 0 ||
+            Object.keys(parsed.teacherManagement.attendance || {}).length > 0
+          );
+          if (parsed && ((Array.isArray(parsed.students) && parsed.students.length > 0) || (parsed.classMgmtCommittees && Object.keys(parsed.classMgmtCommittees).length > 0) || (parsed.studentStudyPlans && Object.keys(parsed.studentStudyPlans).length > 0) || hasTm)) {
             if (!parsed.studentAttendance || Object.keys(parsed.studentAttendance).length === 0) {
               const att = this.readAttendanceFromSQLiteDb(db);
               if (att) parsed.studentAttendance = att;
@@ -4846,6 +5403,10 @@ class ScoreManagementApp {
             if (!parsed.studentStudyPlans || Object.keys(parsed.studentStudyPlans).length === 0) {
               const sp = this.readStudentStudyPlansFromSQLiteDb(db);
               if (sp) parsed.studentStudyPlans = sp;
+            }
+            if (!hasTm) {
+              const tmRec = this.readTeacherManagementFromSQLiteDb(db);
+              if (tmRec) parsed.teacherManagement = tmRec;
             }
             return parsed;
           }
@@ -4997,6 +5558,11 @@ class ScoreManagementApp {
     const spRecovered = this.readStudentStudyPlansFromSQLiteDb(db);
     if (spRecovered) {
       reconstructed.studentStudyPlans = spRecovered;
+    }
+
+    const tmRecovered = this.readTeacherManagementFromSQLiteDb(db);
+    if (tmRecovered) {
+      reconstructed.teacherManagement = tmRecovered;
     }
 
     try {
@@ -5225,6 +5791,10 @@ class ScoreManagementApp {
     this.gradeSheetPanel = document.getElementById('gradeSheetPanel');
     this.overviewStatsPanel = document.getElementById('overviewStatsPanel');
     this.curriculumConfigPanel = document.getElementById('curriculumConfigPanel');
+    this.teacherManagementPanel = document.getElementById('teacherManagementPanel');
+    this.navTeacherGroup = document.getElementById('navTeacherGroup');
+    this.navTeacherGroupToggle = document.getElementById('navTeacherGroupToggle');
+    this.sidebarTeacherCount = document.getElementById('sidebarTeacherCount');
     this.curriculumGradeSelect = document.getElementById('curriculumGradeSelect');
     this.curriculumProgramSelect = document.getElementById('curriculumProgramSelect');
     this.curriculumConfigTableBody = document.getElementById('curriculumConfigTableBody');
@@ -7391,6 +7961,32 @@ class ScoreManagementApp {
     // Reports & Statistics module (របាយការណ៍ និងស្ថិតិ)
     this.initReportsModule();
 
+    // Teacher Management sidebar accordion toggle & academic year sync
+    const teacherGroup = this.navTeacherGroup || document.getElementById('navTeacherGroup');
+    const teacherGroupToggle = this.navTeacherGroupToggle || document.getElementById('navTeacherGroupToggle');
+    if (teacherGroup && teacherGroupToggle) {
+      teacherGroupToggle.addEventListener('click', () => {
+        const isOpen = teacherGroup.classList.toggle('open');
+        teacherGroupToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+    }
+    if (this.academicYearSelect) {
+      if (this.activeYear && this.academicYearSelect.value !== this.activeYear) {
+        const hasOpt = Array.from(this.academicYearSelect.options || []).some(o => o.value === this.activeYear);
+        if (hasOpt) this.academicYearSelect.value = this.activeYear;
+      }
+      this.academicYearSelect.addEventListener('change', (e) => {
+        this.activeYear = String(e.target.value || '').trim() || '2026-2027';
+        const curMeta = PERIOD_DEFINITIONS[this.currentPeriod];
+        if (curMeta && curMeta.type === 'teacher_management') {
+          this.renderCurrentView();
+        }
+      });
+    }
+    if (typeof this.initTeacherManagementModule === 'function') {
+      this.initTeacherManagementModule();
+    }
+
     // Global Score Input Validation (Red highlight + Cursor Lock on over-max) & Enter Key Navigation
     this.initGlobalScoreInputValidationAndNavigation();
 
@@ -9024,6 +9620,15 @@ class ScoreManagementApp {
     const rec = this.homeroomCommittees[key];
     if (rec.teacherName === undefined) rec.teacherName = '';
     if (rec.teacherPhone === undefined) rec.teacherPhone = '';
+    if (!String(rec.teacherName || '').trim()) {
+      const assignedHr = this.getResolvedHomeroomTeacherInfo(clsName);
+      if (assignedHr && assignedHr.name) {
+        rec.teacherName = assignedHr.name;
+        if (!String(rec.teacherPhone || '').trim() && assignedHr.phone) {
+          rec.teacherPhone = assignedHr.phone;
+        }
+      }
+    }
     if (rec.presidentId === undefined) rec.presidentId = '';
     if (rec.presidentName === undefined) rec.presidentName = '';
     if (rec.presidentPhone === undefined) rec.presidentPhone = '';
@@ -9173,9 +9778,13 @@ class ScoreManagementApp {
     }
     if (!this.classMgmtCommittees[key] || typeof this.classMgmtCommittees[key] !== 'object') {
       // Seed Vice Chair (slot 2) from existing homeroom teacher if configured for this class
-      const existingHr = this.homeroomCommittees && this.homeroomCommittees[`${key}__class_branch_committee`];
+      const existingHr = this.homeroomCommittees && (this.homeroomCommittees[`${key}::class_branch_committee`] || this.homeroomCommittees[`${key}__class_branch_committee`]);
+      const assignedHr = this.getResolvedHomeroomTeacherInfo(key);
       const defaultMembers = this.getDefaultClassMgmtMembers(false);
-      if (existingHr && defaultMembers[1]) {
+      if (assignedHr && assignedHr.name && defaultMembers[1]) {
+        defaultMembers[1].name = assignedHr.name;
+        if (assignedHr.phone) defaultMembers[1].phone = assignedHr.phone;
+      } else if (existingHr && defaultMembers[1]) {
         if (existingHr.teacherName) defaultMembers[1].name = String(existingHr.teacherName).trim();
         if (existingHr.teacherPhone) defaultMembers[1].phone = String(existingHr.teacherPhone).trim();
       }
@@ -9192,6 +9801,15 @@ class ScoreManagementApp {
       };
     }
     const rec = this.classMgmtCommittees[key];
+    if (Array.isArray(rec.members) && rec.members[1] && !String(rec.members[1].name || '').trim()) {
+      const assignedHr = this.getResolvedHomeroomTeacherInfo(key, rec.academicYear);
+      if (assignedHr && assignedHr.name) {
+        rec.members[1].name = assignedHr.name;
+        if (!String(rec.members[1].phone || '').trim() && assignedHr.phone) {
+          rec.members[1].phone = assignedHr.phone;
+        }
+      }
+    }
     rec.className = key;
     if (!rec.academicYear) rec.academicYear = this.activeYear || '2026-2027';
     if (rec.location === undefined) rec.location = 'ស្រីស្នំ';
@@ -9439,11 +10057,15 @@ class ScoreManagementApp {
     }
     const defaultPeriods = this.getStudyPlanDefaultPeriods();
     const fallbackTeacher = (() => {
+      const assignedHr = this.getResolvedHomeroomTeacherInfo(clsName);
+      if (assignedHr && assignedHr.name) {
+        return { name: assignedHr.name, phone: assignedHr.phone || '' };
+      }
       const mgmt = this.classMgmtCommittees && this.classMgmtCommittees[clsName];
-      if (mgmt && Array.isArray(mgmt.members) && mgmt.members[1]) {
+      if (mgmt && Array.isArray(mgmt.members) && mgmt.members[1] && mgmt.members[1].name) {
         return { name: mgmt.members[1].name || '', phone: mgmt.members[1].phone || '' };
       }
-      const hr = this.homeroomCommittees && (this.homeroomCommittees[`${clsName}__class_branch_committee`] || this.homeroomCommittees[clsName]);
+      const hr = this.homeroomCommittees && (this.homeroomCommittees[`${clsName}::class_branch_committee`] || this.homeroomCommittees[`${clsName}__class_branch_committee`] || this.homeroomCommittees[clsName]);
       if (hr) {
         return { name: hr.teacherName || '', phone: hr.teacherPhone || '' };
       }
@@ -12770,6 +13392,12 @@ class ScoreManagementApp {
     if (!rec.records || typeof rec.records !== 'object') rec.records = {};
     if (rec.location === undefined) rec.location = 'ស្រីស្នំ';
     if (rec.teacherName === undefined) rec.teacherName = '';
+    if (!String(rec.teacherName || '').trim()) {
+      const assignedHr = this.getResolvedHomeroomTeacherInfo(c);
+      if (assignedHr && assignedHr.name) {
+        rec.teacherName = assignedHr.name;
+      }
+    }
 
     const classStudents = this.getAttendanceClassStudents(c);
 
@@ -20002,6 +20630,9 @@ class ScoreManagementApp {
     } else if (periodKey.startsWith('report_')) {
       const btn = document.querySelector(`.nav-item[data-period="${periodKey}"]`);
       if (btn) btn.classList.add('active');
+    } else if (periodKey.startsWith('teacher_')) {
+      const btn = document.querySelector(`.nav-item[data-period="${periodKey}"]`);
+      if (btn) btn.classList.add('active');
     } else if (periodKey === 'sem1_overall') {
       if (this.navSem1Btn) this.navSem1Btn.classList.add('active');
     } else if (periodKey === 'sem2_overall') {
@@ -20021,12 +20652,25 @@ class ScoreManagementApp {
       if (isReport) reportGroup.classList.add('open');
     }
 
+    // Teacher Management sidebar group highlight
+    const teacherGroup = this.navTeacherGroup || document.getElementById('navTeacherGroup');
+    if (teacherGroup) {
+      const isTeacher = periodKey.startsWith('teacher_');
+      teacherGroup.classList.toggle('has-active', isTeacher);
+      if (isTeacher) {
+        teacherGroup.classList.add('open');
+        const toggleBtn = this.navTeacherGroupToggle || document.getElementById('navTeacherGroupToggle');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+      }
+    }
+
     const meta = PERIOD_DEFINITIONS[periodKey];
     this.currentViewTitle.textContent = meta.title;
     this.currentViewDesc.textContent = meta.desc;
     this.currentPeriodIcon.innerHTML = `<i class="${meta.icon}"></i>`;
 
     if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+    if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
 
     const isExamScore = (meta.type === 'exam_score');
     document.body.classList.toggle('view-exam-score-active', isExamScore);
@@ -20054,6 +20698,23 @@ class ScoreManagementApp {
       if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
       if (this.reportsPanel) this.reportsPanel.style.display = 'none';
       if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'block';
+      if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
+      if (this.tableToolbar) this.tableToolbar.style.display = 'none';
+    } else if (meta.type === 'teacher_management') {
+      this.currentViewTitle.style.display = 'block';
+      if (this.periodHeaderSelectWrapper) this.periodHeaderSelectWrapper.style.display = 'none';
+      this.studentViewActions.style.display = 'none';
+      this.gradeViewActions.style.display = 'none';
+      this.mentionFilterWrapper.style.display = 'none';
+      this.studentInfoPanel.style.display = 'none';
+      this.gradeSheetPanel.style.display = 'none';
+      this.overviewStatsPanel.style.display = 'none';
+      if (this.examPrepPanel) this.examPrepPanel.style.display = 'none';
+      if (this.examScorePanel) this.examScorePanel.style.display = 'none';
+      if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
+      if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
+      if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+      if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'block';
       if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
       if (this.tableToolbar) this.tableToolbar.style.display = 'none';
     } else if (meta.type === 'report') {
@@ -20417,6 +21078,9 @@ class ScoreManagementApp {
 
   renderCurrentView() {
     this.updateDeletedStudentsBadge();
+    if (typeof this.updateTeacherSidebarBadge === 'function') {
+      this.updateTeacherSidebarBadge();
+    }
     if (this.classSelect && this.activeClass && this.classSelect.value !== this.activeClass) {
       this.classSelect.value = this.activeClass;
     }
@@ -20425,6 +21089,10 @@ class ScoreManagementApp {
     if (meta.type === 'curriculum_setting') {
       const gradeKey = this.curriculumGradeSelect ? this.curriculumGradeSelect.value : (this.activeClass || 'grade_10');
       this.renderCurriculumConfigTable(gradeKey);
+    } else if (meta.type === 'teacher_management') {
+      if (typeof this.renderTeacherManagementView === 'function') {
+        this.renderTeacherManagementView(meta.subView);
+      }
     } else if (meta.type === 'profile') {
       this.renderStudentTable();
     } else if (meta.type === 'overview') {
@@ -36186,6 +36854,21 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }
       }
 
+      // Upsert teacher_management_meta into sms_app_state
+      const tmPayload = this.normalizeTeacherManagementData(this.teacherManagement);
+      const tmPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.teacher_management_meta', {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ value: tmPayload, updated_at: nowIso })
+      }, cfg);
+      if (!tmPatch.ok) {
+        await this.supabaseFetch('/rest/v1/sms_app_state', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify([{ key: 'teacher_management_meta', value: tmPayload, updated_at: nowIso }])
+        }, cfg);
+      }
+
       const statusEl = document.getElementById('supabaseLastSyncStatus');
       if (statusEl) {
         const nowStr = new Date().toLocaleTimeString('km-KH');
@@ -36269,6 +36952,26 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }
       } catch (delErr) {
         console.warn('Pull deleted_students_meta error:', delErr);
+      }
+
+      // 0.6. Pull teacher_management_meta from sms_app_state
+      try {
+        const tmRes = await this.supabaseFetch(
+          '/rest/v1/sms_app_state?key=eq.teacher_management_meta&select=value',
+          { method: 'GET' },
+          cfg
+        );
+        if (tmRes.ok) {
+          const tmRows = await tmRes.json();
+          if (Array.isArray(tmRows) && tmRows[0] && tmRows[0].value && typeof tmRows[0].value === 'object') {
+            this.teacherManagement = this.mergeTeacherManagementStates(this.teacherManagement, tmRows[0].value);
+            if (typeof this.updateTeacherSidebarBadge === 'function') {
+              this.updateTeacherSidebarBadge();
+            }
+          }
+        }
+      } catch (tmErr) {
+        console.warn('Pull teacher_management_meta error:', tmErr);
       }
 
       const deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));

@@ -136,6 +136,52 @@
             </ul>
           </div>
 
+          <!-- Navigation Section: Teacher Management (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
+          <div class="nav-section">
+            <ul class="nav-menu">
+              <li class="nav-group open" id="navTeacherGroup">
+                <button type="button" class="nav-item nav-group-toggle" id="navTeacherGroupToggle" aria-expanded="true" aria-controls="navTeacherSubmenu">
+                  <svg class="nav-custom-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="3" width="13" height="8.5" rx="1.5"></rect>
+                    <circle cx="18.2" cy="7.2" r="2.1"></circle>
+                    <path d="M14.8 14.5c0-1.9 1.5-3.2 3.4-3.2s3.3 1.3 3.3 3.2V20h-6.7v-5.5Z"></path>
+                    <path d="M14.8 14 10 11"></path>
+                  </svg>
+                  <span>ការគ្រប់គ្រងរបស់គ្រូបង្រៀន</span>
+                  <span class="student-count-badge" id="sidebarTeacherCount">0</span>
+                  <i class="ri-arrow-up-s-line nav-group-caret" aria-hidden="true"></i>
+                </button>
+                <ul class="nav-submenu" id="navTeacherSubmenu">
+                  <li>
+                    <button type="button" class="nav-item nav-subitem" data-period="teacher_profile">
+                      <span>ប្រវត្តិរូបគ្រូ</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="nav-item nav-subitem" data-period="teacher_verification">
+                      <span>ផ្ទៀងផ្ទាត់បច្ចុប្បន្នភាពគ្រូ</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="nav-item nav-subitem" data-period="teacher_assignment">
+                      <span>ការចាត់តាំងគ្រូបង្រៀន</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="nav-item nav-subitem" data-period="teacher_homeroom">
+                      <span>ការចាត់តាំងគ្រូបន្ទុកថ្នាក់</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" class="nav-item nav-subitem" data-period="teacher_attendance">
+                      <span>វត្តមានរបស់គ្រូ</span>
+                    </button>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </div>
+
           <!-- Navigation Section: Scores & Results -->
           <div class="nav-section">
             <span class="nav-section-title"><i class="ri-file-chart-line"></i> ការគ្រប់គ្រងពិន្ទុ</span>
@@ -624,6 +670,9 @@
             </table>
           </div>
         </section>
+
+        <!-- VIEW T: Teacher Management Panel (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
+        <section class="view-panel" id="teacherManagementPanel" style="display: none;"></section>
 
         <!-- VIEW 1: Student Information Table -->
         <section class="view-panel" id="studentInfoPanel">
@@ -5344,6 +5393,175 @@
     </div>
   </div>
 
+  <!-- Hidden File Input for Teacher Excel/CSV Import -->
+  <input type="file" id="tmImportFileInput" accept=".xlsx,.xls,.csv" class="visually-hidden" tabindex="-1">
+
+  <!-- Native Dialog: Add / Edit Teacher Profile (បន្ថែម/កែប្រែប្រវត្តិរូបគ្រូ) -->
+  <dialog id="teacherProfileDialog" class="tm-native-dialog" closedby="any" aria-labelledby="tmDialogTitle">
+    <div class="tm-dialog-header">
+      <h2 id="tmDialogTitle"><i class="ri-user-add-line" aria-hidden="true"></i> បន្ថែមប្រវត្តិរូបគ្រូបង្រៀន</h2>
+      <button type="button" class="btn-close" id="btnCloseTeacherDialog" aria-label="បិទផ្ទាំង">&times;</button>
+    </div>
+    <form id="teacherProfileForm" method="dialog" class="tm-dialog-form">
+      <div class="tm-dialog-body">
+        <input type="hidden" id="tmEditingTeacherId" name="editingId" value="">
+        <div class="tm-photo-row">
+          <div class="tm-photo-preview-box" id="tmTeacherPhotoPreview">
+            <i class="ri-user-3-line" aria-hidden="true"></i>
+          </div>
+          <div class="tm-photo-controls">
+            <label for="tmTeacherPhotoInput" class="btn btn-sm btn-outline">
+              <i class="ri-image-add-line" aria-hidden="true"></i> ជ្រើសរើសរូបថត (៣x៤)
+            </label>
+            <input type="file" id="tmTeacherPhotoInput" name="photo" accept="image/*" class="visually-hidden">
+            <button type="button" class="btn btn-sm btn-outline" id="btnClearTeacherPhoto" style="display: none;">
+              <i class="ri-delete-bin-line" aria-hidden="true"></i> ដករូបថត
+            </button>
+            <span class="tm-field-hint" id="tmPhotoHint">ទំហំរូបថតនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិសម្រាប់រក្សាទុកក្នុង SQLite។</span>
+          </div>
+        </div>
+
+        <div class="tm-form-grid">
+          <div class="tm-field">
+            <label for="tmTeacherIdInput">លេខកូដគ្រូ <span class="tm-req">*</span></label>
+            <input type="text" id="tmTeacherIdInput" name="id" required maxlength="32" placeholder="ឧ. T001">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherCivilIdInput">អត្តលេខមន្ត្រីរាជការ</label>
+            <input type="text" id="tmTeacherCivilIdInput" name="civilId" maxlength="40" placeholder="ឧ. 1900123456">
+          </div>
+
+          <div class="tm-field tm-col-span-2">
+            <label for="tmTeacherNameInput">គោត្តនាម និងនាម (ខ្មែរ) <span class="tm-req">*</span></label>
+            <input type="text" id="tmTeacherNameInput" name="khmerName" autocomplete="name" required maxlength="120" placeholder="ឧ. សុខ សំណាង">
+          </div>
+
+          <div class="tm-field tm-col-span-2">
+            <label for="tmTeacherLatinInput">ឈ្មោះជាអក្សរឡាតាំង</label>
+            <input type="text" id="tmTeacherLatinInput" name="latinName" maxlength="120" placeholder="ឧ. SOK SOMNANG">
+          </div>
+
+          <fieldset class="tm-gender-fieldset">
+            <legend>ភេទ <span class="tm-req">*</span></legend>
+            <div class="tm-radio-group">
+              <label class="tm-radio-label" for="tmGenderMale">
+                <input type="radio" id="tmGenderMale" name="gender" value="ប្រុស" checked>
+                <span>ប្រុស</span>
+              </label>
+              <label class="tm-radio-label" for="tmGenderFemale">
+                <input type="radio" id="tmGenderFemale" name="gender" value="ស្រី">
+                <span>ស្រី</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="tm-field">
+            <label for="tmTeacherDobInput">ថ្ងៃខែឆ្នាំកំណើត</label>
+            <input type="date" id="tmTeacherDobInput" name="dob" autocomplete="bday">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherPositionSelect">តួនាទី / មុខតំណែង</label>
+            <select id="tmTeacherPositionSelect" name="position">
+              <option value="គ្រូបង្រៀន">គ្រូបង្រៀន</option>
+              <option value="នាយក">នាយក</option>
+              <option value="នាយករង">នាយករង</option>
+              <option value="ប្រធានក្រុមបច្ចេកទេស">ប្រធានក្រុមបច្ចេកទេស</option>
+              <option value="លេខាធិការ">លេខាធិការ</option>
+              <option value="បណ្ណារក្ស">បណ្ណារក្ស</option>
+              <option value="គ្រូកិច្ចសន្យា">គ្រូកិច្ចសន្យា</option>
+            </select>
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherFrameworkInput">ក្របខណ្ឌ / កាំប្រាក់</label>
+            <input type="text" id="tmTeacherFrameworkInput" name="framework" list="tmFrameworkList" placeholder="ឧ. ក.១.១ ឬ ខ.២.៣">
+            <datalist id="tmFrameworkList">
+              <option value="ក.១.១"></option>
+              <option value="ក.១.២"></option>
+              <option value="ក.១.៣"></option>
+              <option value="ក.២.១"></option>
+              <option value="ក.៣.១"></option>
+              <option value="ខ.១.១"></option>
+              <option value="ខ.២.១"></option>
+              <option value="គ.១.១"></option>
+              <option value="កិច្ចសន្យា"></option>
+            </datalist>
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherEducationInput">កម្រិតវប្បធម៌ / សញ្ញាបត្រ</label>
+            <input type="text" id="tmTeacherEducationInput" name="educationLevel" list="tmEducationList" placeholder="ឧ. បរិញ្ញាបត្រ + ១">
+            <datalist id="tmEducationList">
+              <option value="បណ្ឌិត"></option>
+              <option value="អនុបណ្ឌិត"></option>
+              <option value="បរិញ្ញាបត្រ + ១"></option>
+              <option value="បរិញ្ញាបត្រ"></option>
+              <option value="មធ្យមសិក្សាទុតិយភូមិ + ២"></option>
+              <option value="មធ្យមសិក្សាទុតិយភូមិ"></option>
+            </datalist>
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherStartDateInput">ថ្ងៃចូលបម្រើការងារ</label>
+            <input type="date" id="tmTeacherStartDateInput" name="startWorkDate">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherSpecialtyInput">មុខវិជ្ជាឯកទេសទី១</label>
+            <input type="text" id="tmTeacherSpecialtyInput" name="specialty" list="tmSpecialtyList" placeholder="ឧ. គណិតវិទ្យា">
+            <datalist id="tmSpecialtyList"></datalist>
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherSecondarySpecialtyInput">មុខវិជ្ជាឯកទេសទី២</label>
+            <input type="text" id="tmTeacherSecondarySpecialtyInput" name="secondarySpecialty" list="tmSpecialtyList" placeholder="ជម្រើសបន្ថែម">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherPhoneInput">លេខទូរស័ព្ទ</label>
+            <input type="tel" id="tmTeacherPhoneInput" name="phone" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="ឧ. 012 345 678">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherEmailInput">អ៊ីមែល / Telegram</label>
+            <input type="email" id="tmTeacherEmailInput" name="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="example@school.edu.kh">
+          </div>
+
+          <div class="tm-field">
+            <label for="tmTeacherStatusSelect">ស្ថានភាពបច្ចុប្បន្ន</label>
+            <select id="tmTeacherStatusSelect" name="status">
+              <option value="កំពុងបង្រៀន">កំពុងបង្រៀន</option>
+              <option value="បំពេញភារកិច្ចគ្រប់គ្រង">បំពេញភារកិច្ចគ្រប់គ្រង</option>
+              <option value="លំហែ">លំហែ (មាតុភាព/ជំងឺ)</option>
+              <option value="ព្យួរការងារ">ព្យួរការងារ</option>
+              <option value="ផ្ទេរចេញ">ផ្ទេរចេញ</option>
+              <option value="ចូលនិវត្តន៍">ចូលនិវត្តន៍</option>
+            </select>
+          </div>
+
+          <div class="tm-field tm-col-span-2">
+            <label for="tmTeacherAddressInput">អាសយដ្ឋានបច្ចុប្បន្ន</label>
+            <textarea id="tmTeacherAddressInput" name="address" autocomplete="street-address" rows="2" maxlength="300" placeholder="ភូមិ ឃុំ/សង្កាត់ ស្រុក/ខណ្ឌ ខេត្ត/រាជធានី"></textarea>
+          </div>
+
+          <div class="tm-field tm-col-span-2">
+            <label for="tmTeacherNoteInput">កំណត់ចំណាំ</label>
+            <textarea id="tmTeacherNoteInput" name="note" rows="2" maxlength="300" placeholder="ព័ត៌មានបន្ថែម..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="tm-dialog-footer">
+        <button type="button" class="btn btn-outline" id="btnCancelTeacherDialog">បោះបង់</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveTeacherProfile">
+          <i class="ri-save-line" aria-hidden="true"></i> រក្សាទុកព័ត៌មានគ្រូ
+        </button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Hidden Printable Report for Class Master Grade Sheet -->
   <div id="printMasterSheet" class="print-only">
     <!-- Master class sheet dynamically built for printing -->
@@ -5360,6 +5578,9 @@
 
   <!-- Main Application Script -->
   <script src="js/app.js?v=20261114_1"></script>
+
+  <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
+  <script src="js/teacher_management.js?v=20261114_1"></script>
 </body>
 
 </html>
