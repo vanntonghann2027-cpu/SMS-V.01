@@ -1,0 +1,254 @@
+/* ==========================================================================
+   SMS Cambodia - Live Local Storage & Supabase Cloud Sync Status UI
+   Modeled after Student_Management's sidebar status card + compact header pill
+   ========================================================================== */
+
+.app-sidebar {
+  max-height: calc(100vh - 65px);
+  position: sticky;
+  top: 65px;
+}
+
+.app-sidebar .sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.sms-sidebar-footer {
+  flex-shrink: 0;
+  padding: 0.7rem 0.75rem 0.8rem;
+  border-top: 1px solid var(--border-color, #e2e8f0);
+  background: var(--bg-sidebar, #ffffff);
+}
+
+.sms-db-card {
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 0.7rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+}
+
+.sms-db-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: #e2e8f0;
+  min-width: 0;
+}
+
+.sms-db-row-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+/* Live Status Dot (online / syncing / error / offline) */
+.sms-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+  display: inline-block;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sms-status-dot.online {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+}
+
+.sms-status-dot.syncing {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25);
+  animation: sms-dot-pulse 1s ease-in-out infinite;
+}
+
+.sms-status-dot.error {
+  background: #f87171;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25);
+}
+
+.sms-status-dot.offline {
+  background: #94a3b8;
+  box-shadow: none;
+}
+
+@keyframes sms-dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.88); }
+}
+
+@keyframes sms-icon-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.sms-sidebar-db-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.sms-btn-sync-now {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.46rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: linear-gradient(135deg, #0284c7, #2563eb);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+
+.sms-btn-sync-now:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.sms-btn-sync-now:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.sms-btn-sync-now:focus-visible,
+.sms-btn-mini:focus-visible,
+.sms-cloud-pill:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+.sms-btn-sync-now:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.sms-btn-sync-now.is-syncing i {
+  animation: sms-icon-spin 0.9s linear infinite;
+}
+
+.sms-sidebar-mini-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.sms-btn-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.36rem 0.45rem;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sms-btn-mini:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+/* Compact Topbar Cloud Status Pill */
+.sms-cloud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.36rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1e293b);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sms-cloud-pill:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 1px 6px rgba(2, 132, 199, 0.15);
+}
+
+.sms-cloud-pill[data-state="online"] {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(240, 253, 244, 0.9);
+  color: #166534;
+}
+
+.sms-cloud-pill[data-state="syncing"] {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(255, 251, 235, 0.95);
+  color: #92400e;
+}
+
+.sms-cloud-pill[data-state="error"] {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(254, 242, 242, 0.95);
+  color: #991b1b;
+}
+
+[data-theme="dark"] .sms-cloud-pill[data-state="online"] {
+  background: rgba(20, 83, 45, 0.35);
+  color: #86efac;
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+[data-theme="dark"] .sms-cloud-pill[data-state="syncing"] {
+  background: rgba(120, 53, 15, 0.35);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+[data-theme="dark"] .sms-cloud-pill[data-state="error"] {
+  background: rgba(127, 29, 29, 0.35);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+@media (max-width: 900px) {
+  .sms-cloud-pill-text {
+    display: none;
+  }
+  .sms-cloud-pill {
+    padding: 0.42rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sms-status-dot.syncing,
+  .sms-btn-sync-now.is-syncing i {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .sms-sidebar-footer,
+  .sms-cloud-pill {
+    display: none !important;
+  }
+}

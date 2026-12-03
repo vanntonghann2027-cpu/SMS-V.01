@@ -28,6 +28,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/style.css">
+  <!-- Cloud & SQLite Live Sync Status UI -->
+  <link rel="stylesheet" href="css/cloud_sync.css?v=20261203_1">
 </head>
 
 <body>
@@ -83,6 +85,12 @@
       </div>
 
       <div class="header-right">
+        <!-- Live Supabase Cloud Status Pill -->
+        <button type="button" id="headerSupabasePill" class="sms-cloud-pill" data-state="syncing" aria-live="polite"
+          title="ស្ថានភាពភ្ជាប់ Supabase Cloud — ចុចដើម្បី Sync ឥឡូវនេះ">
+          <span class="sms-status-dot syncing" id="headerSupabaseDot" aria-hidden="true"></span>
+          <span class="sms-cloud-pill-text" id="headerSupabaseText">កំពុងភ្ជាប់...</span>
+        </button>
         <!-- Quick Action Buttons -->
         <a href="mobile.html" class="btn btn-outline btn-sm"
           style="text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; color: #0284c7; border-color: #bae6fd; font-weight: 600; background: #f0f9ff;"
@@ -351,6 +359,37 @@
                 </button>
               </li>
             </ul>
+          </div>
+        </div>
+
+        <!-- Sidebar Footer: Live Local Storage/SQLite + Supabase Cloud Status Card -->
+        <div class="sms-sidebar-footer">
+          <div class="sms-db-card">
+            <div class="sms-db-row" title="មូលដ្ឋានទិន្នន័យក្នុងម៉ាស៊ីន (Server Disk / SQLite)">
+              <span class="sms-status-dot online" id="sqliteDot" aria-hidden="true"></span>
+              <span class="sms-db-row-text" id="sqliteStatusText">SQLite/Disk: កំពុងផ្ទុក...</span>
+            </div>
+            <div class="sms-db-row" title="ស្ថានភាពភ្ជាប់ Supabase Cloud">
+              <span class="sms-status-dot syncing" id="supabaseDot" aria-hidden="true"></span>
+              <span class="sms-db-row-text" id="supabaseStatusText">Supabase: កំពុងភ្ជាប់...</span>
+            </div>
+            <div class="sms-sidebar-db-actions">
+              <button type="button" class="sms-btn-sync-now" id="btnSidebarSyncNow"
+                title="ធ្វើសមកាលកម្មទិន្នន័យរវាងម៉ាស៊ីន និង Supabase Cloud ឥឡូវនេះ">
+                <i class="ri-refresh-line" aria-hidden="true"></i>
+                <span>Sync ឥឡូវនេះ</span>
+              </button>
+              <div class="sms-sidebar-mini-row">
+                <button type="button" class="sms-btn-mini" id="btnSidebarOpenCloudSettings"
+                  title="កំណត់ការភ្ជាប់ Supabase Cloud">
+                  <i class="ri-cloud-line" aria-hidden="true"></i> <span>កំណត់ Cloud</span>
+                </button>
+                <button type="button" class="sms-btn-mini" id="btnSidebarBackupSqlite"
+                  title="ទាញយកឯកសារ SQLite (.db)">
+                  <i class="ri-database-2-line" aria-hidden="true"></i> <span>SQLite</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
@@ -5716,7 +5755,7 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261114_3"></script>
+  <script src="js/app.js?v=20261203_1"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
