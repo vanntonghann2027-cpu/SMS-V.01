@@ -1390,7 +1390,7 @@ class ScoreManagementApp {
     }
 
     // 5. Auto-sync to Supabase Cloud (debounced) if enabled
-    if (!this._skipSupabaseAutoSync) {
+    if (!this._skipSupabaseAutoSync && !options.skipSupabaseAutoSync) {
       this.scheduleSupabaseAutoSync();
     }
 
@@ -37138,16 +37138,22 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       const chunkSize = 80;
       for (let i = 0; i < staleIds.length; i += chunkSize) {
         const chunk = staleIds.slice(i, i + chunkSize);
-        const inExpr = chunk.map(id => `"${String(id).replace(/"/g, '\\"')}"`).join(',');
-        const encIn = encodeURIComponent(`(${inExpr})`);
-        await this.supabaseFetch(`/rest/v1/sms_students?id=in.${encIn}`, {
+        // PostgREST requires literal parentheses around in.(...) values
+        const inExpr = chunk.map(id => encodeURIComponent(`"${String(id).replace(/"/g, '\\"')}"`)).join(',');
+        const stuDelRes = await this.supabaseFetch(`/rest/v1/sms_students?id=in.(${inExpr})`, {
           method: 'DELETE',
           headers: { 'Prefer': 'return=minimal' }
         }, cfg);
-        await this.supabaseFetch(`/rest/v1/sms_scores?student_id=in.${encIn}`, {
+        if (!stuDelRes || !stuDelRes.ok) {
+          console.warn('pruneStaleCloudStudents sms_students DELETE warning:', stuDelRes && stuDelRes.status);
+        }
+        const scDelRes = await this.supabaseFetch(`/rest/v1/sms_scores?student_id=in.(${inExpr})`, {
           method: 'DELETE',
           headers: { 'Prefer': 'return=minimal' }
         }, cfg);
+        if (!scDelRes || !scDelRes.ok) {
+          console.warn('pruneStaleCloudStudents sms_scores DELETE warning:', scDelRes && scDelRes.status);
+        }
       }
       return staleIds.length;
     } catch (err) {
@@ -37163,9 +37169,10 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this._wasOfflineForSync = true;
       this.setSupabaseStatusBadge('error', 'Supabase: គ្មានអ៊ីនធឺណិត', 'គ្មានអ៊ីនធឺណិត');
     } else {
-      // Auto-sync immediately in background on startup (just like Student_Management)
+      // Sync ONCE quietly on startup (matching Student_Management — no continuous polling loop!)
       this.syncScoresWithSupabase({ silent: true, isStartup: true }).catch(err => {
         console.warn('Startup Supabase auto-sync warning:', err);
       });
@@ -37176,31 +37183,15 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
 
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('online', () => {
-        this.syncScoresWithSupabase({ silent: true }).catch(() => {});
-      });
-      window.addEventListener('offline', () => {
-        this.setSupabaseStatusBadge('error', 'Supabase: គ្មានអ៊ីនធឺណិត', 'គ្មានអ៊ីនធឺណិត');
-      });
-    }
-
-    if (typeof document !== 'undefined' && document.addEventListener) {
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) return;
-        const lastSync = this._lastSupabaseSyncAt || 0;
-        if (Date.now() - lastSync >= 45000 && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        if (this._wasOfflineForSync) {
+          this._wasOfflineForSync = false;
           this.syncScoresWithSupabase({ silent: true }).catch(() => {});
         }
       });
-    }
-
-    // Light background periodic sync every 60s when active & online
-    if (typeof setInterval === 'function') {
-      this._supabasePollTimer = setInterval(() => {
-        if (typeof document !== 'undefined' && document.hidden) return;
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        if (this._saveStateDebounceTimer || this._supabaseSyncInFlight) return;
-        this.syncScoresWithSupabase({ silent: true }).catch(() => {});
-      }, 60000);
+      window.addEventListener('offline', () => {
+        this._wasOfflineForSync = true;
+        this.setSupabaseStatusBadge('error', 'Supabase: គ្មានអ៊ីនធឺណិត', 'គ្មានអ៊ីនធឺណិត');
+      });
     }
   }
 
@@ -37695,7 +37686,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           if (!name) return '';
           const cls = String((stuObj && (stuObj.class || stuObj.newClass)) || '').trim();
           const gMatch = cls.match(/^(\d+)/);
-          return `${gMatch ? gMatch[1] : ''}|${name.replace(/\s+/g, '')}`;
+          // Strip Khmer diacritics (ំ ះ ៈ ៉ ៊ ់ ៌ ៍ ៎ ៏ ័ ៑ ្? keep coeng \u17D2!) so minor spelling diffs like រ៉ាន/រ៉ាន់ or ម៉ាលី/មាលី match
+          const normKh = name.replace(/[\u17C6-\u17D1\u17D3]/g, '').replace(/\s+/g, '');
+          return `${gMatch ? gMatch[1] : ''}|${normKh}`;
         };
 
         if (replaceLocalFromCloud) {
@@ -37712,7 +37705,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             this.students = cloudList;
           }
         } else {
-          // Enforce deleted exclusion + natural-key dedup (prevents stale remote STU-xxx from duplicating official student_code rows)
+          // Enforce deleted exclusion + diacritic-insensitive natural-key dedup
           const activeLocalStudents = (this.students || []).filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
           const existingMap = new Map(activeLocalStudents.map((s) => [String(s.id), s]));
           const existingByNatKey = new Map();
@@ -37813,9 +37806,13 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         this.syncExamScoresToGradeSheet(sId, pKey);
       });
 
-      // Save merged state locally without re-triggering push loop
+      // Save merged state locally without re-triggering push loop (flush immediately with skip flag!)
       this._skipSupabaseAutoSync = true;
-      this.saveState(false);
+      if (typeof this.flushSaveState === 'function') {
+        await this.flushSaveState({ skipSupabaseAutoSync: true });
+      } else {
+        this.saveState(false);
+      }
       this._skipSupabaseAutoSync = false;
 
       this.renderNavigation();
