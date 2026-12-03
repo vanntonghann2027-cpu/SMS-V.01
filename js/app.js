@@ -7932,6 +7932,66 @@ class ScoreManagementApp {
           this.permanentlyDeleteStudent(targetId);
         }
       });
+      this.deletedStudentsTableBody.addEventListener('change', (e) => {
+        const sel = e.target && e.target.closest && e.target.closest('.deleted-period-select');
+        if (!sel) return;
+        const rawId = sel.getAttribute('data-student-id');
+        if (rawId === null) return;
+        const matched = Array.isArray(this.deletedStudents)
+          ? this.deletedStudents.find(d => String(d.id ?? '') === rawId)
+          : null;
+        this.updateDeletedStudentPeriod(matched ? matched.id : rawId, sel.value);
+      });
+    }
+    const deletedPeriodFilterBar = document.getElementById('deletedPeriodFilterBar');
+    if (deletedPeriodFilterBar) {
+      deletedPeriodFilterBar.addEventListener('click', (e) => {
+        const tabBtn = e.target && e.target.closest && e.target.closest('[data-period-filter]');
+        if (!tabBtn) return;
+        this._deletedPeriodFilter = tabBtn.getAttribute('data-period-filter') || 'ALL';
+        this.renderDeletedStudentsTable();
+      });
+    }
+    const deletedSummaryBar = document.getElementById('deletedSummaryBar');
+    if (deletedSummaryBar) {
+      deletedSummaryBar.addEventListener('click', (e) => {
+        const cardBtn = e.target && e.target.closest && e.target.closest('[data-dropout-period]');
+        if (!cardBtn) return;
+        const p = cardBtn.getAttribute('data-dropout-period') || 'ALL';
+        this._deletedPeriodFilter = (this._deletedPeriodFilter === p) ? 'ALL' : p;
+        this.renderDeletedStudentsTable();
+      });
+    }
+
+    // Student Dropout / Removal Period Modal Events
+    const dropoutModal = document.getElementById('studentDropoutModal');
+    if (dropoutModal) {
+      dropoutModal.addEventListener('click', (e) => {
+        if (e.target === dropoutModal) this.closeStudentDropoutModal();
+      });
+    }
+    const btnCloseDropout = document.getElementById('btnCloseStudentDropoutModal');
+    const btnCancelDropout = document.getElementById('btnCancelStudentDropout');
+    if (btnCloseDropout) btnCloseDropout.addEventListener('click', () => this.closeStudentDropoutModal());
+    if (btnCancelDropout) btnCancelDropout.addEventListener('click', () => this.closeStudentDropoutModal());
+    const dropoutPeriodSel = document.getElementById('dropoutPeriodSelect');
+    const dropoutStatusSel = document.getElementById('dropoutStatusSelect');
+    if (dropoutPeriodSel) dropoutPeriodSel.addEventListener('change', () => this.updateDropoutExplainBox());
+    if (dropoutStatusSel) dropoutStatusSel.addEventListener('change', () => this.updateDropoutExplainBox());
+    const btnConfirmDropout = document.getElementById('btnConfirmStudentDropout');
+    if (btnConfirmDropout) {
+      btnConfirmDropout.addEventListener('click', () => {
+        const targetIdEl = document.getElementById('dropoutTargetStudentId');
+        const stuId = targetIdEl ? targetIdEl.value : '';
+        const period = dropoutPeriodSel ? dropoutPeriodSel.value : 'START_YEAR';
+        const status = dropoutStatusSel ? dropoutStatusSel.value : 'បោះបង់';
+        const noteEl = document.getElementById('dropoutReasonNoteInput');
+        const reason = noteEl ? noteEl.value.trim() : '';
+        this.closeStudentDropoutModal();
+        if (stuId) {
+          this.archiveStudentToTrash(stuId, { period, status, reason });
+        }
+      });
     }
     if (this.btnCloseDeletedStudentsModal) {
       this.btnCloseDeletedStudentsModal.addEventListener('click', () => this.closeDeletedStudentsModal());
@@ -22972,7 +23032,8 @@ class ScoreManagementApp {
       setVal('studentTreatmentMeans', 'មិនមាន');
       setVal('studentHealthProvider', '');
       setVal('studentHealthProviderPhone', '');
-      setVal('studentStatus', 'កំពុងរៀន');
+      setVal('studentStatus', 'រៀនជាក់ស្តែង');
+      setVal('studentStatusPeriod', '');
       setVal('studentStatusDate', '');
       setVal('studentDropoutReason', '');
       setVal('studentStudyPlan', '');
@@ -23049,7 +23110,8 @@ class ScoreManagementApp {
     setVal('studentTreatmentMeans', student.treatmentMeans || 'មិនមាន');
     setVal('studentHealthProvider', student.healthProvider || '');
     setVal('studentHealthProviderPhone', student.healthProviderPhone || '');
-    setVal('studentStatus', student.studentStatus || 'កំពុងរៀន');
+    setVal('studentStatus', student.studentStatus || 'រៀនជាក់ស្តែង');
+    setVal('studentStatusPeriod', student.dropoutPeriod || '');
     setVal('studentStatusDate', student.statusDate || '');
     setVal('studentDropoutReason', student.dropoutReason || '');
     setVal('studentStudyPlan', student.studyPlan || '');
@@ -23126,6 +23188,7 @@ class ScoreManagementApp {
       healthProvider: getVal('studentHealthProvider'),
       healthProviderPhone: getVal('studentHealthProviderPhone'),
       studentStatus: getVal('studentStatus'),
+      dropoutPeriod: getVal('studentStatusPeriod'),
       statusDate: getVal('studentStatusDate'),
       dropoutReason: getVal('studentDropoutReason'),
       studyPlan: getVal('studentStudyPlan'),
@@ -23693,7 +23756,20 @@ class ScoreManagementApp {
       this.showToast(`បានបន្ថែមសិស្ស ${khmerName} ជោគជ័យ!`, 'success');
     }
 
+    const savedId = editId || id;
+    const leaveStatuses = ['បោះបង់', 'ផ្ទេរចេញ', 'ទៅសាលាផ្សេង', 'មរណភាព', 'ដកបេក្ខភាព'];
+    if (leaveStatuses.includes(geipFields.studentStatus)) {
+      this.closeStudentModal();
+      this.archiveStudentToTrash(savedId, {
+        period: geipFields.dropoutPeriod || 'START_YEAR',
+        status: geipFields.studentStatus,
+        reason: geipFields.dropoutReason || ''
+      });
+      return;
+    }
+
     this.saveState();
+    this.updateLocalDbStatusBadge();
     this.closeStudentModal();
     this.populateClassSectionToolbarFilter();
     this.renderNavigation();
@@ -23707,69 +23783,199 @@ class ScoreManagementApp {
     }
   }
 
-  deleteStudent(studentId) {
-    const stu = this.students.find(s => s.id === studentId);
+  getDropoutPeriodMeta(periodKey) {
+    const key = String(periodKey || 'START_YEAR').trim().toUpperCase();
+    const map = {
+      START_YEAR: { key: 'START_YEAR', label: 'ដើមឆ្នាំ', icon: '📦', badgeClass: 'kpi-start' },
+      SEM1: { key: 'SEM1', label: 'ឆមាសទី១', icon: '📉', badgeClass: 'kpi-sem1' },
+      SEM2: { key: 'SEM2', label: 'ឆមាសទី២', icon: '📉', badgeClass: 'kpi-sem2' },
+      END_YEAR: { key: 'END_YEAR', label: 'ចុងឆ្នាំ', icon: '📉', badgeClass: 'kpi-end' }
+    };
+    return map[key] || map.START_YEAR;
+  }
+
+  getDropoutStatsByPeriod() {
+    const list = Array.isArray(this.deletedStudents) ? this.deletedStudents : [];
+    const stats = {
+      activeStudying: this.getActiveNamedStudentCount(),
+      START_YEAR: 0,
+      SEM1: 0,
+      SEM2: 0,
+      END_YEAR: 0,
+      totalTrash: list.length
+    };
+    list.forEach(s => {
+      const p = this.getDropoutPeriodMeta(s && s.dropoutPeriod).key;
+      stats[p] = (stats[p] || 0) + 1;
+    });
+    return stats;
+  }
+
+  openStudentDropoutModal(studentId) {
+    const stu = (this.students || []).find(s => String(s.id) === String(studentId));
+    if (!stu) return;
+    const modal = document.getElementById('studentDropoutModal');
+    if (!modal) {
+      if (confirm(`តើអ្នកពិតជាចង់ដកសិស្ស "${stu.khmerName || stu.id}" ទុកក្នុងធុងសំរាម (ដើមឆ្នាំ) មែនទេ?`)) {
+        this.archiveStudentToTrash(stu.id, { period: 'START_YEAR', status: 'បោះបង់', reason: '' });
+      }
+      return;
+    }
+    const idEl = document.getElementById('dropoutTargetStudentId');
+    const summaryEl = document.getElementById('dropoutStudentSummary');
+    const periodEl = document.getElementById('dropoutPeriodSelect');
+    const statusEl = document.getElementById('dropoutStatusSelect');
+    const noteEl = document.getElementById('dropoutReasonNoteInput');
+    if (idEl) idEl.value = String(stu.id);
+    if (summaryEl) {
+      summaryEl.textContent = `សិស្ស៖ ${stu.khmerName || stu.id} (${stu.gender || '-'}) • អត្តលេខ ${stu.id} • ថ្នាក់ ${stu.class || stu.newClass || '-'}`;
+    }
+    if (periodEl) periodEl.value = stu.dropoutPeriod || 'START_YEAR';
+    if (statusEl) {
+      statusEl.value = (stu.studentStatus && stu.studentStatus !== 'រៀនជាក់ស្តែង' && stu.studentStatus !== 'កំពុងរៀន')
+        ? stu.studentStatus
+        : 'បោះបង់';
+    }
+    if (noteEl) noteEl.value = stu.dropoutReason || '';
+    this.updateDropoutExplainBox();
+    modal.classList.add('open');
+  }
+
+  closeStudentDropoutModal() {
+    const modal = document.getElementById('studentDropoutModal');
+    if (modal) modal.classList.remove('open');
+  }
+
+  updateDropoutExplainBox() {
+    const box = document.getElementById('dropoutPeriodExplainBox');
+    if (!box) return;
+    const periodEl = document.getElementById('dropoutPeriodSelect');
+    const statusEl = document.getElementById('dropoutStatusSelect');
+    const period = periodEl ? periodEl.value : 'START_YEAR';
+    const status = statusEl ? statusEl.value : 'បោះបង់';
+    const meta = this.getDropoutPeriodMeta(period);
+
+    if (period === 'START_YEAR') {
+      box.style.background = '#ecfdf5';
+      box.style.border = '1px solid #a7f3d0';
+      box.style.color = '#065f46';
+      box.innerHTML = `<strong>✅ ក្បួនបោះបង់ដើមឆ្នាំ (${this.escapeHtml(status)})៖</strong> សិស្សនេះនឹងត្រូវដកចេញពីបញ្ជីសិស្សរៀនជាក់ស្ដែង ហើយ<strong>រក្សាទុកក្នុងធុងសំរាម (ដើមឆ្នាំ)</strong> រួមទាំងប្រវត្តិពិន្ទុទាំងអស់ ដោយមិនគិតប៉ោងស្ថិតិដើមឆ្នាំឡើយ។ អាចស្តារចូលរៀនវិញបានគ្រប់ពេល។`;
+    } else {
+      box.style.background = '#eff6ff';
+      box.style.border = '1px solid #bfdbfe';
+      box.style.color = '#1e3a8a';
+      box.innerHTML = `<strong>📊 ក្បួនសិស្សបោះបង់តាមដំណាក់កាល (${this.escapeHtml(meta.label)} — ${this.escapeHtml(status)})៖</strong> សិស្សនេះនឹងត្រូវដកចេញពីបញ្ជីសិស្សរៀនជាក់ស្ដែង និងកត់ត្រាទុកក្នុងធុងសំរាមជាសិស្ស <strong>«${this.escapeHtml(status)} (${this.escapeHtml(meta.label)})»</strong> ដោយរក្សាទុកពិន្ទុពីមុន។`;
+    }
+  }
+
+  deleteStudent(studentId, options = null) {
+    const stu = (this.students || []).find(s => String(s.id) === String(studentId));
     if (!stu) return;
 
-    if (confirm(`តើអ្នកពិតជាចង់លុបសិស្សឈ្មោះ "${stu.khmerName || stu.id}" (អត្តលេខ: ${stu.id}) មែនទេ?
-
-(ប្រព័ន្ធនឹងផ្លាស់ទីសិស្សនេះទៅកាន់ "ធុងសំរាម/សិស្សបានលុប" ដោយរក្សាទុកព័ត៌មាន និងពិន្ទុពីមុន ងាយស្រួលស្តារឡើងវិញប្រសិនបើសិស្សសុំចូលរៀនវិញ)`)) {
-      const stuGradeKey = this.getStudentGradeKey(stu);
-
-      // Archive into deletedStudents
-      if (!Array.isArray(this.deletedStudents)) {
-        this.deletedStudents = [];
-      }
-      const previousScores = this.scores[studentId] ? JSON.parse(JSON.stringify(this.scores[studentId])) : null;
-      const archivedRecord = {
-        ...stu,
-        deletedAt: new Date().toISOString(),
-        deletedDateStr: new Date().toLocaleString('km-KH'),
-        scoresBackup: previousScores
-      };
-      const existingIdx = this.deletedStudents.findIndex(d => d.id === studentId);
-      if (existingIdx >= 0) {
-        this.deletedStudents[existingIdx] = archivedRecord;
-      } else {
-        this.deletedStudents.unshift(archivedRecord);
-      }
-
-      // Remove from active students
-      this.students = this.students.filter(s => s.id !== studentId);
-      if (this.scores[studentId]) {
-        delete this.scores[studentId];
-      }
-      if (Array.isArray(this.examArrangements)) {
-        this.examArrangements = this.examArrangements.filter(item => item.studentId !== studentId && item.id !== studentId);
-        if (String(studentId).startsWith('END-')) {
-          if (this.examLateStudentCounts && this.examLateStudentCounts[stuGradeKey] > 0) {
-            this.examLateStudentCounts[stuGradeKey]--;
-          }
-          if (this.examGradeSettings && this.examGradeSettings[stuGradeKey] && this.examGradeSettings[stuGradeKey].lateCount > 0) {
-            this.examGradeSettings[stuGradeKey].lateCount--;
-          }
-          if (this.examLateStudentsInput && parseInt(this.examLateStudentsInput.value, 10) > 0) {
-            this.examLateStudentsInput.value = Math.max(0, parseInt(this.examLateStudentsInput.value, 10) - 1);
-          }
-        }
-        if (stuGradeKey) {
-          this.reassignExamArrangementsForGrade(stuGradeKey);
-        }
-      }
-
-      this.saveState();
-      this.updateDeletedStudentsBadge();
-      this.deleteStudentFromSupabase(studentId);
-
-      this.renderNavigation();
-      // If currently on secret score entry view, skip re-rendering to avoid wiping or disrupting the active score table!
-      const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
-      const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
-      if (!isSecretViewActive) {
-        this.renderCurrentView();
-      }
-      this.showToast(`បានលុបសិស្ស ${stu.khmerName || stu.id} និងបានរក្សាទុកក្នុងធុងសំរាម! (អាចស្តារឡើងវិញបាន)`, 'info');
+    if (options && typeof options === 'object') {
+      this.archiveStudentToTrash(stu.id, options);
+      return;
     }
+
+    const modal = document.getElementById('studentDropoutModal');
+    if (modal && modal.classList && typeof modal.classList.add === 'function' && document.getElementById('btnConfirmStudentDropout')) {
+      this.openStudentDropoutModal(stu.id);
+      return;
+    }
+
+    if (confirm(`តើអ្នកពិតជាចង់លុបសិស្សឈ្មោះ "${stu.khmerName || stu.id}" (អត្តលេខ: ${stu.id}) មែនទេ?\n\n(ប្រព័ន្ធនឹងផ្លាស់ទីសិស្សនេះទៅកាន់ "ធុងសំរាម/សិស្សបានលុប" ដោយរក្សាទុកព័ត៌មាន និងពិន្ទុពីមុន ងាយស្រួលស្តារឡើងវិញប្រសិនបើសិស្សសុំចូលរៀនវិញ)`)) {
+      this.archiveStudentToTrash(stu.id, { period: 'START_YEAR', status: 'បោះបង់', reason: '' });
+    }
+  }
+
+  archiveStudentToTrash(studentId, { period = 'START_YEAR', status = 'បោះបង់', reason = '' } = {}) {
+    const stu = (this.students || []).find(s => String(s.id) === String(studentId));
+    if (!stu) return false;
+
+    const stuGradeKey = this.getStudentGradeKey(stu);
+    const meta = this.getDropoutPeriodMeta(period);
+    const cleanStatus = String(status || 'បោះបង់').trim() || 'បោះបង់';
+    const cleanReason = String(reason || '').trim();
+
+    // Archive into deletedStudents
+    if (!Array.isArray(this.deletedStudents)) {
+      this.deletedStudents = [];
+    }
+    const previousScores = this.scores && this.scores[stu.id] ? JSON.parse(JSON.stringify(this.scores[stu.id])) : null;
+    const archivedRecord = {
+      ...stu,
+      studentStatus: cleanStatus,
+      dropoutPeriod: meta.key,
+      dropoutReason: cleanReason || stu.dropoutReason || `${cleanStatus}${meta.label}`,
+      deletedAt: new Date().toISOString(),
+      deletedDateStr: new Date().toLocaleDateString('km-KH'),
+      scoresBackup: previousScores
+    };
+    const existingIdx = this.deletedStudents.findIndex(d => String(d.id) === String(stu.id));
+    if (existingIdx >= 0) {
+      this.deletedStudents[existingIdx] = archivedRecord;
+    } else {
+      this.deletedStudents.unshift(archivedRecord);
+    }
+
+    // Remove from active students
+    this.students = this.students.filter(s => String(s.id) !== String(stu.id));
+    if (this.scores && this.scores[stu.id]) {
+      delete this.scores[stu.id];
+    }
+    if (Array.isArray(this.examArrangements)) {
+      this.examArrangements = this.examArrangements.filter(item => String(item.studentId) !== String(stu.id) && String(item.id) !== String(stu.id));
+      if (String(stu.id).startsWith('END-')) {
+        if (this.examLateStudentCounts && this.examLateStudentCounts[stuGradeKey] > 0) {
+          this.examLateStudentCounts[stuGradeKey]--;
+        }
+        if (this.examGradeSettings && this.examGradeSettings[stuGradeKey] && this.examGradeSettings[stuGradeKey].lateCount > 0) {
+          this.examGradeSettings[stuGradeKey].lateCount--;
+        }
+        if (this.examLateStudentsInput && parseInt(this.examLateStudentsInput.value, 10) > 0) {
+          this.examLateStudentsInput.value = Math.max(0, parseInt(this.examLateStudentsInput.value, 10) - 1);
+        }
+      }
+      if (stuGradeKey) {
+        this.reassignExamArrangementsForGrade(stuGradeKey);
+      }
+    }
+
+    this.flushSaveState();
+    this.updateDeletedStudentsBadge();
+    this.updateLocalDbStatusBadge();
+    this.deleteStudentFromSupabase(stu.id);
+
+    this.renderNavigation();
+    // If currently on secret score entry view, skip re-rendering to avoid wiping or disrupting the active score table!
+    const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
+    const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
+    if (!isSecretViewActive) {
+      this.renderCurrentView();
+    }
+    this.showToast(`បានដកសិស្ស ${stu.khmerName || stu.id} (${cleanStatus} • ${meta.label}) និងរក្សាទុកក្នុងធុងសំរាម!`, 'info');
+    return true;
+  }
+
+  updateDeletedStudentPeriod(studentId, newPeriod) {
+    if (!Array.isArray(this.deletedStudents)) return;
+    const rec = this.deletedStudents.find(d => String(d.id) === String(studentId));
+    if (!rec) return;
+    const meta = this.getDropoutPeriodMeta(newPeriod);
+    rec.dropoutPeriod = meta.key;
+    this.flushSaveState();
+    this.renderDeletedStudentsTable();
+
+    const cfg = this.getSupabaseConfig();
+    if (cfg && cfg.url && cfg.key) {
+      const nowIso = new Date().toISOString();
+      this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+        method: 'PATCH',
+        headers: { 'Prefer': 'return=minimal' },
+        body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
+      }, cfg).catch(err => console.warn('Sync period update error:', err));
+    }
+    this.showToast(`បានប្ដូរដំណាក់កាលសិស្ស "${rec.khmerName || rec.id}" ទៅជា ${meta.label}!`, 'success');
   }
 
   async deleteStudentFromSupabase(studentId) {
@@ -23823,6 +24029,7 @@ class ScoreManagementApp {
     if (this.deletedStudentSearchInput) {
       this.deletedStudentSearchInput.value = '';
     }
+    this._deletedPeriodFilter = 'ALL';
     this.updateDeletedStudentsBadge();
     this.deletedStudentsModal.classList.add('open');
     this.renderDeletedStudentsTable();
@@ -23837,14 +24044,46 @@ class ScoreManagementApp {
   renderDeletedStudentsTable() {
     if (!this.deletedStudentsTableBody) return;
     const term = (this.deletedStudentSearchInput ? this.deletedStudentSearchInput.value : '').trim().toLowerCase();
+    const activePeriodFilter = this._deletedPeriodFilter || 'ALL';
     const list = Array.isArray(this.deletedStudents) ? this.deletedStudents : [];
 
+    // Update 5-card live KPI summary strip
+    const pStats = this.getDropoutStatsByPeriod();
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+    setTxt('kpiActiveStudyingCount', pStats.activeStudying);
+    setTxt('kpiDropoutStartCount', pStats.START_YEAR);
+    setTxt('kpiDropoutSem1Count', pStats.SEM1);
+    setTxt('kpiDropoutSem2Count', pStats.SEM2);
+    setTxt('kpiDropoutEndCount', pStats.END_YEAR);
+
+    const filterBar = document.getElementById('deletedPeriodFilterBar');
+    if (filterBar && typeof filterBar.querySelectorAll === 'function') {
+      filterBar.querySelectorAll('[data-period-filter]').forEach(btn => {
+        const pf = btn.getAttribute('data-period-filter');
+        btn.classList.toggle('active', pf === activePeriodFilter);
+      });
+    }
+    const summaryBar = document.getElementById('deletedSummaryBar');
+    if (summaryBar && typeof summaryBar.querySelectorAll === 'function') {
+      summaryBar.querySelectorAll('[data-dropout-period]').forEach(card => {
+        const dp = card.getAttribute('data-dropout-period');
+        card.classList.toggle('is-active-filter', dp === activePeriodFilter);
+      });
+    }
+
     const filtered = list.filter(s => {
+      const pKey = this.getDropoutPeriodMeta(s && s.dropoutPeriod).key;
+      if (activePeriodFilter !== 'ALL' && pKey !== activePeriodFilter) return false;
       if (!term) return true;
       const id = String(s.id || '').toLowerCase();
       const name = String(s.khmerName || s.name || '').toLowerCase();
       const cls = String(s.newClass || s.class || s.oldClass || '').toLowerCase();
-      return id.includes(term) || name.includes(term) || cls.includes(term);
+      const reason = String(s.dropoutReason || '').toLowerCase();
+      const st = String(s.studentStatus || '').toLowerCase();
+      return id.includes(term) || name.includes(term) || cls.includes(term) || reason.includes(term) || st.includes(term);
     });
 
     if (this.deletedStudentsTotalCount) {
@@ -23854,9 +24093,9 @@ class ScoreManagementApp {
     if (filtered.length === 0) {
       this.deletedStudentsTableBody.innerHTML = `
         <tr>
-          <td colspan="8" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8;">
+          <td colspan="9" style="text-align: center; padding: 2.5rem 1rem; color: #94a3b8;">
             <i class="ri-inbox-line" style="font-size: 2.5rem; display: block; margin-bottom: 0.5rem; color: #cbd5e1;"></i>
-            ${term ? 'មិនមានសិស្សត្រូវនឹងពាក្យស្វែងរកឡើយ' : 'មិនមានសិស្សនៅក្នុងធុងសំរាមឡើយ'}
+            ${term ? 'មិនមានសិស្សត្រូវនឹងពាក្យស្វែងរកឡើយ' : (activePeriodFilter !== 'ALL' ? 'មិនមានសិស្សក្នុងដំណាក់កាលនេះឡើយ' : 'មិនមានសិស្សនៅក្នុងធុងសំរាមឡើយ')}
           </td>
         </tr>
       `;
@@ -23876,6 +24115,28 @@ class ScoreManagementApp {
       const scoreBadge = hasScores ? '<span style="font-size: 0.72rem; color: #16a34a; background: #dcfce7; padding: 1px 6px; border-radius: 4px; margin-left: 4px;">មានពិន្ទុ</span>' : '';
       const escapedId = this.escapeHtml(stu.id ?? '');
 
+      const pMeta = this.getDropoutPeriodMeta(stu.dropoutPeriod);
+      const statusLabel = stu.studentStatus && stu.studentStatus !== 'រៀនជាក់ស្តែង' && stu.studentStatus !== 'កំពុងរៀន'
+        ? stu.studentStatus
+        : 'បោះបង់';
+      const chipCls = statusLabel.includes('ផ្ទេរ') || statusLabel.includes('សាលា')
+        ? 'status-transfer'
+        : statusLabel.includes('មរណ')
+          ? 'status-deceased'
+          : statusLabel.includes('បោះបង់')
+            ? 'status-dropout'
+            : 'status-other';
+      const reasonNote = stu.dropoutReason && stu.dropoutReason !== `${statusLabel}${pMeta.label}` && stu.dropoutReason !== 'បោះបង់ដើមឆ្នាំ'
+        ? `<div style="font-size: 0.73rem; color: #64748b; margin-top: 2px;">${this.escapeHtml(stu.dropoutReason)}</div>`
+        : '';
+
+      const periodOpts = [
+        { k: 'START_YEAR', l: '📦 ដើមឆ្នាំ' },
+        { k: 'SEM1', l: '📉 ឆមាសទី១' },
+        { k: 'SEM2', l: '📉 ឆមាសទី២' },
+        { k: 'END_YEAR', l: '📉 ចុងឆ្នាំ' }
+      ].map(o => `<option value="${o.k}" ${o.k === pMeta.key ? 'selected' : ''}>${o.l}</option>`).join('');
+
       return `
         <tr>
           <td style="text-align: center; font-weight: 500; color: #64748b;">${index + 1}</td>
@@ -23890,6 +24151,13 @@ class ScoreManagementApp {
           <td style="text-align: center;">${genderBadge}</td>
           <td>${this.escapeHtml(cleanDob)}</td>
           <td style="text-align: center;"><span class="badge" style="background: #f1f5f9; color: #334155; font-weight: 600; padding: 3px 8px; border-radius: 4px;">${this.escapeHtml(cls)}</span></td>
+          <td>
+            <span class="dropout-status-chip ${chipCls}">${this.escapeHtml(statusLabel)}</span>
+            <div>
+              <select class="deleted-period-select" data-student-id="${escapedId}" title="ប្ដូរដំណាក់កាលបោះបង់">${periodOpts}</select>
+            </div>
+            ${reasonNote}
+          </td>
           <td style="text-align: center; font-size: 0.8rem; color: #64748b;">${this.escapeHtml(delDate)}</td>
           <td style="text-align: center;">
             <div style="display: flex; gap: 0.35rem; justify-content: center;">
@@ -23919,8 +24187,10 @@ class ScoreManagementApp {
     }
 
     if (confirm(`តើអ្នកពិតជាចង់ស្តារសិស្សឈ្មោះ "${stuRecord.khmerName || stuRecord.id}" ចូលរៀនវិញមែនទេ?`)) {
-      // Create clean student object
-      const { deletedAt, deletedDateStr, scoresBackup, ...cleanStu } = stuRecord;
+      // Create clean active student object
+      const { deletedAt, deletedDateStr, scoresBackup, dropoutPeriod, ...cleanStu } = stuRecord;
+      cleanStu.studentStatus = 'រៀនជាក់ស្តែង';
+      cleanStu.dropoutPeriod = '';
       if (!Array.isArray(this.students)) this.students = [];
       this.students.unshift(cleanStu);
 
@@ -23933,8 +24203,9 @@ class ScoreManagementApp {
       // Remove from deletedStudents
       this.deletedStudents.splice(stuIdx, 1);
 
-      this.saveState();
+      this.flushSaveState();
       this.updateDeletedStudentsBadge();
+      this.updateLocalDbStatusBadge();
       this.renderDeletedStudentsTable();
       this.renderNavigation();
       this.renderCurrentView();

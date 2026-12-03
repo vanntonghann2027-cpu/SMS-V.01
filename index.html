@@ -29,7 +29,7 @@
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/style.css">
   <!-- Cloud & SQLite Live Sync Status UI -->
-  <link rel="stylesheet" href="css/cloud_sync.css?v=20261203_1">
+  <link rel="stylesheet" href="css/cloud_sync.css?v=20261203_2">
 </head>
 
 <body>
@@ -3184,8 +3184,20 @@
                 <option value="រៀនជាក់ស្តែង" selected>រៀនជាក់ស្តែង</option>
                 <option value="បោះបង់">បោះបង់ការសិក្សា</option>
                 <option value="ផ្ទេរចេញ">ផ្ទេរចេញ</option>
+                <option value="ទៅសាលាផ្សេង">ទៅរៀនសាលាផ្សេង</option>
                 <option value="មរណភាព">មរណភាព</option>
                 <option value="ដកបេក្ខភាព">ដកបេក្ខភាព</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="studentStatusPeriod">ដំណាក់កាលបោះបង់ / ផ្លាស់ប្ដូរ</label>
+              <select id="studentStatusPeriod">
+                <option value="">-- មិនកំណត់ (រៀនជាក់ស្តែង) --</option>
+                <option value="START_YEAR">ដើមឆ្នាំ (រក្សាទុកក្នុងធុងសំរាម)</option>
+                <option value="SEM1">ឆមាសទី១</option>
+                <option value="SEM2">ឆមាសទី២</option>
+                <option value="END_YEAR">ចុងឆ្នាំ</option>
               </select>
             </div>
 
@@ -4752,27 +4764,59 @@
     </div>
   </div>
 
-  <!-- MODAL: Deleted / Archived Students (បញ្ជីសិស្សដែលបានលុប / ផ្អាកការសិក្សា អាចស្តារចូលរៀនវិញបាន) -->
+  <!-- MODAL: Deleted / Archived Students (ធុងសំរាម & សិស្សបោះបង់តាមដំណាក់កាល ដើមឆ្នាំ / ឆមាសទី១ / ឆមាសទី២ / ចុងឆ្នាំ) -->
   <div class="modal-backdrop" id="deletedStudentsModal">
-    <div class="modal-dialog modal-xl" style="max-width: 1050px;">
+    <div class="modal-dialog modal-xl" style="max-width: 1120px;">
       <div class="modal-header" style="background: linear-gradient(135deg, #b91c1c, #dc2626); color: #ffffff;">
         <h3 style="color: #ffffff; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
-          <i class="ri-delete-bin-line"></i> បញ្ជីសិស្សដែលបានលុប / ផ្អាកការសិក្សា (ធុងសំរាម)
+          <i class="ri-delete-bin-line"></i> សិស្សបោះបង់ / ដកចេញតាមដំណាក់កាល (ធុងសំរាម)
         </h3>
         <button class="btn-close" id="btnCloseDeletedStudentsModal" style="color: #ffffff;">&times;</button>
       </div>
       <div class="modal-body" style="padding: 1.25rem;">
-        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.85rem 1.1rem; margin-bottom: 1rem; color: #991b1b; font-size: 0.88rem; line-height: 1.55;">
-          <i class="ri-information-line" style="font-weight: 700; margin-right: 4px;"></i>
-          <strong>ព័ត៌មានជំនួយ៖</strong> សិស្សដែលបានលុបចេញពីបញ្ជីសកម្ម នឹងត្រូវបានរក្សាទុកនៅទីនេះដោយសុវត្ថិភាព រួមទាំងប្រវត្តិពិន្ទុពីមុន។
-          ប្រសិនបើសិស្សសុំចូលរៀនវិញ លោកអ្នកគ្រាន់តែចុចប៊ូតុង <strong>«ស្តារចូលរៀនវិញ»</strong> នោះទិន្នន័យ និងពិន្ទុរបស់គាត់នឹងត្រឡប់មកវិញភ្លាមៗ ដោយមិនបាច់វាយឈ្មោះឡើងវិញឡើយ។
+        <!-- 5-Card Live KPI Summary: Active Studying vs 4 Dropout Periods -->
+        <div class="dropout-summary-grid" id="deletedSummaryBar">
+          <div class="dropout-kpi-card kpi-studying" title="សិស្សរៀនជាក់ស្ដែងបច្ចុប្បន្ន">
+            <span class="dropout-kpi-label">✅ រៀនជាក់ស្ដែង</span>
+            <span class="dropout-kpi-value" id="kpiActiveStudyingCount">0</span>
+          </div>
+          <button type="button" class="dropout-kpi-card kpi-start" data-dropout-period="START_YEAR" title="ចុចដើម្បីមើលសិស្សបោះបង់ដើមឆ្នាំ">
+            <span class="dropout-kpi-label">📦 ដើមឆ្នាំ (ធុងសំរាម)</span>
+            <span class="dropout-kpi-value" id="kpiDropoutStartCount">0</span>
+          </button>
+          <button type="button" class="dropout-kpi-card kpi-sem1" data-dropout-period="SEM1" title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី១">
+            <span class="dropout-kpi-label">📉 ឆមាសទី១</span>
+            <span class="dropout-kpi-value" id="kpiDropoutSem1Count">0</span>
+          </button>
+          <button type="button" class="dropout-kpi-card kpi-sem2" data-dropout-period="SEM2" title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី២">
+            <span class="dropout-kpi-label">📉 ឆមាសទី២</span>
+            <span class="dropout-kpi-value" id="kpiDropoutSem2Count">0</span>
+          </button>
+          <button type="button" class="dropout-kpi-card kpi-end" data-dropout-period="END_YEAR" title="ចុចដើម្បីមើលសិស្សបោះបង់ចុងឆ្នាំ">
+            <span class="dropout-kpi-label">📉 ចុងឆ្នាំ</span>
+            <span class="dropout-kpi-value" id="kpiDropoutEndCount">0</span>
+          </button>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.7rem 1rem; margin-bottom: 0.85rem; color: #991b1b; font-size: 0.85rem; line-height: 1.5;">
+          <i class="ri-information-line" style="font-weight: 700; margin-right: 4px;"></i>
+          <strong>ព័ត៌មានជំនួយ៖</strong> សិស្សបោះបង់ដើមឆ្នាំ និងសិស្សដកចេញតាមដំណាក់កាល (ឆមាសទី១, ឆមាសទី២, ចុងឆ្នាំ) ត្រូវបានរក្សាទុកនៅទីនេះដោយសុវត្ថិភាព រួមទាំងប្រវត្តិពិន្ទុពីមុន។ អាចប្ដូរដំណាក់កាល ឬចុច <strong>«ស្តារចូលរៀនវិញ»</strong> បានគ្រប់ពេល។
+        </div>
+
+        <!-- 4-Period Filter Tabs -->
+        <div class="dropout-period-tabs" id="deletedPeriodFilterBar" role="tablist" aria-label="ច្រោះតាមដំណាក់កាលបោះបង់">
+          <button type="button" class="dropout-period-tab active" data-period-filter="ALL">ទាំងអស់</button>
+          <button type="button" class="dropout-period-tab" data-period-filter="START_YEAR">📦 ដើមឆ្នាំ</button>
+          <button type="button" class="dropout-period-tab" data-period-filter="SEM1">📉 ឆមាសទី១</button>
+          <button type="button" class="dropout-period-tab" data-period-filter="SEM2">📉 ឆមាសទី២</button>
+          <button type="button" class="dropout-period-tab" data-period-filter="END_YEAR">📉 ចុងឆ្នាំ</button>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
           <div style="display: flex; gap: 0.5rem; align-items: center; flex: 1; min-width: 260px;">
             <div style="position: relative; width: 100%;">
               <i class="ri-search-line" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-              <input type="text" id="deletedStudentSearchInput" class="form-control" placeholder="ស្វែងរកតាមឈ្មោះ, អត្តលេខ, ថ្នាក់..." style="padding-left: 32px; width: 100%;">
+              <input type="text" id="deletedStudentSearchInput" class="form-control" placeholder="ស្វែងរកតាមឈ្មោះ, អត្តលេខ, ថ្នាក់, មូលហេតុ..." style="padding-left: 32px; width: 100%;">
             </div>
           </div>
           <div style="display: flex; gap: 0.6rem; align-items: center;">
@@ -4785,18 +4829,19 @@
           </div>
         </div>
 
-        <div class="data-table-container" style="max-height: 420px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
-          <table class="modern-table" style="font-size: 0.86rem; width: 100%;">
+        <div class="data-table-container" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
+          <table class="modern-table" style="font-size: 0.85rem; width: 100%;">
             <thead>
               <tr style="background: #f8fafc;">
-                <th style="width: 45px; text-align: center;">ល.រ</th>
-                <th style="width: 90px;">អត្តលេខ</th>
+                <th style="width: 42px; text-align: center;">ល.រ</th>
+                <th style="width: 95px;">អត្តលេខ</th>
                 <th>គោត្តនាម និងនាម</th>
-                <th style="width: 60px; text-align: center;">ភេទ</th>
-                <th style="width: 100px;">ថ្ងៃខែឆ្នាំកំណើត</th>
-                <th style="width: 85px; text-align: center;">ថ្នាក់មុនលុប</th>
-                <th style="width: 110px; text-align: center;">កាលបរិច្ឆេទលុប</th>
-                <th style="width: 150px; text-align: center;">សកម្មភាព</th>
+                <th style="width: 58px; text-align: center;">ភេទ</th>
+                <th style="width: 96px;">ថ្ងៃខែឆ្នាំកំណើត</th>
+                <th style="width: 72px; text-align: center;">ថ្នាក់</th>
+                <th style="width: 175px;">ដំណាក់កាល &amp; មូលហេតុ</th>
+                <th style="width: 98px; text-align: center;">កាលបរិច្ឆេទ</th>
+                <th style="width: 148px; text-align: center;">សកម្មភាព</th>
               </tr>
             </thead>
             <tbody id="deletedStudentsTableBody">
@@ -4807,6 +4852,66 @@
       </div>
       <div class="modal-footer" style="padding: 0.75rem 1.25rem;">
         <button type="button" class="btn btn-outline" id="btnCloseDeletedStudentsModalFooter">បិទ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Student Dropout / Removal Period Selector (កំណត់សិស្សបោះបង់ ដើមឆ្នាំ / ឆមាសទី១ / ឆមាសទី២ / ចុងឆ្នាំ) -->
+  <div class="modal-backdrop" id="studentDropoutModal">
+    <div class="modal-dialog" style="max-width: 540px;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #b91c1c, #dc2626); color: #ffffff;">
+        <h3 style="color: #ffffff; display: flex; align-items: center; gap: 0.45rem; margin: 0;">
+          <i class="ri-user-unfollow-line"></i> កំណត់សិស្សបោះបង់ / ដកចេញពីបញ្ជី
+        </h3>
+        <button type="button" class="btn-close" id="btnCloseStudentDropoutModal" style="color: #ffffff;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding: 1.2rem;">
+        <input type="hidden" id="dropoutTargetStudentId">
+        <div id="dropoutStudentSummary"
+          style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.9rem; margin-bottom: 1rem; font-weight: 700; color: #0f172a; font-size: 0.92rem;">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0.9rem;">
+          <label for="dropoutPeriodSelect" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">
+            ១. ជ្រើសរើសដំណាក់កាល
+          </label>
+          <select id="dropoutPeriodSelect" class="form-control" style="width: 100%;">
+            <option value="START_YEAR" selected>📦 ដើមឆ្នាំ (រក្សាទុកក្នុងធុងសំរាម — មិនគិតស្ថិតិបោះបង់)</option>
+            <option value="SEM1">📉 ឆមាសទី១</option>
+            <option value="SEM2">📉 ឆមាសទី២</option>
+            <option value="END_YEAR">📉 ចុងឆ្នាំ</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0.9rem;">
+          <label for="dropoutStatusSelect" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">
+            ២. ប្រភេទមូលហេតុ
+          </label>
+          <select id="dropoutStatusSelect" class="form-control" style="width: 100%;">
+            <option value="បោះបង់" selected>បោះបង់ការសិក្សា</option>
+            <option value="ផ្ទេរចេញ">ផ្ទេរចេញ</option>
+            <option value="ទៅសាលាផ្សេង">ទៅរៀនសាលាផ្សេង</option>
+            <option value="មរណភាព">មរណភាព</option>
+            <option value="ដកបេក្ខភាព">ដកបេក្ខភាព / ផ្សេងៗ</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0.5rem;">
+          <label for="dropoutReasonNoteInput" style="font-weight: 700; display: block; margin-bottom: 0.35rem;">
+            ៣. កំណត់ចំណាំបន្ថែម (ជម្រើស)
+          </label>
+          <input type="text" id="dropoutReasonNoteInput" class="form-control" style="width: 100%;"
+            placeholder="ឧ. ជួយការងារគ្រួសារ, ចំណាកស្រុក, ផ្ទេរទៅសាលា...">
+        </div>
+
+        <div id="dropoutPeriodExplainBox" class="dropout-explain-box"></div>
+      </div>
+      <div class="modal-footer" style="padding: 0.85rem 1.2rem; display: flex; justify-content: flex-end; gap: 0.6rem;">
+        <button type="button" class="btn btn-outline" id="btnCancelStudentDropout">បោះបង់</button>
+        <button type="button" class="btn" id="btnConfirmStudentDropout"
+          style="background: #dc2626; color: #ffffff; border: none; font-weight: 700;">
+          <i class="ri-check-line"></i> បញ្ជាក់ដកចេញ និងទុកក្នុងធុងសំរាម
+        </button>
       </div>
     </div>
   </div>
@@ -5755,7 +5860,7 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261203_1"></script>
+  <script src="js/app.js?v=20261203_2"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
