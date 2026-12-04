@@ -1,6 +1,6 @@
 {
   "activeClass": "grade_12_soc",
-  "currentPeriod": "teacher_homeroom",
+  "currentPeriod": "report_study",
   "students": [
     {
       "id": "270000003",
@@ -437505,7 +437505,1310 @@
         }
       }
     },
-    "subjectAssignments": {},
+    "subjectAssignments": {
+      "2026-2027": {
+        "7A": {
+          "math": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400015",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400028",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400009",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400037",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400010",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "7B": {
+          "math": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400019",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400028",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400009",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400057",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400010",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "7C": {
+          "math": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400019",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400028",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400009",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400020",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400010",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "7D": {
+          "math": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400019",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400028",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400009",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400020",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400010",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "7E": {
+          "math": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400015",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400028",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400048",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_7",
+            "teacherId": "2400010",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "8A": {
+          "math": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400013",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400034",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400004",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400020",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400016",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "8B": {
+          "math": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400013",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400035",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400008",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400048",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400016",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "8C": {
+          "math": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400011",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400022",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400004",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400048",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400016",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "8D": {
+          "math": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400011",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400022",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400004",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400025",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400031",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400046",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400045",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400037",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_8",
+            "teacherId": "2400016",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "9A": {
+          "math": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400011",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400029",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400007",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400024",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400041",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400004",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "9B": {
+          "math": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400011",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400029",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400001",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400024",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400041",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400004",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "9C": {
+          "math": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400013",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400029",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400001",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400024",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400041",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400004",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        },
+        "9D": {
+          "math": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400013",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "eng": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400029",
+            "hoursPerWeek": 3,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "kh": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400001",
+            "hoursPerWeek": 6,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "sport": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400024",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "phy": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400030",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "chem": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "bio": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo_env": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400041",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "his": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400047",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "geo": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400050",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "home_ec": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400008",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "life_skills": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400033",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "moral": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400004",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          },
+          "health_edu": {
+            "gradeKey": "grade_9",
+            "teacherId": "2400039",
+            "hoursPerWeek": 2,
+            "note": "",
+            "updatedAt": "2026-12-04T23:01:52.000Z"
+          }
+        }
+      }
+    },
     "homeroomAssignments": {},
     "attendance": {
       "2026__11": {
@@ -452287,6 +453590,6 @@
       "studentStatus": "ផ្ទេរចេញ"
     }
   ],
-  "_restoreEpoch": "remove_9E_20261205054330",
-  "updatedAt": "2026-12-05T05:43:30.845561"
+  "_restoreEpoch": "import_teaching_assign_20261205060152",
+  "updatedAt": "2026-12-05T06:01:52.169204"
 }
