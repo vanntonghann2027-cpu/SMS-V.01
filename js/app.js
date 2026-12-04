@@ -17739,7 +17739,7 @@ class ScoreManagementApp {
             <tr style="border: none;">
               <td style="border: none; width: 50%; padding: 0; vertical-align: top;">
                 <div style="font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 11pt; line-height: 1.4; white-space: nowrap; text-align: left;">
-                  វិ/អនុវិទ្យាល័យ....................
+                  វិទ្យាល័យ ២៨ មករា
                 </div>
               </td>
               <td style="border: none; width: 50%; padding: 0;"></td>
@@ -20357,7 +20357,7 @@ class ScoreManagementApp {
       ws.getRow(4).height = 20;
 
       ws.mergeCells(5, 1, 5, leftEnd);
-      ws.getCell(5, 1).value = 'វិ/អនុវិទ្យាល័យ....................';
+      ws.getCell(5, 1).value = 'វិទ្យាល័យ ២៨ មករា';
       styleBox(5, 1, 5, leftEnd, {
         font: { name: FONT_SIEMREAP, size: 11, color: TEXT_BLACK },
         alignment: { horizontal: 'left', vertical: 'middle' }
