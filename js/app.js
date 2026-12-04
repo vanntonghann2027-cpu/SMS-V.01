@@ -834,11 +834,9 @@ class ScoreManagementApp {
         if (srvData && Array.isArray(srvData.students) && srvData.students.length > 0) {
           this._restoreEpoch = srvData._restoreEpoch || null;
           loadedData = srvData;
-          // Sync to IndexedDB as local cached copy (skip localStorage when large to avoid main-thread stall)
+          // Sync to IndexedDB & localStorage as local cached copies
           AppStorage.setItem(this.storageKey, loadedData);
-          if (srvData.students.length < 800) {
-            try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
-          }
+          try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
         }
       }
     } catch (e) {
@@ -868,9 +866,7 @@ class ScoreManagementApp {
               this._restoreEpoch = staticData._restoreEpoch || null;
               loadedData = staticData;
               AppStorage.setItem(this.storageKey, loadedData);
-              if (staticData.students.length < 800) {
-                try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
-              }
+              try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
             }
           }
         }
@@ -1194,8 +1190,8 @@ class ScoreManagementApp {
     this.classSections = (Array.isArray(parsed.classSections) && parsed.classSections.length > 0)
       ? parsed.classSections
       : ((parsed.classSections && typeof parsed.classSections === 'object' && Object.values(parsed.classSections).length > 0)
-          ? Object.values(parsed.classSections)
-          : this.getDefaultClassSections());
+        ? Object.values(parsed.classSections)
+        : this.getDefaultClassSections());
     this.mergeDefaultAndStudentSections();
     this.examSubjectOrders = parsed.examSubjectOrders || this.getDefaultExamSubjectOrders();
     const defaultSubjectOrders = this.getDefaultExamSubjectOrders();
@@ -1318,27 +1314,24 @@ class ScoreManagementApp {
     if (this._saveStateDebounceTimer) {
       clearTimeout(this._saveStateDebounceTimer);
     }
-    const delayMs = Math.max(120, Number(customDebounceMs) || 550);
+    const delayMs = Math.max(50, Number(customDebounceMs) || 180);
     this._saveStateDebounceTimer = setTimeout(() => {
       this._saveStateDebounceTimer = null;
       this.persistStateNow();
     }, delayMs);
 
-    // 6. Schedule heavy WASM SQLite rebuild only when NOT on local server (server.py handles disk SQLite)
-    const isLocalServerHost = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-    if (!isLocalServerHost) {
-      if (this._sqliteSyncDebounceTimer) {
-        clearTimeout(this._sqliteSyncDebounceTimer);
-      }
-      this._sqliteSyncDebounceTimer = setTimeout(() => {
-        this._sqliteSyncDebounceTimer = null;
-        if (typeof window !== 'undefined' && window.requestIdleCallback) {
-          window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 3000 });
-        } else {
-          this.syncToSQLite();
-        }
-      }, 20000);
+    // 6. Schedule heavy WASM SQLite rebuild in background idle time (6s after last input) so it never blocks UI
+    if (this._sqliteSyncDebounceTimer) {
+      clearTimeout(this._sqliteSyncDebounceTimer);
     }
+    this._sqliteSyncDebounceTimer = setTimeout(() => {
+      this._sqliteSyncDebounceTimer = null;
+      if (typeof window !== 'undefined' && window.requestIdleCallback) {
+        window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 2000 });
+      } else {
+        this.syncToSQLite();
+      }
+    }, 6000);
   }
 
   flushSaveState(options = {}) {
@@ -1346,20 +1339,17 @@ class ScoreManagementApp {
       clearTimeout(this._saveStateDebounceTimer);
       this._saveStateDebounceTimer = null;
     }
-    const isLocalServerHost = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
-    if (!isLocalServerHost) {
-      if (this._sqliteSyncDebounceTimer) {
-        clearTimeout(this._sqliteSyncDebounceTimer);
-      }
-      this._sqliteSyncDebounceTimer = setTimeout(() => {
-        this._sqliteSyncDebounceTimer = null;
-        if (typeof window !== 'undefined' && window.requestIdleCallback) {
-          window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 3000 });
-        } else {
-          this.syncToSQLite();
-        }
-      }, 1500);
+    if (this._sqliteSyncDebounceTimer) {
+      clearTimeout(this._sqliteSyncDebounceTimer);
     }
+    this._sqliteSyncDebounceTimer = setTimeout(() => {
+      this._sqliteSyncDebounceTimer = null;
+      if (typeof window !== 'undefined' && window.requestIdleCallback) {
+        window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 2000 });
+      } else {
+        this.syncToSQLite();
+      }
+    }, 500);
     return this.persistStateNow(options);
   }
 
@@ -1411,19 +1401,10 @@ class ScoreManagementApp {
     // 1. High-capacity IndexedDB
     AppStorage.setItem(this.storageKey, dataToSave);
 
-    // 2. Try saving to localStorage only when payload fits (< 4 MB) to avoid guaranteed QuotaExceededError stalls
+    // 2. Try saving to localStorage with QuotaExceeded protection
     try {
-      if (serializedJson && serializedJson.length < 4000000) {
+      if (serializedJson) {
         localStorage.setItem(this.storageKey, serializedJson);
-      } else {
-        const lightCopy = {
-          _storage: 'indexedDB',
-          studentsCount: (this.students || []).length,
-          subjects: this.subjects,
-          classSections: this.classSections || [],
-          updatedAt: new Date().toISOString()
-        };
-        localStorage.setItem(this.storageKey + '_meta', JSON.stringify(lightCopy));
       }
     } catch (e) {
       try {
@@ -2888,8 +2869,8 @@ class ScoreManagementApp {
       }
 
       // Ensure schema migration if loading an older SQLite database lacking new teacher columns
-      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN teacher_type TEXT;'); } catch (_) {}
-      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN birth_place TEXT;'); } catch (_) {}
+      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN teacher_type TEXT;'); } catch (_) { }
+      try { this.sqliteDb.run('ALTER TABLE teachers ADD COLUMN birth_place TEXT;'); } catch (_) { }
 
       // Save full lossless state JSON into app_state table inside SQLite (.db)
       const tmData = this.normalizeTeacherManagementData(this.teacherManagement);
@@ -14783,6 +14764,14 @@ class ScoreManagementApp {
 
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const getColLetter = (colIdx) => {
       let temp = '';
       let letter = '';
@@ -17760,9 +17749,9 @@ class ScoreManagementApp {
         </thead>
         <tbody>
           ${data.rows.map(r => `<tr>${r.map((c, idx) => {
-            const align = (idx === 1 || idx === 5 || idx === 6 || idx === 7) ? 'left' : 'center';
-            return `<td style="text-align: ${align}; padding: 3px 5px;">${esc(c)}</td>`;
-          }).join('')}</tr>`).join('')}
+      const align = (idx === 1 || idx === 5 || idx === 6 || idx === 7) ? 'left' : 'center';
+      return `<td style="text-align: ${align}; padding: 3px 5px;">${esc(c)}</td>`;
+    }).join('')}</tr>`).join('')}
         </tbody>
       </table>` : '';
 
@@ -17778,6 +17767,14 @@ class ScoreManagementApp {
     const ws = wb.addWorksheet('របាយការណ៍បោះបង់');
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const THIN_BORDER = {
       top: { style: 'thin', color: { argb: 'FF000000' } },
       left: { style: 'thin', color: { argb: 'FF000000' } },
@@ -18163,7 +18160,8 @@ class ScoreManagementApp {
     return {
       ...sheetData,
       isProvincialBundle: true,
-      bundleOption: optKey
+      bundleOption: optKey,
+      excelFontSize: 11
     };
   }
 
@@ -18178,7 +18176,7 @@ class ScoreManagementApp {
       try {
         const l = this.getKhmerLunarDate(f.signDate);
         if (l) lunarLine = l;
-      } catch (_) {}
+      } catch (_) { }
       const sol = this.formatKhmerDocSolarDate(f.signDate, 'សៀមរាប');
       if (sol) solarLine = sol;
     }
@@ -18247,10 +18245,10 @@ class ScoreManagementApp {
           ${data.rows.map(r => `
             <tr style="height: 22px;">
               ${r.map((val, idx) => {
-                const isCenter = (idx === 0 || idx === 2 || idx === 3 || idx === 9);
-                const nowrap = (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 5 || idx === 7) ? 'white-space: nowrap;' : '';
-                return `<td style="text-align: ${isCenter ? 'center' : 'left'}; padding: 3px 5px; ${nowrap}">${esc(val)}</td>`;
-              }).join('')}
+      const isCenter = (idx === 0 || idx === 2 || idx === 3 || idx === 9);
+      const nowrap = (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 5 || idx === 7) ? 'white-space: nowrap;' : '';
+      return `<td style="text-align: ${isCenter ? 'center' : 'left'}; padding: 3px 5px; ${nowrap}">${esc(val)}</td>`;
+    }).join('')}
             </tr>`).join('')}
         </tbody>
       </table>`;
@@ -18361,6 +18359,14 @@ class ScoreManagementApp {
 
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const THIN_BORDER = {
       top: { style: 'thin', color: { argb: 'FF000000' } },
       left: { style: 'thin', color: { argb: 'FF000000' } },
@@ -18385,10 +18391,10 @@ class ScoreManagementApp {
         const len = String(r[idx] ?? '').trim().length;
         if (len > maxLen) maxLen = len;
       });
-      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * 1.1 + 3)));
+      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * wMult + 3)));
     };
-    const mins = [5, 18, 5, 13, 34, 15, 11, 15, 11, 9];
-    const maxs = [7, 26, 6, 15, 52, 22, 16, 22, 16, 14];
+    const mins = customFontSize >= 11 ? [6, 21, 6, 15, 38, 17, 13, 17, 13, 10] : [5, 18, 5, 13, 34, 15, 11, 15, 11, 9];
+    const maxs = customFontSize >= 11 ? [8, 30, 7, 17, 56, 25, 18, 25, 18, 15] : [7, 26, 6, 15, 52, 22, 16, 22, 16, 14];
     ws.columns = mins.map((m, i) => ({ width: calcW(i, m, maxs[i]) }));
 
     const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
@@ -18425,7 +18431,7 @@ class ScoreManagementApp {
         const divImgId = wb.addImage({ base64: divDataUrl, extension: divDataUrl.includes('png') ? 'png' : 'jpeg' });
         ws.addImage(divImgId, { tl: { col: 6.8, row: 2.1 }, ext: { width: 155, height: 13 } });
       }
-    } catch (_) {}
+    } catch (_) { }
 
     ws.mergeCells(4, 1, 4, 5);
     ws.getCell(4, 1).value = '   ខេត្តសៀមរាប';
@@ -18467,12 +18473,12 @@ class ScoreManagementApp {
       ws.getCell(curRow, i + 1).value = colLabel;
     });
     styleBox(curRow, 1, curRow, 10, {
-      font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+      font: { name: FONT_SIEMREAP, size: hdrFontSize, bold: true, color: TEXT_BLACK },
       alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
       fill: HEADER_FILL,
       border: THIN_BORDER
     });
-    ws.getRow(curRow).height = 24;
+    ws.getRow(curRow).height = hdrHeight;
     curRow++;
 
     // Data rows + blank rows
@@ -18480,12 +18486,12 @@ class ScoreManagementApp {
       r.forEach((val, i) => {
         const cell = ws.getCell(curRow, i + 1);
         cell.value = val ?? '';
-        cell.font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
+        cell.font = { name: FONT_SIEMREAP, size: bodyFontSize, color: TEXT_BLACK };
         const isCenter = (i === 0 || i === 2 || i === 3 || i === 9);
         cell.alignment = { horizontal: isCenter ? 'center' : 'left', vertical: 'middle', wrapText: i === 4 };
         cell.border = THIN_BORDER;
       });
-      ws.getRow(curRow).height = 20;
+      ws.getRow(curRow).height = rowHeight;
       curRow++;
     });
 
@@ -18496,46 +18502,46 @@ class ScoreManagementApp {
       try {
         const l = this.getKhmerLunarDate(f.signDate);
         if (l) lunarLine = l;
-      } catch (_) {}
+      } catch (_) { }
       const sol = this.formatKhmerDocSolarDate(f.signDate, 'សៀមរាប');
       if (sol) solarLine = sol;
     }
 
     ws.mergeCells(curRow, 6, curRow, 10);
     ws.getCell(curRow, 6).value = lunarLine;
-    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
-    ws.getRow(curRow).height = 20;
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: footerFontSize, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = rowHeight;
     curRow++;
 
     ws.mergeCells(curRow, 1, curRow, 3);
     ws.getCell(curRow, 1).value = 'បានឃើញ និងឯកភាព';
-    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_SIEMREAP, size: footerBoldSize, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
 
     ws.mergeCells(curRow, 6, curRow, 10);
     ws.getCell(curRow, 6).value = solarLine;
-    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
-    ws.getRow(curRow).height = 20;
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: footerFontSize, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = rowHeight;
     curRow++;
 
     ws.mergeCells(curRow, 1, curRow, 3);
     ws.getCell(curRow, 1).value = 'នាយកសាលា';
-    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_MUOL, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_MUOL, size: footerBoldSize, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
 
     ws.mergeCells(curRow, 6, curRow, 10);
     ws.getCell(curRow, 6).value = 'អ្នកធ្វើតារាង';
-    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
-    ws.getRow(curRow).height = 21;
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: footerBoldSize, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = rowHeight + 1;
     curRow += 2;
 
     ws.mergeCells(curRow, 3, curRow, 7);
     ws.getCell(curRow, 3).value = 'បានឃើញនិងឯកភាព';
-    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
-    ws.getRow(curRow).height = 20;
+    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_SIEMREAP, size: footerBoldSize, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = rowHeight;
     curRow++;
 
     ws.mergeCells(curRow, 3, curRow, 7);
     ws.getCell(curRow, 3).value = 'ប្រធានមន្ទីរអប់រំ យុវជន និងកីឡាខេត្ត';
-    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_MUOL, size: customFontSize || 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
     ws.getRow(curRow).height = 22;
   }
 
@@ -18667,12 +18673,12 @@ class ScoreManagementApp {
           ${data.rows.map(r => `
             <tr>
               ${r.map((val, idx) => {
-                const isMiss = val === '(មិនទាន់មាន)';
-                const isCenter = (idx === 0 || idx === 1 || idx === 3 || idx === 4 || idx === 5);
-                const nowrap = (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 4 || idx === 5 || idx === 7 || idx === 8) ? 'white-space: nowrap;' : '';
-                const missStyle = isMiss ? 'color: #dc2626; font-weight: 700; background: #fef2f2;' : (idx === 9 ? 'color: #b91c1c; font-weight: 600;' : '');
-                return `<td style="text-align: ${isCenter ? 'center' : 'left'}; padding: 3px 5px; ${nowrap} ${missStyle}">${esc(val)}</td>`;
-              }).join('')}
+      const isMiss = val === '(មិនទាន់មាន)';
+      const isCenter = (idx === 0 || idx === 1 || idx === 3 || idx === 4 || idx === 5);
+      const nowrap = (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 4 || idx === 5 || idx === 7 || idx === 8) ? 'white-space: nowrap;' : '';
+      const missStyle = isMiss ? 'color: #dc2626; font-weight: 700; background: #fef2f2;' : (idx === 9 ? 'color: #b91c1c; font-weight: 600;' : '');
+      return `<td style="text-align: ${isCenter ? 'center' : 'left'}; padding: 3px 5px; ${nowrap} ${missStyle}">${esc(val)}</td>`;
+    }).join('')}
             </tr>`).join('')}
         </tbody>
       </table>`;
@@ -18687,6 +18693,14 @@ class ScoreManagementApp {
     const ws = wb.addWorksheet('ខ្វះឈ្មោះឪពុកម្ដាយ');
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const THIN_BORDER = {
       top: { style: 'thin', color: { argb: 'FF000000' } },
       left: { style: 'thin', color: { argb: 'FF000000' } },
@@ -20899,6 +20913,14 @@ class ScoreManagementApp {
   populateClassMgmtDiagramWorksheets(wb, data, dividerImgId, sanitizeSheetName, usedNames, prefixCls = '') {
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const hm = data.homeroomMeta || {};
     const mgmt = data.mgmtData || {};
     const f = data.filters || {};
@@ -21103,6 +21125,14 @@ class ScoreManagementApp {
   populateHomeroomDiagramWorksheet(wb, ws, data, dividerImgId = null) {
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const TEXT_BLACK = { argb: 'FF000000' };
     const MED_SIDE = { style: 'medium', color: { argb: 'FF000000' } };
     const THIN_SIDE = { style: 'thin', color: { argb: 'FF000000' } };
@@ -21463,6 +21493,14 @@ class ScoreManagementApp {
   populateHomeroomCommitteeWorksheet(wb, ws, data, dividerImgId = null) {
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const THIN_BORDER = {
       top: { style: 'thin', color: { argb: 'FF000000' } },
       left: { style: 'thin', color: { argb: 'FF000000' } },
@@ -21838,6 +21876,13 @@ class ScoreManagementApp {
 
     const totalCols = data.columns.length;
     const isG7 = !!data.isGrade7;
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const tblFontSize = customFontSize || 8.5;
+    const ftrFontSize = customFontSize || 10;
+    const ftrDateSize = customFontSize || 9.5;
+    const ftrBoldSize = customFontSize || 10.5;
+    const dataRowHeight = customFontSize >= 11 ? 22 : 19;
+    const wMult = customFontSize >= 11 ? 1.3 : 1.15;
     const yearKh = this.toKhmerNum(this.activeYear || '2026-2027');
 
     // Exact content-fit column widths matching Preview proportions
@@ -21848,7 +21893,7 @@ class ScoreManagementApp {
         const len = String(r[idx] ?? '').trim().length;
         if (len > maxLen) maxLen = len;
       });
-      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * 1.15 + 3)));
+      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * wMult + 3)));
     };
     let colWidths;
     if (data.isGrade10_12) {
@@ -22016,7 +22061,7 @@ class ScoreManagementApp {
           ws.mergeCells(9, h.col, 10, h.col);
           ws.getCell(9, h.col).value = h.text;
           styleBox(9, h.col, 10, h.col, {
-            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            font: { name: FONT_SIEMREAP, size: tblFontSize, bold: true, color: TEXT_BLACK },
             alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
             fill: HEADER_FILL,
             border: THIN_BORDER
@@ -22026,7 +22071,7 @@ class ScoreManagementApp {
         ws.mergeCells(9, 7, 9, 10);
         ws.getCell(9, 7).value = 'សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ';
         styleBox(9, 7, 9, 10, {
-          font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+          font: { name: FONT_SIEMREAP, size: tblFontSize, bold: true, color: TEXT_BLACK },
           alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
           fill: HEADER_FILL,
           border: THIN_BORDER
@@ -22036,26 +22081,26 @@ class ScoreManagementApp {
           const cIdx = 7 + idx;
           ws.getCell(10, cIdx).value = subLabel;
           styleBox(10, cIdx, 10, cIdx, {
-            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            font: { name: FONT_SIEMREAP, size: tblFontSize, bold: true, color: TEXT_BLACK },
             alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
             fill: HEADER_FILL,
             border: THIN_BORDER
           });
         });
-        ws.getRow(9).height = 20;
-        ws.getRow(10).height = 20;
+        ws.getRow(9).height = customFontSize >= 11 ? 23 : 20;
+        ws.getRow(10).height = customFontSize >= 11 ? 23 : 20;
         curRow = 11;
       } else {
         data.columns.forEach((colLabel, i) => {
           ws.getCell(9, i + 1).value = colLabel;
           styleBox(9, i + 1, 9, i + 1, {
-            font: { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK },
+            font: { name: FONT_SIEMREAP, size: tblFontSize, bold: true, color: TEXT_BLACK },
             alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
             fill: HEADER_FILL,
             border: THIN_BORDER
           });
         });
-        ws.getRow(9).height = 24;
+        ws.getRow(9).height = customFontSize >= 11 ? 26 : 24;
         curRow = 10;
       }
 
@@ -22066,11 +22111,11 @@ class ScoreManagementApp {
           const isLeftAlign = colName.includes('គោត្តនាម') || colName.includes('អាសយដ្ឋាន') || colName.includes('អាណាព្យាបាល') || colName.includes('មកពីសាលា') || colName.includes('ផ្ទេរមកពី') || colName.includes('ម.ប្រឡង');
           const cell = ws.getCell(curRow, i + 1);
           cell.value = val ?? '';
-          cell.font = { name: FONT_SIEMREAP, size: 8.5, color: TEXT_BLACK };
+          cell.font = { name: FONT_SIEMREAP, size: tblFontSize, color: TEXT_BLACK };
           cell.alignment = { horizontal: isLeftAlign ? 'left' : 'center', vertical: 'middle' };
           cell.border = THIN_BORDER;
         });
-        ws.getRow(curRow).height = 19;
+        ws.getRow(curRow).height = dataRowHeight;
         curRow++;
       });
 
@@ -22086,57 +22131,57 @@ class ScoreManagementApp {
       ws.mergeCells(curRow, 1, curRow, Math.min(totalCols, 6));
       ws.getCell(curRow, 1).value = stopLineText;
       styleBox(curRow, 1, curRow, Math.min(totalCols, 6), {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrFontSize, color: TEXT_BLACK },
         alignment: { horizontal: 'left', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 20;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       const signRightStart = Math.max(rightStart, totalCols - 3);
       ws.mergeCells(curRow, signRightStart, curRow, totalCols);
       ws.getCell(curRow, signRightStart).value = dateStr;
       styleBox(curRow, signRightStart, curRow, totalCols, {
-        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrDateSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 19;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       ws.mergeCells(curRow, signRightStart, curRow, totalCols);
       ws.getCell(curRow, signRightStart).value = g7.signerRight || 'គ្រូបន្ទុកថ្នាក់';
       styleBox(curRow, signRightStart, curRow, totalCols, {
-        font: { name: FONT_SIEMREAP, size: 10.5, bold: true, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrBoldSize, bold: true, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 20;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow += 3; // 2 blank spacer lines
 
       const signLeftEnd = Math.min(4, leftEnd);
       ws.mergeCells(curRow, 1, curRow, signLeftEnd);
       ws.getCell(curRow, 1).value = 'បានឃើញ និង ឯកភាព';
       styleBox(curRow, 1, curRow, signLeftEnd, {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrFontSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 19;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       ws.mergeCells(curRow, 1, curRow, signLeftEnd);
       ws.getCell(curRow, 1).value = dateStr;
       styleBox(curRow, 1, curRow, signLeftEnd, {
-        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrDateSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 19;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       ws.mergeCells(curRow, 1, curRow, signLeftEnd);
       ws.getCell(curRow, 1).value = 'នាយកសាលា';
       styleBox(curRow, 1, curRow, signLeftEnd, {
-        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        font: { name: FONT_MUOL, size: ftrBoldSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 21;
+      ws.getRow(curRow).height = dataRowHeight + 1;
       curRow += 3; // 2 blank spacer lines
 
       const deptStart = totalCols >= 10 ? 4 : 3;
@@ -22144,38 +22189,38 @@ class ScoreManagementApp {
       ws.mergeCells(curRow, deptStart, curRow, deptEnd);
       ws.getCell(curRow, deptStart).value = 'បានឃើញ និងឯកភាព';
       styleBox(curRow, deptStart, curRow, deptEnd, {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrFontSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 19;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       ws.mergeCells(curRow, deptStart, curRow, deptEnd);
       ws.getCell(curRow, deptStart).value = dateStr;
       styleBox(curRow, deptStart, curRow, deptEnd, {
-        font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+        font: { name: FONT_SIEMREAP, size: ftrDateSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 19;
+      ws.getRow(curRow).height = dataRowHeight;
       curRow++;
 
       ws.mergeCells(curRow, deptStart, curRow, deptEnd);
       ws.getCell(curRow, deptStart).value = 'ជ.ប្រធានមន្ទីរអប់រំយុវជន និងកីឡា';
       styleBox(curRow, deptStart, curRow, deptEnd, {
-        font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK },
+        font: { name: FONT_MUOL, size: ftrBoldSize, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.getRow(curRow).height = 21;
+      ws.getRow(curRow).height = dataRowHeight + 1;
       if (Array.isArray(g7.noteLines) && g7.noteLines.length > 0) {
         curRow += 2;
         g7.noteLines.forEach(line => {
           ws.mergeCells(curRow, 1, curRow, totalCols);
           ws.getCell(curRow, 1).value = line;
           styleBox(curRow, 1, curRow, totalCols, {
-            font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+            font: { name: FONT_SIEMREAP, size: ftrDateSize, color: TEXT_BLACK },
             alignment: { horizontal: 'left', vertical: 'middle' }
           });
-          ws.getRow(curRow).height = 19;
+          ws.getRow(curRow).height = dataRowHeight;
           curRow++;
         });
       }
@@ -22906,7 +22951,6 @@ class ScoreManagementApp {
   // VIEW 1: Student Information Table
   // ==========================================================================
   renderStudentTable() {
-    const renderToken = (this._studentRenderToken = (this._studentRenderToken || 0) + 1);
     const filtered = this.getFilteredStudents();
     this.studentTableBody.innerHTML = '';
 
@@ -22922,7 +22966,8 @@ class ScoreManagementApp {
       return;
     }
 
-    const buildRow = (stu, index) => {
+    const fragment = document.createDocumentFragment();
+    filtered.forEach((stu, index) => {
       const tr = document.createElement('tr');
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
 
@@ -22953,7 +22998,8 @@ class ScoreManagementApp {
             </button>
           </td>
         `;
-        return tr;
+        fragment.appendChild(tr);
+        return;
       }
 
       const initials = (stu.khmerName || '').split(' ').map(w => w[0]).join('').slice(0, 2);
@@ -23023,27 +23069,9 @@ class ScoreManagementApp {
           </button>
         </td>
       `;
-      return tr;
-    };
-
-    const CHUNK = 80;
-    const appendChunk = (startIdx) => {
-      if (this._studentRenderToken !== renderToken) return;
-      const endIdx = Math.min(startIdx + CHUNK, filtered.length);
-      const fragment = document.createDocumentFragment();
-      for (let i = startIdx; i < endIdx; i++) {
-        fragment.appendChild(buildRow(filtered[i], i));
-      }
-      this.studentTableBody.appendChild(fragment);
-      if (endIdx < filtered.length) {
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(() => appendChunk(endIdx));
-        } else {
-          setTimeout(() => appendChunk(endIdx), 0);
-        }
-      }
-    };
-    appendChunk(0);
+      fragment.appendChild(tr);
+    });
+    this.studentTableBody.appendChild(fragment);
   }
 
   recomputeCompetitionRanks(items) {
@@ -27902,6 +27930,14 @@ class ScoreManagementApp {
   populatePeriodScoresWorksheet(ws, sheetResults, activeSubjects, period, isGrade789, scopeLabel, periodTitle, isClassSheet = false) {
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const customFontSize = Number(data.excelFontSize) || 0;
+    const hdrFontSize = customFontSize || 9.5;
+    const bodyFontSize = customFontSize || 9;
+    const footerFontSize = customFontSize || 9.5;
+    const footerBoldSize = customFontSize || 10;
+    const rowHeight = customFontSize >= 11 ? 23 : 20;
+    const hdrHeight = customFontSize >= 11 ? 26 : 24;
+    const wMult = customFontSize >= 11 ? 1.25 : 1.1;
     const TEXT_BLACK = { argb: 'FF000000' };
     const THIN_BORDER = {
       top: { style: 'thin', color: { argb: 'FF000000' } },
@@ -38893,7 +38929,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       window.addEventListener('online', () => {
         if (this._wasOfflineForSync) {
           this._wasOfflineForSync = false;
-          this.syncScoresWithSupabase({ silent: true }).catch(() => {});
+          this.syncScoresWithSupabase({ silent: true }).catch(() => { });
         }
       });
       window.addEventListener('offline', () => {
@@ -38951,7 +38987,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         try {
           localCloudEpoch = localStorage.getItem('sms_cloud_sync_epoch') || '';
           lastPushedRestoreEpoch = localStorage.getItem('sms_last_pushed_restore_epoch') || '';
-        } catch (_) {}
+        } catch (_) { }
 
         let pulledCount = 0;
 
@@ -38973,12 +39009,12 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           try {
             localStorage.setItem('sms_last_pushed_restore_epoch', this._restoreEpoch);
             localStorage.setItem('sms_cloud_sync_epoch', this._restoreEpoch);
-          } catch (_) {}
+          } catch (_) { }
           pulledCount = await this.pullFromSupabase({ silent: true });
         } else if (remoteEpoch && remoteEpoch !== localCloudEpoch && isStartup) {
           // Priority 2: Another device pushed an authoritative cloud epoch -> replace cleanly from Cloud
           pulledCount = await this.pullFromSupabase({ silent: true, replaceLocalFromCloud: true });
-          try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) {}
+          try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) { }
         } else {
           // Standard bidirectional sync: push local edits first, then pull remote updates
           const pushedOk = await this.pushToSupabase({ silent: true });
@@ -38991,7 +39027,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           }
           pulledCount = await this.pullFromSupabase({ silent: true });
           if (remoteEpoch) {
-            try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) {}
+            try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) { }
           }
         }
 
