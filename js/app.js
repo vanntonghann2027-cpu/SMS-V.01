@@ -15415,7 +15415,7 @@ class ScoreManagementApp {
             s.khmerName,
             s.gender === 'ស្រី' ? 'ស' : 'ប',
             this.formatReportDob(s.dob),
-            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
+            this.resolveStudentFromClass(s, repeatVal),
             repeatVal,
             s.diplomaSession || s.examSession || '',
             s.diplomaCenter || s.examCenter || '',
@@ -15434,7 +15434,7 @@ class ScoreManagementApp {
             s.khmerName,
             s.gender === 'ស្រី' ? 'ស' : 'ប',
             this.formatReportDob(s.dob),
-            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
+            this.resolveStudentFromClass(s, repeatVal),
             repeatVal,
             this.formatShortPrimarySchoolName(s.transferFrom || ''),
             ''
@@ -15451,7 +15451,7 @@ class ScoreManagementApp {
             s.khmerName,
             s.gender === 'ស្រី' ? 'ស' : 'ប',
             this.formatReportDob(s.dob),
-            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
+            this.resolveStudentFromClass(s, repeatVal),
             g7School.fromSchool,
             repeatVal,
             g7School.transferFrom,
@@ -15478,6 +15478,23 @@ class ScoreManagementApp {
       data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
     }
     return data;
+  }
+
+  resolveStudentFromClass(student, explicitRepeatVal = null) {
+    const repeatVal = explicitRepeatVal !== null
+      ? String(explicitRepeatVal || '').trim()
+      : String((student && (student.repeatGrade || student.repeatedGrade)) || '').trim();
+    if (repeatVal) return '';
+    const explicitFrom = String((student && student.fromClass) || '').trim();
+    if (explicitFrom) return explicitFrom;
+    const fallbackOld = String((student && student.oldClass) || '').trim();
+    if (!fallbackOld) return '';
+    // Do NOT fall back to intra-year oldClass when it belongs to the same grade level (e.g. 8B -> 8A)
+    const curCls = String((student && (student.class || student.newClass)) || '').trim();
+    const curG = (curCls.match(/^(\d+)/) || [])[1] || '';
+    const oldG = (fallbackOld.match(/^(\d+)/) || [])[1] || '';
+    if (curG && oldG && curG === oldG) return '';
+    return fallbackOld;
   }
 
   formatShortPrimarySchoolName(name) {
@@ -26381,7 +26398,7 @@ class ScoreManagementApp {
             if (/^(ថ្នាក់ទី\s*)?(7|8|9|10|[៧៨៩]|១០)/i.test(stu.class || '')) return 'ទូទៅ';
             return stu.classType || 'ទូទៅ';
           }
-          if (col.key === 'fromClass') return repeatVal ? '' : (stu.fromClass || stu.oldClass || '');
+          if (col.key === 'fromClass') return this.resolveStudentFromClass(stu, repeatVal);
           if (col.key === 'repeatGrade') return repeatVal;
           if (g7School && col.key === 'primarySchool') return g7School.fromSchool;
           if (g7School && col.key === 'transferFrom') return g7School.transferFrom;
