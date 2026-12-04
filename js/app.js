@@ -15421,7 +15421,7 @@ class ScoreManagementApp {
             s.diplomaCenter || s.examCenter || '',
             s.diplomaRoom || s.room || '',
             s.diplomaDesk || s.desk || s.seatNo || '',
-            s.note || ''
+            ''
           ];
         });
         appendBlankRows(11);
@@ -15437,7 +15437,7 @@ class ScoreManagementApp {
             repeatVal ? '' : (s.fromClass || s.oldClass || ''),
             repeatVal,
             this.formatShortPrimarySchoolName(s.transferFrom || ''),
-            s.note || ''
+            ''
           ];
         });
         appendBlankRows(8);
@@ -15455,7 +15455,7 @@ class ScoreManagementApp {
             g7School.fromSchool,
             repeatVal,
             g7School.transferFrom,
-            s.note || ''
+            ''
           ];
         });
         appendBlankRows(9);
