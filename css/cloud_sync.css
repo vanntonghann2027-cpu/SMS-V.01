@@ -401,3 +401,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Disabled grade-mismatched report format radio options */
+.report-radio.disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+  user-select: none;
+}
+
+.report-radio.disabled input[type="radio"],
+.report-radio.disabled span {
+  cursor: not-allowed;
+}

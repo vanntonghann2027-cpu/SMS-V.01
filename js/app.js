@@ -8186,9 +8186,9 @@ class ScoreManagementApp {
               { v: 'basic', label: 'ព័ត៌មានមូលដ្ឋានរបស់សិស្ស', hint: '(រួមបញ្ចូលតែព័ត៌មានមូលដ្ឋាន)' },
               { v: 'detail', label: 'ព័ត៌មានលម្អិតរបស់សិស្ស', hint: '(ដូចជាព័ត៌មានអាណាព្យាបាល ទូរស័ព្ទ អាសយដ្ឋាន...)' },
               { v: 'extra', label: 'បញ្ជីសិស្សដែលមានព័ត៌មានលម្អិតបន្ថែម', hint: '(ដូចជាថ្នាក់ចាស់ ថ្នាក់ថ្មី ប្រភេទថ្នាក់...)' },
-              { v: 'grade7', label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី៧', hint: '(ទម្រង់ផ្លូវការ៖ ឡើងពីថ្នាក់ មកពីសាលា ត្រួតថ្នាក់ទី ផ្ទេរមកពី...)' },
-              { v: 'grade8_9', label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី៨ និង ទី៩', hint: '(ទម្រង់ផ្លូវការ៖ ឡើងពីថ្នាក់ទី ត្រួតថ្នាក់ទី ផ្ទេរមកពី ផ្សេងៗ)' },
-              { v: 'grade10_12', label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី១០ ទី១១ និង ១២', hint: '(ទម្រង់ផ្លូវការ៖ សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ សម័យប្រឡង ម.ប្រឡង បន្ទប់ លេខតុ...)' }
+              { v: 'grade7', allowedGrades: ['grade_7'], label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី៧', hint: '(ទម្រង់ផ្លូវការ៖ ឡើងពីថ្នាក់ មកពីសាលា ត្រួតថ្នាក់ទី ផ្ទេរមកពី...)' },
+              { v: 'grade8_9', allowedGrades: ['grade_8', 'grade_9'], label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី៨ និង ទី៩', hint: '(ទម្រង់ផ្លូវការ៖ ឡើងពីថ្នាក់ទី ត្រួតថ្នាក់ទី ផ្ទេរមកពី ផ្សេងៗ)' },
+              { v: 'grade10_12', allowedGrades: ['grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'], label: 'គំរូបញ្ជីឈ្មោះសិស្សសម្រាប់ថ្នាក់ទី១០ ទី១១ និង ១២', hint: '(ទម្រង់ផ្លូវការ៖ សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ សម័យប្រឡង ម.ប្រឡង បន្ទប់ លេខតុ...)' }
             ]
           },
           { key: 'age_stats', label: 'ស្ថិតិតាមអាយុរបស់សិស្ស', options: byGroup },
@@ -8869,7 +8869,7 @@ class ScoreManagementApp {
       gradeSel.addEventListener('change', () => {
         this.populateReportClassSelect();
         this.hideReportPreview();
-        if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance')) {
+        if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance' || this.reportState.itemKey === 'student_list')) {
           this.renderReportsView();
         }
       });
@@ -9131,32 +9131,54 @@ class ScoreManagementApp {
     if (titleEl) titleEl.textContent = item.label;
 
     if (!isStudy && genericOptsRow && item.options) {
+      const selectedGradeKey = gradeSel ? gradeSel.value : 'ALL';
+      const isOptAllowed = (opt) => !Array.isArray(opt.allowedGrades) || opt.allowedGrades.length === 0 || opt.allowedGrades.includes(selectedGradeKey);
+
+      // If currently selected option does not match selectedGradeKey, auto-switch to matching grade option or first enabled option
+      const currentOptObj = item.options.find(o => o.v === this.reportState.option);
+      if (!currentOptObj || !isOptAllowed(currentOptObj)) {
+        const matchingGradeSpecific = (currentOptObj && Array.isArray(currentOptObj.allowedGrades))
+          ? item.options.find(o => Array.isArray(o.allowedGrades) && isOptAllowed(o))
+          : null;
+        const fallbackOpt = matchingGradeSpecific || item.options.find(o => isOptAllowed(o)) || item.options[0];
+        if (fallbackOpt) this.reportState.option = fallbackOpt.v;
+      }
+
       genericOptsRow.innerHTML = '';
       item.options.forEach(opt => {
-        const isChecked = opt.v === this.reportState.option;
+        const isDisabled = !isOptAllowed(opt);
+        const isChecked = !isDisabled && opt.v === this.reportState.option;
         const label = document.createElement('label');
-        label.className = 'report-radio' + (isChecked ? ' active' : '');
+        label.className = 'report-radio' + (isChecked ? ' active' : '') + (isDisabled ? ' disabled' : '');
+        label.setAttribute('aria-disabled', isDisabled ? 'true' : 'false');
+        if (isDisabled) {
+          label.title = 'ទម្រង់នេះមិនអនុវត្តសម្រាប់កម្រិតថ្នាក់ដែលបានជ្រើសទេ';
+        }
         label.innerHTML = `
-          <input type="radio" name="reportOption" value="${opt.v}" ${isChecked ? 'checked' : ''}>
+          <input type="radio" name="reportOption" value="${opt.v}" ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''}>
           <span>${opt.label}${opt.hint ? `<small>${opt.hint}</small>` : ''}</span>
         `;
-        label.querySelector('input').addEventListener('change', () => {
-          this.reportState.option = opt.v;
-          genericOptsRow.querySelectorAll('.report-radio').forEach(r => r.classList.remove('active'));
-          label.classList.add('active');
-          if (isAttendance) {
-            const attModeSel = document.getElementById('attPrintModeSelect');
-            if (attModeSel && attModeSel.value !== opt.v) attModeSel.value = opt.v;
-          }
-          if (isHomeroom || isAttendance) {
-            const pCard = document.getElementById('reportPreviewCard');
-            if (pCard && pCard.style.display !== 'none') {
-              this.previewReport({ scroll: false });
-              return;
+        const radioInput = label.querySelector('input');
+        if (radioInput) {
+          radioInput.addEventListener('change', () => {
+            if (isDisabled) return;
+            this.reportState.option = opt.v;
+            genericOptsRow.querySelectorAll('.report-radio').forEach(r => r.classList.remove('active'));
+            label.classList.add('active');
+            if (isAttendance) {
+              const attModeSel = document.getElementById('attPrintModeSelect');
+              if (attModeSel && attModeSel.value !== opt.v) attModeSel.value = opt.v;
             }
-          }
-          this.hideReportPreview();
-        });
+            if (isHomeroom || isAttendance) {
+              const pCard = document.getElementById('reportPreviewCard');
+              if (pCard && pCard.style.display !== 'none') {
+                this.previewReport({ scroll: false });
+                return;
+              }
+            }
+            this.hideReportPreview();
+          });
+        }
         genericOptsRow.appendChild(label);
       });
     }

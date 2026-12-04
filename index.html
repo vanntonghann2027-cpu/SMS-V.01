@@ -29,7 +29,7 @@
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/style.css">
   <!-- Cloud & SQLite Live Sync Status UI -->
-  <link rel="stylesheet" href="css/cloud_sync.css?v=20261203_2">
+  <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_1">
 </head>
 
 <body>
@@ -148,8 +148,10 @@
           <div class="nav-section">
             <ul class="nav-menu">
               <li class="nav-group open" id="navTeacherGroup">
-                <button type="button" class="nav-item nav-group-toggle" id="navTeacherGroupToggle" aria-expanded="true" aria-controls="navTeacherSubmenu">
-                  <svg class="nav-custom-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <button type="button" class="nav-item nav-group-toggle" id="navTeacherGroupToggle" aria-expanded="true"
+                  aria-controls="navTeacherSubmenu">
+                  <svg class="nav-custom-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="2" y="3" width="13" height="8.5" rx="1.5"></rect>
                     <circle cx="18.2" cy="7.2" r="2.1"></circle>
                     <path d="M14.8 14.5c0-1.9 1.5-3.2 3.4-3.2s3.3 1.3 3.3 3.2V20h-6.7v-5.5Z"></path>
@@ -384,8 +386,7 @@
                   title="កំណត់ការភ្ជាប់ Supabase Cloud">
                   <i class="ri-cloud-line" aria-hidden="true"></i> <span>កំណត់ Cloud</span>
                 </button>
-                <button type="button" class="sms-btn-mini" id="btnSidebarBackupSqlite"
-                  title="ទាញយកឯកសារ SQLite (.db)">
+                <button type="button" class="sms-btn-mini" id="btnSidebarBackupSqlite" title="ទាញយកឯកសារ SQLite (.db)">
                   <i class="ri-database-2-line" aria-hidden="true"></i> <span>SQLite</span>
                 </button>
               </div>
@@ -463,7 +464,8 @@
                   style="border-color: #fca5a5; color: #dc2626;"
                   title="មើលបញ្ជីសិស្សដែលបានលុប ឬផ្អាកការសិក្សា (អាចស្តារចូលរៀនវិញបាន)">
                   <i class="ri-delete-bin-line"></i> <span>សិស្សបានលុប</span>
-                  <span id="deletedStudentsBadge" class="badge" style="background: #ef4444; color: #ffffff; border-radius: 999px; padding: 1px 6px; font-size: 0.72rem; margin-left: 4px; font-weight: 700; display: none;">0</span>
+                  <span id="deletedStudentsBadge" class="badge"
+                    style="background: #ef4444; color: #ffffff; border-radius: 999px; padding: 1px 6px; font-size: 0.72rem; margin-left: 4px; font-weight: 700; display: none;">0</span>
                 </button>
               </div>
 
@@ -488,7 +490,8 @@
                   style="color: #7c3aed; border-color: #c4b5fd; background: #f5f3ff; font-weight: 700;">
                   <i class="ri-mic-line" style="color: #8b5cf6;"></i> <span>បញ្ចូលដោយសម្លេង</span>
                 </button>
-                <button id="btnExportPeriodExcel" onclick="if(window.app) window.app.exportPeriodScoresExcel();" class="btn btn-outline" title="នាំចេញតារាងពិន្ទុជាឯកសារ Excel (.xlsx)"
+                <button id="btnExportPeriodExcel" onclick="if(window.app) window.app.exportPeriodScoresExcel();"
+                  class="btn btn-outline" title="នាំចេញតារាងពិន្ទុជាឯកសារ Excel (.xlsx)"
                   style="color: #047857; border-color: #6ee7b7; background: #ecfdf5; font-weight: 700;">
                   <i class="ri-file-excel-2-line" style="color: #10b981;"></i> <span>នាំចេញជា Excel (.xlsx)</span>
                 </button>
@@ -759,8 +762,8 @@
               <span id="periodHelperText">សូមបញ្ចូលពិន្ទុតាមមុខវិជ្ជានីមួយៗ។ ប្រព័ន្ធនឹងគណនាពិន្ទុសរុប មធ្យមភាគ
                 ចំណាត់ថ្នាក់ និងនិទ្ទេសដោយស្វ័យប្រវត្តិ។</span>
             </div>
-            <button id="btnExportPeriodExcelQuick" onclick="if(window.app) window.app.exportPeriodScoresExcel();" class="btn btn-sm btn-outline"
-              title="នាំចេញតារាងពិន្ទុខែ/សម័យនេះជា Excel (.xlsx) ភ្លាមៗ"
+            <button id="btnExportPeriodExcelQuick" onclick="if(window.app) window.app.exportPeriodScoresExcel();"
+              class="btn btn-sm btn-outline" title="នាំចេញតារាងពិន្ទុខែ/សម័យនេះជា Excel (.xlsx) ភ្លាមៗ"
               style="color: #047857; border-color: #6ee7b7; background: #ffffff; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer; padding: 0.35rem 0.75rem; border-radius: 6px;">
               <i class="ri-file-excel-2-line" style="color: #10b981;"></i> <span>នាំចេញ Excel</span>
             </button>
@@ -969,17 +972,20 @@
                 </div>
 
                 <!-- Custom Library Data Entry & Settings Block -->
-                <div id="libraryReportOptionsBlock" class="library-options-block" style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <div id="libraryReportOptionsBlock" class="library-options-block"
+                  style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
                   <!-- Dynamic content rendered by JS for Librarian -->
                 </div>
 
                 <!-- Custom Homeroom Teacher Committees Block (គណៈកម្មាធិការសាខាថ្នាក់ & គណៈកម្មាធិការគ្រប់គ្រងថ្នាក់រៀន) -->
-                <div id="homeroomReportOptionsBlock" class="homeroom-options-block" style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <div id="homeroomReportOptionsBlock" class="homeroom-options-block"
+                  style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
                   <!-- Dynamic content rendered by JS for Homeroom Teacher Committees -->
                 </div>
 
                 <!-- Custom Monthly Attendance & Flag Ceremony Block (សម្រង់អវត្តមានសិស្ស និងវត្តមានគោរពទង់ជាតិ) -->
-                <div id="attendanceReportOptionsBlock" class="attendance-options-block" style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
+                <div id="attendanceReportOptionsBlock" class="attendance-options-block"
+                  style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
                   <!-- Dynamic content rendered by JS for Attendance Recording -->
                 </div>
 
@@ -1018,7 +1024,9 @@
                     PDF</button>
                   <button type="button" class="report-btn" id="btnReportExcel"><i class="ri-file-excel-2-line"></i>
                     នាំចេញ Excel</button>
-                  <button type="button" class="report-btn" id="btnReportWord" style="display: none; background: #1d4ed8; color: #fff; border-color: #1d4ed8;"><i class="ri-file-word-2-line"></i>
+                  <button type="button" class="report-btn" id="btnReportWord"
+                    style="display: none; background: #1d4ed8; color: #fff; border-color: #1d4ed8;"><i
+                      class="ri-file-word-2-line"></i>
                     នាំចេញ Word</button>
                 </div>
               </div>
@@ -1636,7 +1644,8 @@
                   </tbody>
                   <tfoot id="secretScoreInputTableFoot" style="display: none;">
                     <tr>
-                      <td colspan="6" style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
+                      <td colspan="6"
+                        style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
                         <button type="button" class="btn-exam-green btn-table-save-bottom" id="btnBottomSaveSecret">
                           <i class="ri-save-3-line"></i> រក្សាទុកពិន្ទុបន្ទប់នេះ (Save)
                         </button>
@@ -1645,7 +1654,8 @@
                   </tfoot>
                 </table>
               </div>
-              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveSecret" style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
+              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveSecret" style="display: none;"
+                title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
                 <i class="ri-save-3-fill"></i> <span>រក្សាទុក (Save)</span>
               </button>
             </div>
@@ -1821,8 +1831,10 @@
                   </tbody>
                   <tfoot id="voiceSecretScoreInputTableFoot" style="display: none;">
                     <tr>
-                      <td colspan="6" style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
-                        <button type="button" class="btn-exam-green btn-table-save-bottom" id="btnBottomSaveVoiceSecret">
+                      <td colspan="6"
+                        style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
+                        <button type="button" class="btn-exam-green btn-table-save-bottom"
+                          id="btnBottomSaveVoiceSecret">
                           <i class="ri-save-3-line"></i> រក្សាទុកពិន្ទុបន្ទប់នេះ (Save)
                         </button>
                       </td>
@@ -1830,7 +1842,8 @@
                   </tfoot>
                 </table>
               </div>
-              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveVoiceSecret" style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
+              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveVoiceSecret"
+                style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
                 <i class="ri-save-3-fill"></i> <span>រក្សាទុក (Save)</span>
               </button>
             </div>
@@ -2027,8 +2040,10 @@
                   </tbody>
                   <tfoot id="voiceNameSecretScoreInputTableFoot" style="display: none;">
                     <tr>
-                      <td colspan="6" style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
-                        <button type="button" class="btn-exam-green btn-table-save-bottom" id="btnBottomSaveVoiceNameSecret">
+                      <td colspan="6"
+                        style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
+                        <button type="button" class="btn-exam-green btn-table-save-bottom"
+                          id="btnBottomSaveVoiceNameSecret">
                           <i class="ri-save-3-line"></i> រក្សាទុកពិន្ទុបន្ទប់នេះ (Save)
                         </button>
                       </td>
@@ -2036,7 +2051,8 @@
                   </tfoot>
                 </table>
               </div>
-              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveVoiceNameSecret" style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
+              <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveVoiceNameSecret"
+                style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
                 <i class="ri-save-3-fill"></i> <span>រក្សាទុក (Save)</span>
               </button>
             </div>
@@ -2174,14 +2190,17 @@
                               ដើម្បីបញ្ចូលពិន្ទុជាមួយ Touchpad / សរសេរដៃ</div>
                             <div style="font-size: 0.88rem; color: #64748b; margin-top: 0.35rem;">
                               វាយអក្សរសម្ងាត់ក្នុងប្រអប់ខាងលើ រួចចុច <strong>Enter</strong> ឬចុចប៊ូតុង
-                              <strong>«ទាញយក»</strong>។</div>
+                              <strong>«ទាញយក»</strong>។
+                            </div>
                           </td>
                         </tr>
                       </tbody>
                       <tfoot id="touchpadSecretScoreInputTableFoot" style="display: none;">
                         <tr>
-                          <td colspan="6" style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
-                            <button type="button" class="btn-exam-green btn-table-save-bottom" id="btnBottomSaveTouchpadSecret">
+                          <td colspan="6"
+                            style="padding: 0.75rem 1.25rem; background: #f8fafc; border-top: 2px solid #cbd5e1; text-align: right;">
+                            <button type="button" class="btn-exam-green btn-table-save-bottom"
+                              id="btnBottomSaveTouchpadSecret">
                               <i class="ri-save-3-line"></i> រក្សាទុកពិន្ទុបន្ទប់នេះ (Save)
                             </button>
                           </td>
@@ -2189,7 +2208,8 @@
                       </tfoot>
                     </table>
                   </div>
-                  <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveTouchpadSecret" style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
+                  <button type="button" class="btn-floating-save-secret" id="btnFloatingSaveTouchpadSecret"
+                    style="display: none;" title="រក្សាទុកពិន្ទុបន្ទប់នេះ">
                     <i class="ri-save-3-fill"></i> <span>រក្សាទុក (Save)</span>
                   </button>
                 </div>
@@ -4313,7 +4333,8 @@
           </div>
           <div>មុខងារនេះអនុញ្ញាតឱ្យលោកគ្រូអ្នកគ្រូចម្លង ឬផ្ទេរពិន្ទុដែលបានបញ្ចូលរួចពីខែ/សម័យមួយ (ឧទាហរណ៍៖
             <strong>ប្រចាំឆមាសទី១</strong>) ទៅកាន់ខែ/សម័យមួយទៀត (ឧទាហរណ៍៖ <strong>តេស្តដើមឆ្នាំ</strong>)
-            ដោយស្វ័យប្រវត្តិ។</div>
+            ដោយស្វ័យប្រវត្តិ។
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-bottom: 1rem;">
@@ -4780,31 +4801,39 @@
             <span class="dropout-kpi-label">✅ រៀនជាក់ស្ដែង</span>
             <span class="dropout-kpi-value" id="kpiActiveStudyingCount">0</span>
           </div>
-          <button type="button" class="dropout-kpi-card kpi-start" data-dropout-period="START_YEAR" title="ចុចដើម្បីមើលសិស្សបោះបង់ដើមឆ្នាំ">
+          <button type="button" class="dropout-kpi-card kpi-start" data-dropout-period="START_YEAR"
+            title="ចុចដើម្បីមើលសិស្សបោះបង់ដើមឆ្នាំ">
             <span class="dropout-kpi-label">📦 ដើមឆ្នាំ (ធុងសំរាម)</span>
             <span class="dropout-kpi-value" id="kpiDropoutStartCount">0</span>
           </button>
-          <button type="button" class="dropout-kpi-card kpi-sem1" data-dropout-period="SEM1" title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី១">
+          <button type="button" class="dropout-kpi-card kpi-sem1" data-dropout-period="SEM1"
+            title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី១">
             <span class="dropout-kpi-label">📉 ឆមាសទី១</span>
             <span class="dropout-kpi-value" id="kpiDropoutSem1Count">0</span>
           </button>
-          <button type="button" class="dropout-kpi-card kpi-sem2" data-dropout-period="SEM2" title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី២">
+          <button type="button" class="dropout-kpi-card kpi-sem2" data-dropout-period="SEM2"
+            title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី២">
             <span class="dropout-kpi-label">📉 ឆមាសទី២</span>
             <span class="dropout-kpi-value" id="kpiDropoutSem2Count">0</span>
           </button>
-          <button type="button" class="dropout-kpi-card kpi-end" data-dropout-period="END_YEAR" title="ចុចដើម្បីមើលសិស្សបោះបង់ចុងឆ្នាំ">
+          <button type="button" class="dropout-kpi-card kpi-end" data-dropout-period="END_YEAR"
+            title="ចុចដើម្បីមើលសិស្សបោះបង់ចុងឆ្នាំ">
             <span class="dropout-kpi-label">📉 ចុងឆ្នាំ</span>
             <span class="dropout-kpi-value" id="kpiDropoutEndCount">0</span>
           </button>
         </div>
 
-        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.7rem 1rem; margin-bottom: 0.85rem; color: #991b1b; font-size: 0.85rem; line-height: 1.5;">
+        <div
+          style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 0.7rem 1rem; margin-bottom: 0.85rem; color: #991b1b; font-size: 0.85rem; line-height: 1.5;">
           <i class="ri-information-line" style="font-weight: 700; margin-right: 4px;"></i>
-          <strong>ព័ត៌មានជំនួយ៖</strong> សិស្សបោះបង់ដើមឆ្នាំ និងសិស្សដកចេញតាមដំណាក់កាល (ឆមាសទី១, ឆមាសទី២, ចុងឆ្នាំ) ត្រូវបានរក្សាទុកនៅទីនេះដោយសុវត្ថិភាព រួមទាំងប្រវត្តិពិន្ទុពីមុន។ អាចប្ដូរដំណាក់កាល ឬចុច <strong>«ស្តារចូលរៀនវិញ»</strong> បានគ្រប់ពេល។
+          <strong>ព័ត៌មានជំនួយ៖</strong> សិស្សបោះបង់ដើមឆ្នាំ និងសិស្សដកចេញតាមដំណាក់កាល (ឆមាសទី១, ឆមាសទី២, ចុងឆ្នាំ)
+          ត្រូវបានរក្សាទុកនៅទីនេះដោយសុវត្ថិភាព រួមទាំងប្រវត្តិពិន្ទុពីមុន។ អាចប្ដូរដំណាក់កាល ឬចុច
+          <strong>«ស្តារចូលរៀនវិញ»</strong> បានគ្រប់ពេល។
         </div>
 
         <!-- 4-Period Filter Tabs -->
-        <div class="dropout-period-tabs" id="deletedPeriodFilterBar" role="tablist" aria-label="ច្រោះតាមដំណាក់កាលបោះបង់">
+        <div class="dropout-period-tabs" id="deletedPeriodFilterBar" role="tablist"
+          aria-label="ច្រោះតាមដំណាក់កាលបោះបង់">
           <button type="button" class="dropout-period-tab active" data-period-filter="ALL">ទាំងអស់</button>
           <button type="button" class="dropout-period-tab" data-period-filter="START_YEAR">📦 ដើមឆ្នាំ</button>
           <button type="button" class="dropout-period-tab" data-period-filter="SEM1">📉 ឆមាសទី១</button>
@@ -4812,24 +4841,29 @@
           <button type="button" class="dropout-period-tab" data-period-filter="END_YEAR">📉 ចុងឆ្នាំ</button>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+        <div
+          style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
           <div style="display: flex; gap: 0.5rem; align-items: center; flex: 1; min-width: 260px;">
             <div style="position: relative; width: 100%;">
-              <i class="ri-search-line" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-              <input type="text" id="deletedStudentSearchInput" class="form-control" placeholder="ស្វែងរកតាមឈ្មោះ, អត្តលេខ, ថ្នាក់, មូលហេតុ..." style="padding-left: 32px; width: 100%;">
+              <i class="ri-search-line"
+                style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
+              <input type="text" id="deletedStudentSearchInput" class="form-control"
+                placeholder="ស្វែងរកតាមឈ្មោះ, អត្តលេខ, ថ្នាក់, មូលហេតុ..." style="padding-left: 32px; width: 100%;">
             </div>
           </div>
           <div style="display: flex; gap: 0.6rem; align-items: center;">
             <span id="deletedStudentsTotalCount" style="font-size: 0.88rem; color: #64748b; font-weight: 600;">
               សរុប៖ 0 នាក់
             </span>
-            <button type="button" class="btn btn-outline" id="btnEmptyDeletedStudents" style="border-color: #fca5a5; color: #b91c1c; font-size: 0.82rem; padding: 0.35rem 0.75rem;">
+            <button type="button" class="btn btn-outline" id="btnEmptyDeletedStudents"
+              style="border-color: #fca5a5; color: #b91c1c; font-size: 0.82rem; padding: 0.35rem 0.75rem;">
               <i class="ri-delete-bin-7-line"></i> សម្អាតទាំងអស់
             </button>
           </div>
         </div>
 
-        <div class="data-table-container" style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
+        <div class="data-table-container"
+          style="max-height: 400px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 8px;">
           <table class="modern-table" style="font-size: 0.85rem; width: 100%;">
             <thead>
               <tr style="background: #f8fafc;">
@@ -4863,7 +4897,8 @@
         <h3 style="color: #ffffff; display: flex; align-items: center; gap: 0.45rem; margin: 0;">
           <i class="ri-user-unfollow-line"></i> កំណត់សិស្សបោះបង់ / ដកចេញពីបញ្ជី
         </h3>
-        <button type="button" class="btn-close" id="btnCloseStudentDropoutModal" style="color: #ffffff;">&times;</button>
+        <button type="button" class="btn-close" id="btnCloseStudentDropoutModal"
+          style="color: #ffffff;">&times;</button>
       </div>
       <div class="modal-body" style="padding: 1.2rem;">
         <input type="hidden" id="dropoutTargetStudentId">
@@ -5561,7 +5596,8 @@
             <button type="button" class="btn btn-sm btn-outline" id="btnClearTeacherPhoto" style="display: none;">
               <i class="ri-delete-bin-line" aria-hidden="true"></i> ដករូបថត
             </button>
-            <span class="tm-field-hint" id="tmPhotoHint">ទំហំរូបថតនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិសម្រាប់រក្សាទុកក្នុង SQLite។</span>
+            <span class="tm-field-hint" id="tmPhotoHint">ទំហំរូបថតនឹងត្រូវបង្រួមដោយស្វ័យប្រវត្តិសម្រាប់រក្សាទុកក្នុង
+              SQLite។</span>
           </div>
         </div>
 
@@ -5578,7 +5614,8 @@
 
           <div class="tm-field tm-col-span-2">
             <label for="tmTeacherNameInput">គោត្តនាម និងនាម (ខ្មែរ) <span class="tm-req">*</span></label>
-            <input type="text" id="tmTeacherNameInput" name="khmerName" autocomplete="name" required maxlength="120" placeholder="ឧ. សុខ សំណាង">
+            <input type="text" id="tmTeacherNameInput" name="khmerName" autocomplete="name" required maxlength="120"
+              placeholder="ឧ. សុខ សំណាង">
           </div>
 
           <div class="tm-field tm-col-span-2">
@@ -5645,7 +5682,8 @@
 
           <div class="tm-field">
             <label for="tmTeacherFrameworkInput">ក្របខណ្ឌ / កាំប្រាក់</label>
-            <input type="text" id="tmTeacherFrameworkInput" name="framework" list="tmFrameworkList" placeholder="ឧ. ក.១.១ ឬ ខ.២.៣">
+            <input type="text" id="tmTeacherFrameworkInput" name="framework" list="tmFrameworkList"
+              placeholder="ឧ. ក.១.១ ឬ ខ.២.៣">
             <datalist id="tmFrameworkList">
               <option value="ក.១.១"></option>
               <option value="ក.១.២"></option>
@@ -5661,7 +5699,8 @@
 
           <div class="tm-field">
             <label for="tmTeacherEducationInput">កម្រិតវប្បធម៌ / សញ្ញាបត្រ</label>
-            <input type="text" id="tmTeacherEducationInput" name="educationLevel" list="tmEducationList" placeholder="ឧ. បរិញ្ញាបត្រ + ១">
+            <input type="text" id="tmTeacherEducationInput" name="educationLevel" list="tmEducationList"
+              placeholder="ឧ. បរិញ្ញាបត្រ + ១">
             <datalist id="tmEducationList">
               <option value="បណ្ឌិត"></option>
               <option value="អនុបណ្ឌិត"></option>
@@ -5679,23 +5718,27 @@
 
           <div class="tm-field">
             <label for="tmTeacherSpecialtyInput">មុខវិជ្ជាឯកទេសទី១</label>
-            <input type="text" id="tmTeacherSpecialtyInput" name="specialty" list="tmSpecialtyList" placeholder="ឧ. គណិតវិទ្យា">
+            <input type="text" id="tmTeacherSpecialtyInput" name="specialty" list="tmSpecialtyList"
+              placeholder="ឧ. គណិតវិទ្យា">
             <datalist id="tmSpecialtyList"></datalist>
           </div>
 
           <div class="tm-field">
             <label for="tmTeacherSecondarySpecialtyInput">មុខវិជ្ជាឯកទេសទី២</label>
-            <input type="text" id="tmTeacherSecondarySpecialtyInput" name="secondarySpecialty" list="tmSpecialtyList" placeholder="ជម្រើសបន្ថែម">
+            <input type="text" id="tmTeacherSecondarySpecialtyInput" name="secondarySpecialty" list="tmSpecialtyList"
+              placeholder="ជម្រើសបន្ថែម">
           </div>
 
           <div class="tm-field">
             <label for="tmTeacherPhoneInput">លេខទូរស័ព្ទ</label>
-            <input type="tel" id="tmTeacherPhoneInput" name="phone" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="ឧ. 012 345 678">
+            <input type="tel" id="tmTeacherPhoneInput" name="phone" inputmode="tel" autocomplete="tel" maxlength="30"
+              placeholder="ឧ. 012 345 678">
           </div>
 
           <div class="tm-field">
             <label for="tmTeacherEmailInput">អ៊ីមែល / Telegram</label>
-            <input type="email" id="tmTeacherEmailInput" name="email" inputmode="email" autocomplete="email" maxlength="100" placeholder="example@school.edu.kh">
+            <input type="email" id="tmTeacherEmailInput" name="email" inputmode="email" autocomplete="email"
+              maxlength="100" placeholder="example@school.edu.kh">
           </div>
 
           <div class="tm-field">
@@ -5715,10 +5758,12 @@
               <div class="geo-card-title">
                 <i class="ri-home-heart-fill" aria-hidden="true"></i>
                 <span>ទីកន្លែងកំណើត</span>
-                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ ភូមិ)</small>
+                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ
+                  ភូមិ)</small>
               </div>
               <div class="geo-card-actions">
-                <button type="button" id="btnClearTmPobSelection" class="btn-geo-action" title="សម្អាតការជ្រើសរើសទីកន្លែងកំណើត">
+                <button type="button" id="btnClearTmPobSelection" class="btn-geo-action"
+                  title="សម្អាតការជ្រើសរើសទីកន្លែងកំណើត">
                   <i class="ri-refresh-line" aria-hidden="true"></i> សម្អាតឡើងវិញ
                 </button>
               </div>
@@ -5761,10 +5806,12 @@
 
             <div class="geo-result-wrap">
               <div class="geo-result-label-row">
-                <label for="tmTeacherBirthPlaceInput" class="geo-result-label">ទីកន្លែងកំណើតពេញលេញ (អាចកែសម្រួលបន្ថែមបាន)</label>
+                <label for="tmTeacherBirthPlaceInput" class="geo-result-label">ទីកន្លែងកំណើតពេញលេញ
+                  (អាចកែសម្រួលបន្ថែមបាន)</label>
                 <span id="tmTeacherPobAutoBadge" class="geo-badge-auto"></span>
               </div>
-              <input type="text" id="tmTeacherBirthPlaceInput" name="birthPlace" class="geo-result-input" maxlength="300" placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
+              <input type="text" id="tmTeacherBirthPlaceInput" name="birthPlace" class="geo-result-input"
+                maxlength="300" placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
             </div>
           </div>
 
@@ -5773,13 +5820,16 @@
               <div class="geo-card-title">
                 <i class="ri-map-pin-2-fill" aria-hidden="true"></i>
                 <span>អាសយដ្ឋានបច្ចុប្បន្ន</span>
-                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ ភូមិ)</small>
+                <small style="color: #64748b; font-weight: 500; font-size: 0.78rem;">(ជ្រើសរើស ខេត្ត ស្រុក ឃុំ
+                  ភូមិ)</small>
               </div>
               <div class="geo-card-actions">
-                <button type="button" id="btnCopyTmPobToAddress" class="btn-geo-action btn-copy-address" title="យកទីកន្លែងកំណើតមកធ្វើជាអាសយដ្ឋានបច្ចុប្បន្នដោយស្វ័យប្រវត្តិ">
+                <button type="button" id="btnCopyTmPobToAddress" class="btn-geo-action btn-copy-address"
+                  title="យកទីកន្លែងកំណើតមកធ្វើជាអាសយដ្ឋានបច្ចុប្បន្នដោយស្វ័យប្រវត្តិ">
                   <i class="ri-file-copy-2-line" aria-hidden="true"></i> ដូចទីកន្លែងកំណើត
                 </button>
-                <button type="button" id="btnClearTmAddressSelection" class="btn-geo-action" title="សម្អាតការជ្រើសរើសអាសយដ្ឋាន">
+                <button type="button" id="btnClearTmAddressSelection" class="btn-geo-action"
+                  title="សម្អាតការជ្រើសរើសអាសយដ្ឋាន">
                   <i class="ri-refresh-line" aria-hidden="true"></i> សម្អាតឡើងវិញ
                 </button>
               </div>
@@ -5822,16 +5872,20 @@
 
             <div class="geo-result-wrap">
               <div class="geo-result-label-row">
-                <label for="tmTeacherAddressInput" class="geo-result-label">អាសយដ្ឋានពេញលេញ (អាចបំពេញផ្ទះលេខ/ផ្លូវបន្ថែមបាន)</label>
+                <label for="tmTeacherAddressInput" class="geo-result-label">អាសយដ្ឋានពេញលេញ
+                  (អាចបំពេញផ្ទះលេខ/ផ្លូវបន្ថែមបាន)</label>
                 <span id="tmTeacherAddressAutoBadge" class="geo-badge-auto"></span>
               </div>
-              <input type="text" id="tmTeacherAddressInput" name="address" autocomplete="street-address" class="geo-result-input" maxlength="300" placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
+              <input type="text" id="tmTeacherAddressInput" name="address" autocomplete="street-address"
+                class="geo-result-input" maxlength="300"
+                placeholder="ភូមិ..., ឃុំ/សង្កាត់..., ស្រុក/ខណ្ឌ/ក្រុង..., ខេត្ត/រាជធានី...">
             </div>
           </div>
 
           <div class="tm-field tm-col-span-2">
             <label for="tmTeacherNoteInput">កំណត់ចំណាំ</label>
-            <textarea id="tmTeacherNoteInput" name="note" rows="2" maxlength="300" placeholder="ព័ត៌មានបន្ថែម..."></textarea>
+            <textarea id="tmTeacherNoteInput" name="note" rows="2" maxlength="300"
+              placeholder="ព័ត៌មានបន្ថែម..."></textarea>
           </div>
         </div>
       </div>
@@ -5860,7 +5914,7 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261204_3"></script>
+  <script src="js/app.js?v=20261204_4"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
