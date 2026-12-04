@@ -421,3 +421,19 @@
 .report-radio.disabled span {
   cursor: not-allowed;
 }
+
+/* Content-fit single-line columns for official Grade 7 / 8-9 / 10-12 student lists */
+.grade7-table:not(.book-lending-table) {
+  width: 100% !important;
+  table-layout: auto !important;
+}
+
+.grade7-table:not(.book-lending-table) th,
+.grade7-table:not(.book-lending-table) td {
+  padding: 2.5px 5px !important;
+}
+
+.grade7-table:not(.book-lending-table) th,
+.grade7-table:not(.book-lending-table) td:not(:last-child) {
+  white-space: nowrap !important;
+}

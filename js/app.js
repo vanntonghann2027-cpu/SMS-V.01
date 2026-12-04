@@ -15408,45 +15408,52 @@ class ScoreManagementApp {
 
       if (isGrade10_12) {
         data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'ត្រួត', 'សម័យប្រឡង', 'ម.ប្រឡង', 'បន្ទប់', 'លេខតុ', 'ផ្សេងៗ'];
-        data.rows = list.map((s, i) => [
-          this.toKhmerNum(i + 1),
-          s.khmerName,
-          s.gender === 'ស្រី' ? 'ស' : 'ប',
-          this.formatReportDob(s.dob),
-          s.fromClass || s.oldClass || '',
-          s.repeatGrade || s.repeatedGrade || '',
-          s.diplomaSession || s.examSession || '',
-          s.diplomaCenter || s.examCenter || '',
-          s.diplomaRoom || s.room || '',
-          s.diplomaDesk || s.desk || s.seatNo || '',
-          s.note || ''
-        ]);
-        appendBlankRows(11);
-      } else if (isGrade8_9) {
-        data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់ទី', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
-        data.rows = list.map((s, i) => [
-          this.toKhmerNum(i + 1),
-          s.khmerName,
-          s.gender === 'ស្រី' ? 'ស' : 'ប',
-          this.formatReportDob(s.dob),
-          s.fromClass || s.oldClass || '',
-          s.repeatGrade || s.repeatedGrade || '',
-          s.transferFrom || '',
-          s.note || ''
-        ]);
-        appendBlankRows(8);
-      } else {
-        data.columns = ['ល.រ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'មកពីសាលា', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
         data.rows = list.map((s, i) => {
-          const g7School = this.resolveGrade7SchoolColumns(s);
+          const repeatVal = String(s.repeatGrade || s.repeatedGrade || '').trim();
           return [
             this.toKhmerNum(i + 1),
             s.khmerName,
             s.gender === 'ស្រី' ? 'ស' : 'ប',
             this.formatReportDob(s.dob),
-            s.fromClass || s.oldClass || '',
+            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
+            repeatVal,
+            s.diplomaSession || s.examSession || '',
+            s.diplomaCenter || s.examCenter || '',
+            s.diplomaRoom || s.room || '',
+            s.diplomaDesk || s.desk || s.seatNo || '',
+            s.note || ''
+          ];
+        });
+        appendBlankRows(11);
+      } else if (isGrade8_9) {
+        data.columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់ទី', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
+        data.rows = list.map((s, i) => {
+          const repeatVal = String(s.repeatGrade || s.repeatedGrade || '').trim();
+          return [
+            this.toKhmerNum(i + 1),
+            s.khmerName,
+            s.gender === 'ស្រី' ? 'ស' : 'ប',
+            this.formatReportDob(s.dob),
+            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
+            repeatVal,
+            this.formatShortPrimarySchoolName(s.transferFrom || ''),
+            s.note || ''
+          ];
+        });
+        appendBlankRows(8);
+      } else {
+        data.columns = ['ល.រ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'មកពីសាលា', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
+        data.rows = list.map((s, i) => {
+          const g7School = this.resolveGrade7SchoolColumns(s);
+          const repeatVal = String(s.repeatGrade || s.repeatedGrade || '').trim();
+          return [
+            this.toKhmerNum(i + 1),
+            s.khmerName,
+            s.gender === 'ស្រី' ? 'ស' : 'ប',
+            this.formatReportDob(s.dob),
+            repeatVal ? '' : (s.fromClass || s.oldClass || ''),
             g7School.fromSchool,
-            s.repeatGrade || s.repeatedGrade || '',
+            repeatVal,
             g7School.transferFrom,
             s.note || ''
           ];
@@ -15473,23 +15480,44 @@ class ScoreManagementApp {
     return data;
   }
 
+  formatShortPrimarySchoolName(name) {
+    const raw = String(name || '').trim();
+    if (!raw) return '';
+    if (/^បឋមសិក្សា\s*/.test(raw)) {
+      return raw.replace(/^បឋមសិក្សា\s*/, 'បឋម.');
+    }
+    if (/^បឋម\.\s+/.test(raw)) {
+      return raw.replace(/^បឋម\.\s+/, 'បឋម.');
+    }
+    return raw;
+  }
+
   resolveGrade7SchoolColumns(student) {
     const allowedPrimarySchools = new Set([
       'បឋមសិក្សាត្រុំ',
+      'បឋម.ត្រុំ',
       'បឋមសិក្សាជ្រោយ',
-      'បឋមសិក្សាអំពៅដៀប'
+      'បឋម.ជ្រោយ',
+      'បឋមសិក្សាអំពៅដៀប',
+      'បឋម.អំពៅដៀប'
     ]);
     const normalizeSchool = (v) => String(v || '').replace(/[\s\u200B-\u200D\uFEFF]+/g, '').trim();
     const rawSchool = String((student && (student.primarySchool || student.fromSchool)) || '').trim();
     const rawTransfer = String((student && student.transferFrom) || '').trim();
 
     if (!rawSchool) {
-      return { fromSchool: '', transferFrom: rawTransfer };
+      return { fromSchool: '', transferFrom: this.formatShortPrimarySchoolName(rawTransfer) };
     }
     if (allowedPrimarySchools.has(normalizeSchool(rawSchool))) {
-      return { fromSchool: rawSchool, transferFrom: rawTransfer };
+      return {
+        fromSchool: this.formatShortPrimarySchoolName(rawSchool),
+        transferFrom: this.formatShortPrimarySchoolName(rawTransfer)
+      };
     }
-    return { fromSchool: '', transferFrom: rawTransfer || rawSchool };
+    return {
+      fromSchool: '',
+      transferFrom: this.formatShortPrimarySchoolName(rawTransfer || rawSchool)
+    };
   }
 
   buildReportData() {
@@ -17974,60 +18002,46 @@ class ScoreManagementApp {
       theadHtml = `
         <thead>
           <tr>
-            <th rowspan="2" style="width: 26px; text-align: center; vertical-align: middle;">ល.រ</th>
-            <th rowspan="2" style="width: 135px; text-align: center; vertical-align: middle;">គោត្តនាម.នាម</th>
-            <th rowspan="2" style="width: 24px; text-align: center; vertical-align: middle;">ភេទ</th>
-            <th rowspan="2" style="width: 74px; text-align: center; vertical-align: middle;">ថ្ងៃខែឆ្នាំកំណើត</th>
-            <th rowspan="2" style="width: 52px; text-align: center; vertical-align: middle;">ឡើងពីថ្នាក់</th>
-            <th rowspan="2" style="width: 40px; text-align: center; vertical-align: middle;">ត្រួត</th>
-            <th colspan="4" style="text-align: center; vertical-align: middle;">សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ</th>
-            <th rowspan="2" style="width: 55px; text-align: center; vertical-align: middle;">ផ្សេងៗ</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ល.រ</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">គោត្តនាម.នាម</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ភេទ</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ថ្ងៃខែឆ្នាំកំណើត</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ឡើងពីថ្នាក់</th>
+            <th rowspan="2" style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ត្រួត</th>
+            <th colspan="4" style="white-space: nowrap; text-align: center; vertical-align: middle;">សញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ</th>
+            <th rowspan="2" style="width: auto; min-width: 48px; text-align: center; vertical-align: middle;">ផ្សេងៗ</th>
           </tr>
           <tr>
-            <th style="width: 70px; text-align: center; vertical-align: middle;">សម័យប្រឡង</th>
-            <th style="width: 80px; text-align: center; vertical-align: middle;">ម.ប្រឡង</th>
-            <th style="width: 38px; text-align: center; vertical-align: middle;">បន្ទប់</th>
-            <th style="width: 42px; text-align: center; vertical-align: middle;">លេខតុ</th>
+            <th style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">សម័យប្រឡង</th>
+            <th style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">ម.ប្រឡង</th>
+            <th style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">បន្ទប់</th>
+            <th style="width: 1%; white-space: nowrap; text-align: center; vertical-align: middle;">លេខតុ</th>
           </tr>
         </thead>`;
     } else {
       theadHtml = `<thead><tr>${data.columns.map((c, i) => {
         let thStyle = '';
         if (isG7) {
-          if (data.isGrade8_9) {
-            if (i === 0) thStyle = 'width: 28px; text-align: center;';
-            else if (i === 1) thStyle = 'width: 165px; text-align: center;';
-            else if (i === 2) thStyle = 'width: 28px; text-align: center;';
-            else if (i === 3) thStyle = 'width: 88px; text-align: center;';
-            else if (i === 4) thStyle = 'width: 80px; text-align: center;';
-            else if (i === 5) thStyle = 'width: 75px; text-align: center;';
-            else if (i === 6) thStyle = 'width: 115px; text-align: center;';
-            else if (i === 7) thStyle = 'width: 85px; text-align: center;';
-          } else {
-            if (i === 0) thStyle = 'width: 28px; text-align: center;';
-            else if (i === 1) thStyle = 'width: 140px; text-align: center;';
-            else if (i === 2) thStyle = 'width: 26px; text-align: center;';
-            else if (i === 3) thStyle = 'width: 78px; text-align: center;';
-            else if (i === 4) thStyle = 'width: 58px; text-align: center;';
-            else if (i === 5) thStyle = 'width: 125px; text-align: center;';
-            else if (i === 6) thStyle = 'width: 58px; text-align: center;';
-            else if (i === 7) thStyle = 'width: 90px; text-align: center;';
-            else if (i === 8) thStyle = 'width: 55px; text-align: center;';
-          }
+          const isLastCol = i === data.columns.length - 1;
+          thStyle = isLastCol
+            ? 'width: auto; min-width: 50px; text-align: center; white-space: nowrap;'
+            : 'width: 1%; white-space: nowrap; text-align: center;';
         }
         return `<th style="${thStyle}">${esc(c)}</th>`;
       }).join('')}</tr></thead>`;
     }
 
     return `
-      <table class="${tableClass}" style="${cellFontSize}">
+      <table class="${tableClass}" style="${cellFontSize}${isG7 ? ' width: 100%; table-layout: auto;' : ''}">
         ${theadHtml}
         <tbody>${data.rows.map(r => `<tr>${r.map((c, i) => {
       const colName = data.columns && data.columns[i] ? String(data.columns[i]) : '';
       const isLeftAlign = colName.includes('គោត្តនាម') || colName.includes('អាសយដ្ឋាន') || colName.includes('អាណាព្យាបាល') || colName.includes('មកពីសាលា') || colName.includes('ផ្ទេរមកពី') || colName.includes('ម.ប្រឡង');
       const align = isLeftAlign ? 'left' : 'center';
-      const pad = isG7 ? 'padding: 2.5px 3px;' : 'padding: 4px 6px;';
-      return `<td style="text-align:${align}; ${pad}">${esc(c)}</td>`;
+      const isLastNoteCol = isG7 && i === r.length - 1;
+      const pad = isG7 ? 'padding: 2.5px 5px;' : 'padding: 4px 6px;';
+      const nowrap = (isG7 && !isLastNoteCol) ? ' white-space: nowrap;' : '';
+      return `<td style="text-align:${align}; ${pad}${nowrap}">${esc(c)}</td>`;
     }).join('')}</tr>`).join('')}</tbody>
         ${data.footer ? `<tfoot><tr>${data.footer.map((c, i) => `<td style="text-align:center; font-weight:700;">${esc(c)}</td>`).join('')}</tr></tfoot>` : ''}
       </table>`;
@@ -18745,9 +18759,10 @@ class ScoreManagementApp {
         .doc-table th, .doc-table td { border: 1px solid #000; padding: 3px 4px; text-align: center; }
         .doc-table th { background: #f8fafc; font-weight: 700; }
         .doc-table tfoot td { font-weight: 700; }
-        .grade7-table { font-size: 8.5pt; }
+        .grade7-table { font-size: 8.5pt; width: 100%; table-layout: auto; }
         .grade7-table thead { display: table-row-group; }
-        .grade7-table th, .grade7-table td { border: 1px solid #000; padding: 2.5px 3px; }
+        .grade7-table th, .grade7-table td { border: 1px solid #000; padding: 2.5px 5px; }
+        .grade7-table:not(.book-lending-table) th, .grade7-table:not(.book-lending-table) td:not(:last-child) { white-space: nowrap; }
         .rotate-qty-text {
           display: inline-block;
           writing-mode: vertical-rl;
@@ -20705,14 +20720,29 @@ class ScoreManagementApp {
     const isG7 = !!data.isGrade7;
     const yearKh = this.toKhmerNum(this.activeYear || '2026-2027');
 
-    // Exact column widths matching Preview proportions
+    // Exact content-fit column widths matching Preview proportions
+    const calcContentColWidth = (idx, minW, maxW) => {
+      const headerStr = String(data.columns[idx] || '');
+      let maxLen = headerStr.length;
+      (data.rows || []).forEach(r => {
+        const len = String(r[idx] ?? '').trim().length;
+        if (len > maxLen) maxLen = len;
+      });
+      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * 1.15 + 3)));
+    };
     let colWidths;
     if (data.isGrade10_12) {
-      colWidths = [5.5, 24, 5, 13.5, 10, 7.5, 12, 14, 7, 7.5, 10];
+      const mins = [5, 18, 5, 13.5, 9.5, 7, 11, 12, 7, 7.5, 9];
+      const maxs = [7, 30, 6, 15, 13, 10, 16, 22, 9, 10, 18];
+      colWidths = mins.map((m, i) => calcContentColWidth(i, m, maxs[i]));
     } else if (data.isGrade8_9) {
-      colWidths = [5.5, 26, 5.5, 15, 13, 12, 19, 13];
+      const mins = [5, 18, 5, 13.5, 11, 10.5, 14, 10];
+      const maxs = [7, 30, 6, 15, 15, 14, 24, 18];
+      colWidths = mins.map((m, i) => calcContentColWidth(i, m, maxs[i]));
     } else if (isG7) {
-      colWidths = [5.5, 24, 5.5, 14, 10.5, 21, 10.5, 15, 10.5];
+      const mins = [5, 18, 5, 13.5, 10, 14, 10, 14, 9];
+      const maxs = [7, 30, 6, 15, 13, 22, 13, 22, 16];
+      colWidths = mins.map((m, i) => calcContentColWidth(i, m, maxs[i]));
     } else {
       colWidths = data.columns.map((col, idx) => {
         const headerStr = String(col || '');
@@ -26343,6 +26373,7 @@ class ScoreManagementApp {
     } else {
       targetStudents.forEach((stu, idx) => {
         const g7School = tplKey === 'grade_7' ? this.resolveGrade7SchoolColumns(stu) : null;
+        const repeatVal = String(stu.repeatGrade || stu.repeatedGrade || '').trim();
         const row = colDefs.map(col => {
           if (col.key === 'index') return String(idx + 1);
           if (col.key === 'class') return stu.class || '';
@@ -26350,7 +26381,8 @@ class ScoreManagementApp {
             if (/^(ថ្នាក់ទី\s*)?(7|8|9|10|[៧៨៩]|១០)/i.test(stu.class || '')) return 'ទូទៅ';
             return stu.classType || 'ទូទៅ';
           }
-          if (col.key === 'fromClass') return stu.fromClass || stu.oldClass || '';
+          if (col.key === 'fromClass') return repeatVal ? '' : (stu.fromClass || stu.oldClass || '');
+          if (col.key === 'repeatGrade') return repeatVal;
           if (g7School && col.key === 'primarySchool') return g7School.fromSchool;
           if (g7School && col.key === 'transferFrom') return g7School.transferFrom;
           const val = stu[col.key];
