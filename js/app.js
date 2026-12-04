@@ -6608,7 +6608,11 @@ class ScoreManagementApp {
             studentClassTypeInputEl.value = 'ទូទៅ';
           }
         }
-        this.populateStudentSectionSelect(val);
+        const currentSec = (document.getElementById('studentSectionSelect') || {}).value || '';
+        const targetGradeKey = this.resolveGradeKeyFromLabel(val);
+        const targetSections = this.getClassListForGradeKey(targetGradeKey);
+        const keepSec = (currentSec && targetSections.includes(currentSec)) ? currentSec : '';
+        this.populateStudentSectionSelect(val, keepSec);
       });
     }
 
@@ -22843,6 +22847,25 @@ class ScoreManagementApp {
     return 'grade_7';
   }
 
+  resolveModalGradeSelectValue(gradeKey) {
+    const map = {
+      grade_7: 'ថ្នាក់ទី៧',
+      grade_8: 'ថ្នាក់ទី៨',
+      grade_9: 'ថ្នាក់ទី៩',
+      grade_10: 'ថ្នាក់ទី១០',
+      grade_11_sci: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ',
+      grade_11_soc: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម',
+      grade_12_sci: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ',
+      grade_12_soc: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម',
+      '11SC': 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ',
+      '11SS': 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម',
+      '12SC': 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ',
+      '12SS': 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម'
+    };
+    const key = map[gradeKey] ? gradeKey : this.resolveGradeKeyFromLabel(gradeKey);
+    return map[key] || 'ថ្នាក់ទី៧';
+  }
+
   resolveGradeLabelFromKey(gradeKey) {
     const map = {
       grade_7: 'ថ្នាក់ទី៧',
@@ -23906,15 +23929,16 @@ class ScoreManagementApp {
       idInput.value = studentToEdit.id;
       idInput.readOnly = true;
 
-      // Determine student's grade level key (grade_7 .. grade_12_soc)
-      let stuGradeKey = studentToEdit.gradeLevel || '';
+      // Determine student's grade level key (grade_7 .. grade_12_soc) from actual class/stream first
+      const allGradeKeys = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'];
+      let stuGradeKey = allGradeKeys.find(gk => this.studentMatchesGrade(studentToEdit, gk)) || '';
       if (!stuGradeKey) {
-        const allGradeKeys = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'];
-        stuGradeKey = allGradeKeys.find(gk => this.studentMatchesGrade(studentToEdit, gk)) || this.activeClass || 'grade_7';
+        stuGradeKey = (studentToEdit.gradeLevel && allGradeKeys.includes(studentToEdit.gradeLevel))
+          ? studentToEdit.gradeLevel
+          : (this.activeClass || 'grade_7');
       }
-      const gradeLabel = this.resolveGradeLabelFromKey(stuGradeKey);
       if (classInput) {
-        classInput.value = gradeLabel;
+        classInput.value = this.resolveModalGradeSelectValue(stuGradeKey);
       }
 
       this.populateStudentSectionSelect(stuGradeKey, studentToEdit.class || '');
@@ -23954,7 +23978,7 @@ class ScoreManagementApp {
       this.populateGeipModalFields(studentToEdit);
 
       const fromClassInput = document.getElementById('studentFromClassInput');
-      if (fromClassInput) fromClassInput.value = studentToEdit.fromClass || studentToEdit.oldClass || '';
+      if (fromClassInput) fromClassInput.value = this.resolveStudentFromClass(studentToEdit);
       const primarySchoolInput = document.getElementById('studentPrimarySchoolInput');
       if (primarySchoolInput) primarySchoolInput.value = studentToEdit.primarySchool || '';
       const repeatGradeInput = document.getElementById('studentRepeatGradeInput');
@@ -23978,8 +24002,7 @@ class ScoreManagementApp {
       const nextNum = this.students.length + 1;
       idInput.value = `STU-${String(nextNum).padStart(3, '0')}`;
       const activeGradeKey = this.activeClass || 'grade_7';
-      const defaultGradeLabel = this.resolveGradeLabelFromKey(activeGradeKey);
-      if (classInput) classInput.value = defaultGradeLabel;
+      if (classInput) classInput.value = this.resolveModalGradeSelectValue(activeGradeKey);
       this.populateStudentSectionSelect(activeGradeKey);
       const oldClassInput = document.getElementById('studentOldClassInput');
       if (oldClassInput) {
