@@ -29,7 +29,7 @@
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/style.css">
   <!-- Cloud & SQLite Live Sync Status UI -->
-  <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_1">
+  <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_2">
 </head>
 
 <body>
@@ -4800,26 +4800,31 @@
           <div class="dropout-kpi-card kpi-studying" title="សិស្សរៀនជាក់ស្ដែងបច្ចុប្បន្ន">
             <span class="dropout-kpi-label">✅ រៀនជាក់ស្ដែង</span>
             <span class="dropout-kpi-value" id="kpiActiveStudyingCount">0</span>
+            <span class="dropout-kpi-sub" id="kpiActiveStudyingFemale">ស្រី 0</span>
           </div>
           <button type="button" class="dropout-kpi-card kpi-start" data-dropout-period="START_YEAR"
             title="ចុចដើម្បីមើលសិស្សបោះបង់ដើមឆ្នាំ">
             <span class="dropout-kpi-label">📦 ដើមឆ្នាំ (ធុងសំរាម)</span>
             <span class="dropout-kpi-value" id="kpiDropoutStartCount">0</span>
+            <span class="dropout-kpi-sub" id="kpiDropoutStartFemale">ស្រី 0</span>
           </button>
           <button type="button" class="dropout-kpi-card kpi-sem1" data-dropout-period="SEM1"
             title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី១">
             <span class="dropout-kpi-label">📉 ឆមាសទី១</span>
             <span class="dropout-kpi-value" id="kpiDropoutSem1Count">0</span>
+            <span class="dropout-kpi-sub" id="kpiDropoutSem1Female">ស្រី 0</span>
           </button>
           <button type="button" class="dropout-kpi-card kpi-sem2" data-dropout-period="SEM2"
             title="ចុចដើម្បីមើលសិស្សបោះបង់ឆមាសទី២">
             <span class="dropout-kpi-label">📉 ឆមាសទី២</span>
             <span class="dropout-kpi-value" id="kpiDropoutSem2Count">0</span>
+            <span class="dropout-kpi-sub" id="kpiDropoutSem2Female">ស្រី 0</span>
           </button>
           <button type="button" class="dropout-kpi-card kpi-end" data-dropout-period="END_YEAR"
             title="ចុចដើម្បីមើលសិស្សបោះបង់ចុងឆ្នាំ">
             <span class="dropout-kpi-label">📉 ចុងឆ្នាំ</span>
             <span class="dropout-kpi-value" id="kpiDropoutEndCount">0</span>
+            <span class="dropout-kpi-sub" id="kpiDropoutEndFemale">ស្រី 0</span>
           </button>
         </div>
 
@@ -5914,7 +5919,7 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261204_5"></script>
+  <script src="js/app.js?v=20261204_6"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>

@@ -328,6 +328,13 @@
   font-weight: 800;
 }
 
+.dropout-kpi-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-top: -1px;
+}
+
 .dropout-period-tabs {
   display: flex;
   flex-wrap: wrap;

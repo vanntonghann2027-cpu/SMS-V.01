@@ -15568,15 +15568,7 @@ class ScoreManagementApp {
         break;
       }
       case 'dropout': {
-        let list = this.getReportStudents(f, true).filter(s => ['ឈប់រៀន', 'ផ្ទេរចេញ'].includes(String(s.status || '').trim()));
-        if (option === 'dropout') list = list.filter(s => s.status === 'ឈប់រៀន');
-        if (option === 'transfer') list = list.filter(s => s.status === 'ផ្ទេរចេញ');
-        data.title = 'បញ្ជីសិស្សបោះបង់ការសិក្សា និងផ្ទេរសាលា';
-        data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់', 'ស្ថានភាព', 'អាណាព្យាបាល', 'លេខទូរស័ព្ទ'];
-        data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.formatReportDob(s.dob), s.class || '', s.status, s.guardian || '', s.phone || '']);
-        data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
-        data.emptyText = 'មិនមានសិស្សដែលមានស្ថានភាព «ឈប់រៀន» ឬ «ផ្ទេរចេញ» ឡើយ';
-        break;
+        return this.buildDropoutReportData(f, option);
       }
       case 'monthly_attendance': {
         return this.buildMonthlyAttendanceReportData(f, option);
@@ -17266,8 +17258,398 @@ class ScoreManagementApp {
     return (gradeNum !== null && gradeNum >= 10) ? assets.YCC : assets.CCC;
   }
 
+  buildDropoutReportData(f, option) {
+    const isFemaleStu = (s) => {
+      const g = String((s && s.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+    const isTransferStu = (s) => {
+      const st = String((s && (s.studentStatus || s.status)) || '').trim();
+      return st.includes('ផ្ទេរ') || st.includes('ទៅសាលាផ្សេង');
+    };
+    const isLeaveStatusActive = (s) => ['ឈប់រៀន', 'ផ្ទេរចេញ', 'បោះបង់', 'មរណភាព'].includes(String((s && s.status) || '').trim());
+
+    const gradeDefs = [
+      { key: 'grade_7', label: 'ថ្នាក់ទី៧' },
+      { key: 'grade_8', label: 'ថ្នាក់ទី៨' },
+      { key: 'grade_9', label: 'ថ្នាក់ទី៩' },
+      { key: 'grade_10', label: 'ថ្នាក់ទី១០' },
+      { key: 'grade_11_sci', label: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ' },
+      { key: 'grade_11_soc', label: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម' },
+      { key: 'grade_12_sci', label: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ' },
+      { key: 'grade_12_soc', label: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម' }
+    ];
+
+    const scopeGradeDefs = (f && f.gradeKey && f.gradeKey !== 'ALL')
+      ? gradeDefs.filter(g => g.key === f.gradeKey)
+      : gradeDefs;
+
+    const matchClassFilter = (s) => {
+      if (!f || !f.classVal || f.classVal === 'ALL') return true;
+      const cls = String(s.class || s.newClass || s.oldClass || '').trim().toUpperCase();
+      return cls === String(f.classVal).trim().toUpperCase();
+    };
+
+    const activePool = (this.students || []).filter(s =>
+      s && !s.isDeleted &&
+      !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) &&
+      String(s.khmerName || '').trim() !== '' &&
+      matchClassFilter(s)
+    );
+
+    const trashPool = (Array.isArray(this.deletedStudents) ? this.deletedStudents : []).filter(s =>
+      s && String(s.khmerName || s.name || '').trim() !== '' && matchClassFilter(s)
+    );
+
+    const computeBucket = (gradeKey) => {
+      const actInGrade = activePool.filter(s => this.getStudentGradeKeyForReport(s) === gradeKey && !isLeaveStatusActive(s));
+      const activeLeaveInGrade = activePool.filter(s => this.getStudentGradeKeyForReport(s) === gradeKey && isLeaveStatusActive(s));
+      const trashInGrade = trashPool.filter(s => this.getStudentGradeKeyForReport(s) === gradeKey);
+
+      const remStartList = trashInGrade.filter(s => this.getDropoutPeriodMeta(s.dropoutPeriod).key === 'START_YEAR');
+      const periodEvents = (pKey) => {
+        const fromTrash = trashInGrade.filter(s => this.getDropoutPeriodMeta(s.dropoutPeriod).key === pKey);
+        const fromActive = activeLeaveInGrade.filter(s => {
+          const p = s.dropoutPeriod ? this.getDropoutPeriodMeta(s.dropoutPeriod).key : 'SEM1';
+          return p === pKey;
+        });
+        const allEv = [...fromTrash, ...fromActive];
+        const dr = allEv.filter(s => !isTransferStu(s));
+        const tr = allEv.filter(s => isTransferStu(s));
+        return {
+          inTotal: 0, inFemale: 0,
+          dropTotal: dr.length, dropFemale: dr.filter(isFemaleStu).length,
+          transTotal: tr.length, transFemale: tr.filter(isFemaleStu).length
+        };
+      };
+
+      const s1 = periodEvents('SEM1');
+      const s2 = periodEvents('SEM2');
+      const en = periodEvents('END_YEAR');
+
+      const curTotal = actInGrade.length;
+      const curFemale = actInGrade.filter(isFemaleStu).length;
+
+      // Working backward from current actual studying count
+      const s2RemTotal = curTotal + en.dropTotal + en.transTotal - en.inTotal;
+      const s2RemFemale = curFemale + en.dropFemale + en.transFemale - en.inFemale;
+      const s1RemTotal = s2RemTotal + s2.dropTotal + s2.transTotal - s2.inTotal;
+      const s1RemFemale = s2RemFemale + s2.dropFemale + s2.transFemale - s2.inFemale;
+      const initTotal = s1RemTotal + s1.dropTotal + s1.transTotal - s1.inTotal;
+      const initFemale = s1RemFemale + s1.dropFemale + s1.transFemale - s1.inFemale;
+
+      return {
+        initTotal, initFemale,
+        s1, s1RemTotal, s1RemFemale,
+        s2, s2RemTotal, s2RemFemale,
+        en, enRemTotal: curTotal, enRemFemale: curFemale,
+        remStartTotal: remStartList.length,
+        remStartFemale: remStartList.filter(isFemaleStu).length
+      };
+    };
+
+    const summaryRows = scopeGradeDefs.map(g => ({
+      gradeKey: g.key,
+      label: g.label,
+      ...computeBucket(g.key)
+    }));
+
+    const zeroEv = () => ({ inTotal: 0, inFemale: 0, dropTotal: 0, dropFemale: 0, transTotal: 0, transFemale: 0 });
+    const totals = {
+      label: 'សរុបរួម',
+      initTotal: 0, initFemale: 0,
+      s1: zeroEv(), s1RemTotal: 0, s1RemFemale: 0,
+      s2: zeroEv(), s2RemTotal: 0, s2RemFemale: 0,
+      en: zeroEv(), enRemTotal: 0, enRemFemale: 0,
+      remStartTotal: 0, remStartFemale: 0
+    };
+    summaryRows.forEach(r => {
+      totals.initTotal += r.initTotal; totals.initFemale += r.initFemale;
+      ['s1', 's2', 'en'].forEach(pk => {
+        totals[pk].inTotal += r[pk].inTotal; totals[pk].inFemale += r[pk].inFemale;
+        totals[pk].dropTotal += r[pk].dropTotal; totals[pk].dropFemale += r[pk].dropFemale;
+        totals[pk].transTotal += r[pk].transTotal; totals[pk].transFemale += r[pk].transFemale;
+      });
+      totals.s1RemTotal += r.s1RemTotal; totals.s1RemFemale += r.s1RemFemale;
+      totals.s2RemTotal += r.s2RemTotal; totals.s2RemFemale += r.s2RemFemale;
+      totals.enRemTotal += r.enRemTotal; totals.enRemFemale += r.enRemFemale;
+      totals.remStartTotal += r.remStartTotal; totals.remStartFemale += r.remStartFemale;
+    });
+
+    // Build detailed dropout/transfer student list matching filter & option
+    const scopeKeySet = new Set(scopeGradeDefs.map(g => g.key));
+    let detailStudents = [
+      ...trashPool.filter(s => scopeKeySet.has(this.getStudentGradeKeyForReport(s))).map(s => ({
+        ...s,
+        _periodMeta: this.getDropoutPeriodMeta(s.dropoutPeriod),
+        _statusLabel: String(s.studentStatus || s.status || 'បោះបង់').trim()
+      })),
+      ...activePool.filter(s => isLeaveStatusActive(s) && scopeKeySet.has(this.getStudentGradeKeyForReport(s))).map(s => ({
+        ...s,
+        _periodMeta: this.getDropoutPeriodMeta(s.dropoutPeriod || 'SEM1'),
+        _statusLabel: String(s.status || 'បោះបង់').trim()
+      }))
+    ];
+    if (option === 'dropout') {
+      detailStudents = detailStudents.filter(s => !isTransferStu(s));
+    } else if (option === 'transfer') {
+      detailStudents = detailStudents.filter(s => isTransferStu(s));
+    }
+    detailStudents.sort((a, b) => String(a.khmerName || a.name || '').localeCompare(String(b.khmerName || b.name || ''), 'km'));
+
+    const gradeLabelMap = Object.fromEntries(gradeDefs.map(g => [g.key, g.label]));
+    const detailRows = detailStudents.map((s, i) => [
+      i + 1,
+      s.khmerName || s.name || '-',
+      isFemaleStu(s) ? 'ស' : 'ប',
+      gradeLabelMap[this.getStudentGradeKeyForReport(s)] || '-',
+      s.class || s.newClass || s.oldClass || '-',
+      s._statusLabel,
+      s._periodMeta.key === 'START_YEAR' ? 'ដើមឆ្នាំ (មិនគិតស្ថិតិ)' : s._periodMeta.label,
+      s.dropoutReason || s.note || ''
+    ]);
+    const detailFemale = detailStudents.filter(isFemaleStu).length;
+
+    const scopeLabel = [
+      (!f || f.gradeKey === 'ALL') ? 'គ្រប់កម្រិតថ្នាក់' : this.resolveGradeLabelFromKey(f.gradeKey),
+      (!f || f.classVal === 'ALL') ? '' : `ថ្នាក់ ${f.classVal}`
+    ].filter(Boolean).join(' - ');
+
+    return {
+      title: 'របាយការណ៍ការបោះបង់ការសិក្សា និងផ្ទេរសាលា',
+      subtitle: scopeLabel,
+      isDropoutSummary: true,
+      dropoutSummary: { rows: summaryRows, totals, detailFemale },
+      columns: ['ល.រ', 'គោត្តនាម និងនាម', 'ភេទ', 'កម្រិត', 'ថ្នាក់', 'មូលហេតុ', 'ដំណាក់កាល', 'កំណត់ចំណាំ'],
+      rows: detailRows,
+      footer: null,
+      cards: null,
+      filters: f,
+      summary: `ដើមឆ្នាំផ្លូវការ៖ ${totals.initTotal} នាក់ (ស្រី ${totals.initFemale}) | ជាក់ស្ដែង៖ ${totals.enRemTotal} នាក់ (ស្រី ${totals.enRemFemale}) | ដកដើមឆ្នាំ៖ ${totals.remStartTotal} នាក់ (ស្រី ${totals.remStartFemale})`
+    };
+  }
+
+  buildDropoutSummaryTableHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const ds = data.dropoutSummary || { rows: [], totals: null, detailFemale: 0 };
+    const rows = ds.rows || [];
+    const tot = ds.totals;
+
+    const renderStatRow = (r, isTotal = false) => {
+      const trStyle = isTotal ? 'background: #f1f5f9; font-weight: 700;' : '';
+      const labelStyle = isTotal ? 'text-align: left; font-weight: 700; padding: 4px 6px;' : 'text-align: left; font-weight: 600; padding: 4px 6px;';
+      return `
+        <tr style="${trStyle}">
+          <td style="${labelStyle}">${esc(r.label)}</td>
+          <td style="text-align: center;">${r.initTotal} (${r.initFemale})</td>
+          <td style="text-align: center;">${r.s1.inTotal}</td>
+          <td style="text-align: center;">${r.s1.dropTotal}</td>
+          <td style="text-align: center;">${r.s1.transTotal}</td>
+          <td style="text-align: center; font-weight: 700;">${r.s1RemTotal} (${r.s1RemFemale})</td>
+          <td style="text-align: center;">${r.s2.inTotal}</td>
+          <td style="text-align: center;">${r.s2.dropTotal}</td>
+          <td style="text-align: center;">${r.s2.transTotal}</td>
+          <td style="text-align: center; font-weight: 700;">${r.s2RemTotal} (${r.s2RemFemale})</td>
+          <td style="text-align: center;">${r.en.inTotal}</td>
+          <td style="text-align: center;">${r.en.dropTotal}</td>
+          <td style="text-align: center;">${r.en.transTotal}</td>
+          <td style="text-align: center; font-weight: 700;">${r.enRemTotal} (${r.enRemFemale})</td>
+          <td style="text-align: center; font-weight: 700;">${r.remStartTotal} (${r.remStartFemale})</td>
+        </tr>`;
+    };
+
+    const metaStrip = tot ? `
+      <div style="display: flex; justify-content: flex-end; gap: 18px; margin-bottom: 6px; font-size: 9.5pt; font-weight: 700;">
+        <span>ដើមឆ្នាំផ្លូវការ៖ ${tot.initTotal} នាក់ (ស្រី ${tot.initFemale})</span>
+        <span>ជាក់ស្ដែង៖ ${tot.enRemTotal} នាក់ (ស្រី ${tot.enRemFemale})</span>
+        <span>ដកដើមឆ្នាំ៖ ${tot.remStartTotal} នាក់ (ស្រី ${tot.remStartFemale})</span>
+      </div>` : '';
+
+    const summaryTableHtml = `
+      ${metaStrip}
+      <table class="doc-table" style="font-size: 9pt; width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr>
+            <th rowspan="2" style="vertical-align: middle;">កម្រិតថ្នាក់ / ផ្នែក</th>
+            <th rowspan="2" style="vertical-align: middle;">ដើមឆ្នាំ (ស្រី)</th>
+            <th colspan="4" style="vertical-align: middle;">ឆមាសទី១</th>
+            <th colspan="4" style="vertical-align: middle;">ឆមាសទី២</th>
+            <th colspan="4" style="vertical-align: middle;">ចុងឆ្នាំ</th>
+            <th rowspan="2" style="vertical-align: middle;">ដកដើមឆ្នាំ (ស្រី)</th>
+          </tr>
+          <tr>
+            <th>+ចូល</th><th>-បោះបង់</th><th>-ផ្ទេរ</th><th>សល់ (ស្រី)</th>
+            <th>+ចូល</th><th>-បោះបង់</th><th>-ផ្ទេរ</th><th>សល់ (ស្រី)</th>
+            <th>+ចូល</th><th>-បោះបង់</th><th>-ផ្ទេរ</th><th>ជាក់ស្ដែង (ស្រី)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(r => renderStatRow(r, false)).join('')}
+          ${tot ? renderStatRow(tot, true) : ''}
+        </tbody>
+      </table>`;
+
+    const detailHtml = (data.rows && data.rows.length > 0) ? `
+      <div style="margin-top: 14px; font-weight: 700; font-size: 10pt;">
+        បញ្ជីឈ្មោះសិស្សបោះបង់ • ផ្ទេរចេញ • ដកដើមឆ្នាំ (${data.rows.length} នាក់ • ស្រី ${ds.detailFemale || 0} នាក់)
+      </div>
+      <table class="doc-table" style="margin-top: 6px; font-size: 9pt; width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr>${data.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+          ${data.rows.map(r => `<tr>${r.map((c, idx) => {
+            const align = (idx === 1 || idx === 5 || idx === 6 || idx === 7) ? 'left' : 'center';
+            return `<td style="text-align: ${align}; padding: 3px 5px;">${esc(c)}</td>`;
+          }).join('')}</tr>`).join('')}
+        </tbody>
+      </table>` : '';
+
+    return summaryTableHtml + detailHtml;
+  }
+
+  async exportDropoutReportExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('របាយការណ៍បោះបង់');
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    const TOTAL_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    const TEXT_BLACK = { argb: 'FF000000' };
+
+    ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+    ws.columns = [
+      { width: 24 }, { width: 13 },
+      { width: 7 }, { width: 8 }, { width: 7 }, { width: 13 },
+      { width: 7 }, { width: 8 }, { width: 7 }, { width: 13 },
+      { width: 7 }, { width: 8 }, { width: 7 }, { width: 14 },
+      { width: 15 }
+    ];
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    const ds = data.dropoutSummary || { rows: [], totals: null, detailFemale: 0 };
+    const tot = ds.totals;
+
+    ws.mergeCells(1, 1, 1, 15);
+    ws.getCell(1, 1).value = data.title || 'របាយការណ៍ការបោះបង់ការសិក្សា និងផ្ទេរសាលា';
+    styleBox(1, 1, 1, 15, { font: { name: FONT_MUOL, size: 13, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(1).height = 24;
+
+    ws.mergeCells(2, 1, 2, 15);
+    ws.getCell(2, 1).value = `ឆ្នាំសិក្សា ${this.toKhmerNum(this.activeYear || '2026-2027')}${tot ? `   |   ដើមឆ្នាំផ្លូវការ៖ ${tot.initTotal} នាក់ (ស្រី ${tot.initFemale})   |   ជាក់ស្ដែង៖ ${tot.enRemTotal} នាក់ (ស្រី ${tot.enRemFemale})   |   ដកដើមឆ្នាំ៖ ${tot.remStartTotal} នាក់ (ស្រី ${tot.remStartFemale})` : ''}`;
+    styleBox(2, 1, 2, 15, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(2).height = 20;
+
+    // 2-row merged headers (rows 4 & 5)
+    ws.mergeCells(4, 1, 5, 1); ws.getCell(4, 1).value = 'កម្រិតថ្នាក់ / ផ្នែក';
+    ws.mergeCells(4, 2, 5, 2); ws.getCell(4, 2).value = 'ដើមឆ្នាំ (ស្រី)';
+    ws.mergeCells(4, 3, 4, 6); ws.getCell(4, 3).value = 'ឆមាសទី១';
+    ws.mergeCells(4, 7, 4, 10); ws.getCell(4, 7).value = 'ឆមាសទី២';
+    ws.mergeCells(4, 11, 4, 14); ws.getCell(4, 11).value = 'ចុងឆ្នាំ';
+    ws.mergeCells(4, 15, 5, 15); ws.getCell(4, 15).value = 'ដកដើមឆ្នាំ (ស្រី)';
+
+    const subHeaders = ['+ចូល', '-បោះបង់', '-ផ្ទេរ', 'សល់ (ស្រី)', '+ចូល', '-បោះបង់', '-ផ្ទេរ', 'សល់ (ស្រី)', '+ចូល', '-បោះបង់', '-ផ្ទេរ', 'ជាក់ស្ដែង (ស្រី)'];
+    subHeaders.forEach((txt, idx) => { ws.getCell(5, 3 + idx).value = txt; });
+    styleBox(4, 1, 5, 15, {
+      font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+      fill: HEADER_FILL,
+      border: THIN_BORDER
+    });
+    ws.getRow(4).height = 22;
+    ws.getRow(5).height = 22;
+
+    let curRow = 6;
+    const allStatRows = [...(ds.rows || []), ...(tot ? [{ ...tot, _isTotal: true }] : [])];
+    allStatRows.forEach(r => {
+      const vals = [
+        r.label,
+        `${r.initTotal} (${r.initFemale})`,
+        r.s1.inTotal, r.s1.dropTotal, r.s1.transTotal, `${r.s1RemTotal} (${r.s1RemFemale})`,
+        r.s2.inTotal, r.s2.dropTotal, r.s2.transTotal, `${r.s2RemTotal} (${r.s2RemFemale})`,
+        r.en.inTotal, r.en.dropTotal, r.en.transTotal, `${r.enRemTotal} (${r.enRemFemale})`,
+        `${r.remStartTotal} (${r.remStartFemale})`
+      ];
+      vals.forEach((v, i) => {
+        const cell = ws.getCell(curRow, i + 1);
+        cell.value = v;
+        cell.font = { name: FONT_SIEMREAP, size: 9.5, bold: !!(r._isTotal || i === 5 || i === 9 || i === 13 || i === 14), color: TEXT_BLACK };
+        cell.alignment = { horizontal: i === 0 ? 'left' : 'center', vertical: 'middle' };
+        cell.border = THIN_BORDER;
+        if (r._isTotal) cell.fill = TOTAL_FILL;
+      });
+      ws.getRow(curRow).height = 20;
+      curRow++;
+    });
+
+    if (data.rows && data.rows.length > 0) {
+      curRow += 1;
+      ws.mergeCells(curRow, 1, curRow, 8);
+      ws.getCell(curRow, 1).value = `បញ្ជីឈ្មោះសិស្សបោះបង់ • ផ្ទេរចេញ • ដកដើមឆ្នាំ (${data.rows.length} នាក់ • ស្រី ${ds.detailFemale || 0} នាក់)`;
+      styleBox(curRow, 1, curRow, 8, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+      ws.getRow(curRow).height = 21;
+      curRow++;
+
+      data.columns.forEach((c, i) => { ws.getCell(curRow, i + 1).value = c; });
+      styleBox(curRow, 1, curRow, data.columns.length, {
+        font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' },
+        fill: HEADER_FILL,
+        border: THIN_BORDER
+      });
+      ws.getRow(curRow).height = 21;
+      curRow++;
+
+      data.rows.forEach(r => {
+        r.forEach((v, i) => {
+          const cell = ws.getCell(curRow, i + 1);
+          cell.value = v ?? '';
+          cell.font = { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK };
+          cell.alignment = { horizontal: (i === 1 || i >= 5) ? 'left' : 'center', vertical: 'middle' };
+          cell.border = THIN_BORDER;
+        });
+        ws.getRow(curRow).height = 19;
+        curRow++;
+      });
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `របាយការណ៍បោះបង់ការសិក្សា_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.showToast('បាននាំចេញរបាយការណ៍បោះបង់ការសិក្សាជា Excel ជោគជ័យ!', 'success');
+  }
+
   buildReportTableHtml(data) {
     const esc = v => this.escapeReportHtml(v);
+    if (data.isDropoutSummary) {
+      return this.buildDropoutSummaryTableHtml(data);
+    }
     if (!data.rows.length) {
       return `<div style="text-align:center; padding:2rem; color:#64748b;">${esc(data.emptyText || 'មិនមានទិន្នន័យត្រូវនឹងលក្ខខណ្ឌដែលបានជ្រើសរើសឡើយ')}</div>`;
     }
@@ -18172,10 +18554,12 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
     if (!card || !body) return;
 
-    // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4
-    const isLandscape = (data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
-      ? false
-      : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7));
+    // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
+    const isLandscape = data.isDropoutSummary
+      ? true
+      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
+        ? false
+        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
     body.className = 'pdf-a4-sheet' + (isLandscape ? ' landscape' : (data.isMonthlyAttendance ? ' att-portrait-sheet' : (data.isStudentStudyPlan ? ' sp-portrait-sheet' : '')));
 
     // Signatures / Footer
@@ -18281,10 +18665,12 @@ class ScoreManagementApp {
     const f = data.filters;
     const esc = v => this.escapeReportHtml(v);
 
-    // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4
-    const isLandscape = (data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
-      ? false
-      : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7));
+    // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
+    const isLandscape = data.isDropoutSummary
+      ? true
+      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
+        ? false
+        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
 
     let signHtml = '';
     if (data.isBookLending) {
@@ -18413,6 +18799,11 @@ class ScoreManagementApp {
 
     if (data.isMonthlyAttendance || itemKey === 'monthly_attendance') {
       await this.exportMonthlyAttendanceExcel(data);
+      return;
+    }
+
+    if (data.isDropoutSummary || itemKey === 'dropout') {
+      await this.exportDropoutReportExcel(data);
       return;
     }
 
@@ -23839,18 +24230,36 @@ class ScoreManagementApp {
   }
 
   getDropoutStatsByPeriod() {
+    const isFem = (s) => {
+      const g = String((s && s.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+    const activeNamed = (this.students || []).filter(
+      s => s && !s.isDeleted &&
+        !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) &&
+        String(s.khmerName || '').trim() !== ''
+    );
     const list = Array.isArray(this.deletedStudents) ? this.deletedStudents : [];
     const stats = {
-      activeStudying: this.getActiveNamedStudentCount(),
+      activeStudying: activeNamed.length,
+      activeStudyingFemale: activeNamed.filter(isFem).length,
       START_YEAR: 0,
+      START_YEAR_FEMALE: 0,
       SEM1: 0,
+      SEM1_FEMALE: 0,
       SEM2: 0,
+      SEM2_FEMALE: 0,
       END_YEAR: 0,
-      totalTrash: list.length
+      END_YEAR_FEMALE: 0,
+      totalTrash: list.length,
+      totalTrashFemale: list.filter(isFem).length
     };
     list.forEach(s => {
       const p = this.getDropoutPeriodMeta(s && s.dropoutPeriod).key;
       stats[p] = (stats[p] || 0) + 1;
+      if (isFem(s)) {
+        stats[`${p}_FEMALE`] = (stats[`${p}_FEMALE`] || 0) + 1;
+      }
     });
     return stats;
   }
@@ -24098,10 +24507,15 @@ class ScoreManagementApp {
       if (el) el.textContent = String(val);
     };
     setTxt('kpiActiveStudyingCount', pStats.activeStudying);
+    setTxt('kpiActiveStudyingFemale', `ស្រី ${pStats.activeStudyingFemale || 0}`);
     setTxt('kpiDropoutStartCount', pStats.START_YEAR);
+    setTxt('kpiDropoutStartFemale', `ស្រី ${pStats.START_YEAR_FEMALE || 0}`);
     setTxt('kpiDropoutSem1Count', pStats.SEM1);
+    setTxt('kpiDropoutSem1Female', `ស្រី ${pStats.SEM1_FEMALE || 0}`);
     setTxt('kpiDropoutSem2Count', pStats.SEM2);
+    setTxt('kpiDropoutSem2Female', `ស្រី ${pStats.SEM2_FEMALE || 0}`);
     setTxt('kpiDropoutEndCount', pStats.END_YEAR);
+    setTxt('kpiDropoutEndFemale', `ស្រី ${pStats.END_YEAR_FEMALE || 0}`);
 
     const filterBar = document.getElementById('deletedPeriodFilterBar');
     if (filterBar && typeof filterBar.querySelectorAll === 'function') {
