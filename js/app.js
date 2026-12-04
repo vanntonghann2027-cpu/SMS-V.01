@@ -843,6 +843,38 @@ class ScoreManagementApp {
       console.warn('Server storage unavailable (running offline or standalone):', e);
     }
 
+    // 0.5. Static hosting fallback (e.g. GitHub Pages): fetch ./data/sms_data.json
+    // If ./data/sms_data.json has a newer _restoreEpoch than browser cache, prefer it so GitHub Pages stays in sync with pushed data
+    if (!loadedData) {
+      try {
+        const staticResp = await fetch('./data/sms_data.json', { cache: 'no-store' });
+        if (staticResp.ok) {
+          const staticData = await staticResp.json();
+          if (staticData && Array.isArray(staticData.students) && staticData.students.length > 0) {
+            let cachedEpoch = null;
+            try {
+              const cachedDb = await AppStorage.getItem(this.storageKey);
+              cachedEpoch = (cachedDb && cachedDb._restoreEpoch) || null;
+            } catch (_) { }
+            if (!cachedEpoch) {
+              try {
+                const rawLs = localStorage.getItem(this.storageKey);
+                if (rawLs) cachedEpoch = (JSON.parse(rawLs) || {})._restoreEpoch || null;
+              } catch (_) { }
+            }
+            if (!cachedEpoch || (staticData._restoreEpoch && staticData._restoreEpoch !== cachedEpoch)) {
+              this._restoreEpoch = staticData._restoreEpoch || null;
+              loadedData = staticData;
+              AppStorage.setItem(this.storageKey, loadedData);
+              try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Static ./data/sms_data.json fallback unavailable:', e);
+      }
+    }
+
     // 1. Try reading from high-capacity IndexedDB first!
     if (!loadedData) {
       try {
