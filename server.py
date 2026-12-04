@@ -7,6 +7,7 @@ import json
 import time
 import sqlite3
 import shutil
+import threading
 import hashlib
 import subprocess
 import wave
@@ -1114,6 +1115,14 @@ def export_to_sqlite(data_dict, db_path):
 
     os.replace(tmp_db, db_path)
 
+_SQLITE_BACKUP_LOCK = threading.Lock()
+
+
+def _create_auto_sqlite_backup_bg(data_dict):
+    with _SQLITE_BACKUP_LOCK:
+        create_auto_sqlite_backup(data_dict)
+
+
 def create_auto_sqlite_backup(data_dict):
     """Automatically backs up to a specific folder: data/backups/sqlite_db/"""
     try:
@@ -1330,8 +1339,8 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             for old_b in backups[:-25]:
                                 try: os.remove(old_b)
                                 except: pass
-                    # Automatic SQLite .db backup into dedicated folder (data/backups/sqlite_db/)
-                    create_auto_sqlite_backup(parsed_json)
+                    # Automatic SQLite .db backup into dedicated folder in background so /api/data responds immediately
+                    threading.Thread(target=_create_auto_sqlite_backup_bg, args=(parsed_json,), daemon=True).start()
 
                 self.end_cors_headers(200)
                 resp_payload = {

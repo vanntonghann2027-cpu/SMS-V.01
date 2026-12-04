@@ -1,0 +1,18 @@
+data/
+node_modules/
+Local Data/
+__pycache__/
+database/
+assets/
+js/exceljs.min.js
+js/cambodia_geography.js
+js/app_backup.js
+js/embedded_assets.js
+package-lock.json
+*.db
+*.db-journal
+*.sqlite
+*.log
+*.pyc
+*.bak
+.DS_Store

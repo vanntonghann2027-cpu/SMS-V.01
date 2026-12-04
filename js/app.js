@@ -834,9 +834,11 @@ class ScoreManagementApp {
         if (srvData && Array.isArray(srvData.students) && srvData.students.length > 0) {
           this._restoreEpoch = srvData._restoreEpoch || null;
           loadedData = srvData;
-          // Sync to IndexedDB & localStorage as local cached copies
+          // Sync to IndexedDB as local cached copy (skip localStorage when large to avoid main-thread stall)
           AppStorage.setItem(this.storageKey, loadedData);
-          try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
+          if (srvData.students.length < 800) {
+            try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
+          }
         }
       }
     } catch (e) {
@@ -866,7 +868,9 @@ class ScoreManagementApp {
               this._restoreEpoch = staticData._restoreEpoch || null;
               loadedData = staticData;
               AppStorage.setItem(this.storageKey, loadedData);
-              try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
+              if (staticData.students.length < 800) {
+                try { localStorage.setItem(this.storageKey, JSON.stringify(loadedData)); } catch (_) { }
+              }
             }
           }
         }
@@ -1314,24 +1318,27 @@ class ScoreManagementApp {
     if (this._saveStateDebounceTimer) {
       clearTimeout(this._saveStateDebounceTimer);
     }
-    const delayMs = Math.max(50, Number(customDebounceMs) || 180);
+    const delayMs = Math.max(120, Number(customDebounceMs) || 550);
     this._saveStateDebounceTimer = setTimeout(() => {
       this._saveStateDebounceTimer = null;
       this.persistStateNow();
     }, delayMs);
 
-    // 6. Schedule heavy WASM SQLite rebuild in background idle time (6s after last input) so it never blocks UI
-    if (this._sqliteSyncDebounceTimer) {
-      clearTimeout(this._sqliteSyncDebounceTimer);
-    }
-    this._sqliteSyncDebounceTimer = setTimeout(() => {
-      this._sqliteSyncDebounceTimer = null;
-      if (typeof window !== 'undefined' && window.requestIdleCallback) {
-        window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 2000 });
-      } else {
-        this.syncToSQLite();
+    // 6. Schedule heavy WASM SQLite rebuild only when NOT on local server (server.py handles disk SQLite)
+    const isLocalServerHost = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+    if (!isLocalServerHost) {
+      if (this._sqliteSyncDebounceTimer) {
+        clearTimeout(this._sqliteSyncDebounceTimer);
       }
-    }, 6000);
+      this._sqliteSyncDebounceTimer = setTimeout(() => {
+        this._sqliteSyncDebounceTimer = null;
+        if (typeof window !== 'undefined' && window.requestIdleCallback) {
+          window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 3000 });
+        } else {
+          this.syncToSQLite();
+        }
+      }, 20000);
+    }
   }
 
   flushSaveState(options = {}) {
@@ -1339,17 +1346,20 @@ class ScoreManagementApp {
       clearTimeout(this._saveStateDebounceTimer);
       this._saveStateDebounceTimer = null;
     }
-    if (this._sqliteSyncDebounceTimer) {
-      clearTimeout(this._sqliteSyncDebounceTimer);
-    }
-    this._sqliteSyncDebounceTimer = setTimeout(() => {
-      this._sqliteSyncDebounceTimer = null;
-      if (typeof window !== 'undefined' && window.requestIdleCallback) {
-        window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 2000 });
-      } else {
-        this.syncToSQLite();
+    const isLocalServerHost = (typeof location !== 'undefined') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
+    if (!isLocalServerHost) {
+      if (this._sqliteSyncDebounceTimer) {
+        clearTimeout(this._sqliteSyncDebounceTimer);
       }
-    }, 500);
+      this._sqliteSyncDebounceTimer = setTimeout(() => {
+        this._sqliteSyncDebounceTimer = null;
+        if (typeof window !== 'undefined' && window.requestIdleCallback) {
+          window.requestIdleCallback(() => this.syncToSQLite(), { timeout: 3000 });
+        } else {
+          this.syncToSQLite();
+        }
+      }, 1500);
+    }
     return this.persistStateNow(options);
   }
 
@@ -1401,10 +1411,19 @@ class ScoreManagementApp {
     // 1. High-capacity IndexedDB
     AppStorage.setItem(this.storageKey, dataToSave);
 
-    // 2. Try saving to localStorage with QuotaExceeded protection
+    // 2. Try saving to localStorage only when payload fits (< 4 MB) to avoid guaranteed QuotaExceededError stalls
     try {
-      if (serializedJson) {
+      if (serializedJson && serializedJson.length < 4000000) {
         localStorage.setItem(this.storageKey, serializedJson);
+      } else {
+        const lightCopy = {
+          _storage: 'indexedDB',
+          studentsCount: (this.students || []).length,
+          subjects: this.subjects,
+          classSections: this.classSections || [],
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem(this.storageKey + '_meta', JSON.stringify(lightCopy));
       }
     } catch (e) {
       try {
@@ -22887,6 +22906,7 @@ class ScoreManagementApp {
   // VIEW 1: Student Information Table
   // ==========================================================================
   renderStudentTable() {
+    const renderToken = (this._studentRenderToken = (this._studentRenderToken || 0) + 1);
     const filtered = this.getFilteredStudents();
     this.studentTableBody.innerHTML = '';
 
@@ -22902,8 +22922,7 @@ class ScoreManagementApp {
       return;
     }
 
-    const fragment = document.createDocumentFragment();
-    filtered.forEach((stu, index) => {
+    const buildRow = (stu, index) => {
       const tr = document.createElement('tr');
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
 
@@ -22934,8 +22953,7 @@ class ScoreManagementApp {
             </button>
           </td>
         `;
-        fragment.appendChild(tr);
-        return;
+        return tr;
       }
 
       const initials = (stu.khmerName || '').split(' ').map(w => w[0]).join('').slice(0, 2);
@@ -23005,9 +23023,27 @@ class ScoreManagementApp {
           </button>
         </td>
       `;
-      fragment.appendChild(tr);
-    });
-    this.studentTableBody.appendChild(fragment);
+      return tr;
+    };
+
+    const CHUNK = 80;
+    const appendChunk = (startIdx) => {
+      if (this._studentRenderToken !== renderToken) return;
+      const endIdx = Math.min(startIdx + CHUNK, filtered.length);
+      const fragment = document.createDocumentFragment();
+      for (let i = startIdx; i < endIdx; i++) {
+        fragment.appendChild(buildRow(filtered[i], i));
+      }
+      this.studentTableBody.appendChild(fragment);
+      if (endIdx < filtered.length) {
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => appendChunk(endIdx));
+        } else {
+          setTimeout(() => appendChunk(endIdx), 0);
+        }
+      }
+    };
+    appendChunk(0);
   }
 
   recomputeCompetitionRanks(items) {

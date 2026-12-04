@@ -1,0 +1,37 @@
+{
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/.git/worktrees/**": true,
+    "**/node_modules/**": true,
+    "**/data/**": true,
+    "**/Local Data/**": true,
+    "**/__pycache__/**": true,
+    "**/database/*.db": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/data": true,
+    "**/Local Data": true,
+    "**/__pycache__": true,
+    "**/database/*.db": true,
+    "**/database/*.csv": true,
+    "**/database/*.xlsx": true,
+    "**/js/exceljs.min.js": true,
+    "**/js/cambodia_geography.js": true,
+    "**/js/app_backup.js": true,
+    "**/js/embedded_assets.js": true,
+    "**/package-lock.json": true
+  },
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.DS_Store": true
+  },
+  "git.ignoredRepositories": [
+    "Local Data"
+  ],
+  "typescript.disableAutomaticTypeAcquisition": true,
+  "typescript.tsserver.maxTsServerMemory": 3072,
+  "editor.largeFileOptimizations": true,
+  "editor.maxTokenizationLineLength": 5000
+}

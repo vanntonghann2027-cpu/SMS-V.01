@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "allowJs": true,
+    "checkJs": false
+  },
+  "exclude": [
+    "node_modules",
+    "data",
+    "database",
+    "Local Data",
+    "__pycache__",
+    "js/exceljs.min.js",
+    "js/cambodia_geography.js",
+    "js/app_backup.js",
+    "js/embedded_assets.js"
+  ]
+}
