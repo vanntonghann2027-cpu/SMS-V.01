@@ -989,6 +989,23 @@
                   <!-- Dynamic content rendered by JS for Attendance Recording -->
                 </div>
 
+                <!-- Custom Exam Candidates Report Options Block (ស្ថិតិបេក្ខជនប្រឡងសញ្ញាបត្របឋមភូមិ & ទុតិយភូមិ) -->
+                <div id="examCandidatesOptionsBlock"
+                  style="display: none; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 10px; padding: 10px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                  <div class="report-field" style="min-width: 240px; flex: 1;">
+                    <label for="examCandidateSessionInput" style="font-weight: 700; font-size: 0.85rem;">សម័យប្រឡង</label>
+                    <input type="text" id="examCandidateSessionInput" value="០៥ កក្កដា ២០២៧"
+                      placeholder="ឧ. ០៥ កក្កដា ២០២៧ ឬ ៩ សីហា ២០២៧"
+                      style="width: 100%; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit;">
+                  </div>
+                  <div class="report-field" style="min-width: 200px;">
+                    <label for="examCandidateRightTagInput" style="font-weight: 700; font-size: 0.85rem;">ស្លាកខាងស្តាំ (គំរូ / ថ្នាក់)</label>
+                    <input type="text" id="examCandidateRightTagInput" value="គំរូ A"
+                      placeholder="ឧ. គំរូ A ឬ ថ្នាក់៖ វិទ្យាសាស្ត្រ"
+                      style="width: 100%; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit;">
+                  </div>
+                </div>
+
                 <!-- Signature & Seal Settings -->
                 <div class="report-section-head">ចុះហត្ថលេខា និងត្រាកំណត់ទម្រង់</div>
                 <div class="report-sign-block">
@@ -5919,7 +5936,7 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261204_10"></script>
+  <script src="js/app.js?v=20261204_11"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>

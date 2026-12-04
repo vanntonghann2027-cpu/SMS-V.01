@@ -8223,6 +8223,16 @@ class ScoreManagementApp {
               { v: 'data', label: 'បោះពុម្ពតាមទិន្នន័យបានបញ្ចូល', hint: '(បង្ហាញការកត់ត្រា ច អ និងចំនួនសរុបជាក់ស្តែង)' },
               { v: 'blank', label: 'បោះពុម្ពគម្រូទទេ (សម្រាប់សិស្សស្រង់ដោយដៃ)', hint: '(បញ្ជីឈ្មោះទទេ និងសរុបទទេ សម្រាប់សិស្សស្រង់វត្តមានដោយដៃ)' }
             ]
+          },
+          {
+            key: 'exam_candidates',
+            label: 'ស្ថិតិបេក្ខជនប្រឡងសញ្ញាបត្រ',
+            desc: 'បញ្ជីស្ថិតិបេក្ខជនប្រឡងសញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ (ថ្នាក់ទី៩) និង ទុតិយភូមិ (ថ្នាក់ទី១២)',
+            options: [
+              { v: 'diploma_g9', label: 'ប្រឡងសញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ (ថ្នាក់ទី៩)', hint: '(គំរូ A • សម័យប្រឡង៖ ០៥ កក្កដា ២០២៧)' },
+              { v: 'bacii_g12_sci', label: 'ប្រឡងសញ្ញាបត្រមធ្យមសិក្សាទុតិយភូមិ — វិទ្យាសាស្ត្រ (ថ្នាក់ទី១២)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រ • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' },
+              { v: 'bacii_g12_soc', label: 'ប្រឡងសញ្ញាបត្រមធ្យមសិក្សាទុតិយភូមិ — វិទ្យាសាស្ត្រសង្គម (ថ្នាក់ទី១២)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រសង្គម • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' }
+            ]
           }
         ]
       },
@@ -8873,7 +8883,14 @@ class ScoreManagementApp {
       gradeSel.addEventListener('change', () => {
         this.populateReportClassSelect();
         this.hideReportPreview();
-        if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance' || this.reportState.itemKey === 'student_list')) {
+        if (this.reportState && this.reportState.itemKey === 'exam_candidates') {
+          const gVal = gradeSel.value;
+          if (gVal === 'grade_9') this.reportState.option = 'diploma_g9';
+          else if (gVal === 'grade_12_sci') this.reportState.option = 'bacii_g12_sci';
+          else if (gVal === 'grade_12_soc') this.reportState.option = 'bacii_g12_soc';
+          this.syncExamCandidatesInputsForOption(this.reportState.option, true);
+          this.renderReportsView();
+        } else if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance' || this.reportState.itemKey === 'student_list')) {
           this.renderReportsView();
         }
       });
@@ -9047,11 +9064,13 @@ class ScoreManagementApp {
     const isLibrary = groupKey === 'report_library';
     const isHomeroom = groupKey === 'report_homeroom';
     const isAttendance = (groupKey === 'report_student' && this.reportState.itemKey === 'monthly_attendance');
+    const isExamCandidates = (groupKey === 'report_student' && this.reportState.itemKey === 'exam_candidates');
     const studyBlock = document.getElementById('studyReportOptionsBlock');
     const genericOptsRow = document.getElementById('reportOptionsRow');
     const libraryBlock = document.getElementById('libraryReportOptionsBlock');
     const homeroomBlock = document.getElementById('homeroomReportOptionsBlock');
     const attendanceBlock = document.getElementById('attendanceReportOptionsBlock');
+    const examCandidatesBlock = document.getElementById('examCandidatesOptionsBlock');
     const optionsHead = document.getElementById('reportOptionsHead');
 
     if (studyBlock) studyBlock.style.display = isStudy ? 'flex' : 'none';
@@ -9059,6 +9078,7 @@ class ScoreManagementApp {
     if (libraryBlock) libraryBlock.style.display = isLibrary ? 'flex' : 'none';
     if (homeroomBlock) homeroomBlock.style.display = isHomeroom ? 'flex' : 'none';
     if (attendanceBlock) attendanceBlock.style.display = isAttendance ? 'flex' : 'none';
+    if (examCandidatesBlock) examCandidatesBlock.style.display = isExamCandidates ? 'flex' : 'none';
     const btnReportWord = document.getElementById('btnReportWord');
     if (btnReportWord) btnReportWord.style.display = (isHomeroom || isAttendance) ? 'inline-flex' : 'none';
     const isStudyPlan = (isHomeroom && this.reportState.itemKey === 'student_study_plan');
@@ -9083,10 +9103,24 @@ class ScoreManagementApp {
     if (isAttendance && this.reportState.option !== 'data' && this.reportState.option !== 'blank') {
       this.reportState.option = 'data';
     }
+    if (isExamCandidates && !['diploma_g9', 'bacii_g12_sci', 'bacii_g12_soc'].includes(this.reportState.option)) {
+      this.reportState.option = 'diploma_g9';
+    }
 
     // Default grade filter to currently active grade the first time (or smart lower/upper secondary grade for library)
     const gradeSel = document.getElementById('reportGradeSelect');
-    if (gradeSel && (isLibrary || isHomeroom || isAttendance)) {
+    if (gradeSel && isExamCandidates) {
+      const targetGradeByOpt = {
+        diploma_g9: 'grade_9',
+        bacii_g12_sci: 'grade_12_sci',
+        bacii_g12_soc: 'grade_12_soc'
+      };
+      const desiredGrade = targetGradeByOpt[this.reportState.option] || 'grade_9';
+      if (gradeSel.value !== desiredGrade) {
+        gradeSel.value = desiredGrade;
+      }
+      this.syncExamCandidatesInputsForOption(this.reportState.option, false);
+    } else if (gradeSel && (isLibrary || isHomeroom || isAttendance)) {
       const validGrades = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'];
       const valid = (this.students || []).filter(s => !this.isIncompleteLateStudent(s));
       const hasCurrent = validGrades.includes(gradeSel.value) && valid.some(s => this.studentMatchesGrade(s, gradeSel.value));
@@ -9172,6 +9206,20 @@ class ScoreManagementApp {
             if (isAttendance) {
               const attModeSel = document.getElementById('attPrintModeSelect');
               if (attModeSel && attModeSel.value !== opt.v) attModeSel.value = opt.v;
+            }
+            if (isExamCandidates) {
+              const targetGradeByOpt = {
+                diploma_g9: 'grade_9',
+                bacii_g12_sci: 'grade_12_sci',
+                bacii_g12_soc: 'grade_12_soc'
+              };
+              if (gradeSel && targetGradeByOpt[opt.v]) {
+                gradeSel.value = targetGradeByOpt[opt.v];
+                this.populateReportClassSelect();
+                const clsSel = document.getElementById('reportClassSelect');
+                if (clsSel) clsSel.value = 'ALL';
+              }
+              this.syncExamCandidatesInputsForOption(opt.v, true);
             }
             if (isHomeroom || isAttendance) {
               const pCard = document.getElementById('reportPreviewCard');
@@ -15622,6 +15670,9 @@ class ScoreManagementApp {
       case 'monthly_attendance': {
         return this.buildMonthlyAttendanceReportData(f, option);
       }
+      case 'exam_candidates': {
+        return this.buildExamCandidatesReportData(f, option);
+      }
       case 'transcript':
       case 'result_list': {
         const res = this.computeReportResults(this.getReportStudents(f), f.period);
@@ -17694,8 +17745,374 @@ class ScoreManagementApp {
     this.showToast('បាននាំចេញរបាយការណ៍បោះបង់ការសិក្សាជា Excel ជោគជ័យ!', 'success');
   }
 
+  syncExamCandidatesInputsForOption(optKey, forceReset = false) {
+    const defaults = {
+      diploma_g9: { session: '០៥ កក្កដា ២០២៧', rightTag: 'គំរូ A' },
+      bacii_g12_sci: { session: '៩ សីហា ២០២៧', rightTag: 'ថ្នាក់៖ វិទ្យាសាស្ត្រ' },
+      bacii_g12_soc: { session: '៩ សីហា ២០២៧', rightTag: 'ថ្នាក់៖ វិទ្យាសាស្ត្រសង្គម' }
+    };
+    const cfg = defaults[optKey] || defaults.diploma_g9;
+    const sessEl = document.getElementById('examCandidateSessionInput');
+    const tagEl = document.getElementById('examCandidateRightTagInput');
+    if (sessEl && (forceReset || !sessEl.value.trim() || sessEl.getAttribute('data-exam-opt') !== optKey)) {
+      sessEl.value = cfg.session;
+      sessEl.setAttribute('data-exam-opt', optKey);
+    }
+    if (tagEl && (forceReset || !tagEl.value.trim() || tagEl.getAttribute('data-exam-opt') !== optKey)) {
+      tagEl.value = cfg.rightTag;
+      tagEl.setAttribute('data-exam-opt', optKey);
+    }
+  }
+
+  buildExamCandidatesReportData(f, option) {
+    const optKey = ['diploma_g9', 'bacii_g12_sci', 'bacii_g12_soc'].includes(option) ? option : 'diploma_g9';
+    const isDiploma = optKey === 'diploma_g9';
+    const gradeKeyMap = {
+      diploma_g9: 'grade_9',
+      bacii_g12_sci: 'grade_12_sci',
+      bacii_g12_soc: 'grade_12_soc'
+    };
+    const effectiveGradeKey = gradeKeyMap[optKey];
+    const effectiveFilters = {
+      ...(f || {}),
+      gradeKey: effectiveGradeKey,
+      classVal: (f && f.classVal) ? f.classVal : 'ALL',
+      program: 'ALL'
+    };
+
+    const students = this.getReportStudents(effectiveFilters).slice().sort((a, b) =>
+      String(a.khmerName || '').localeCompare(String(b.khmerName || ''), 'km')
+    );
+
+    const isFemaleStu = (s) => {
+      const g = String((s && s.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+
+    const defaultSession = isDiploma ? '០៥ កក្កដា ២០២៧' : '៩ សីហា ២០២៧';
+    const defaultRightTag = isDiploma
+      ? 'គំរូ A'
+      : (optKey === 'bacii_g12_sci' ? 'ថ្នាក់៖ វិទ្យាសាស្ត្រ' : 'ថ្នាក់៖ វិទ្យាសាស្ត្រសង្គម');
+
+    const sessEl = document.getElementById('examCandidateSessionInput');
+    const tagEl = document.getElementById('examCandidateRightTagInput');
+    const sessionText = (sessEl && sessEl.value.trim()) || defaultSession;
+    const rightTag = (tagEl && tagEl.value.trim()) || defaultRightTag;
+
+    const title = isDiploma
+      ? 'ស្ថិតិបេក្ខជនប្រឡងសញ្ញាបត្រមធ្យមសិក្សាបឋមភូមិ'
+      : 'ស្ថិតិបេក្ខជនប្រឡងសញ្ញាបត្រមធ្យមសិក្សាទុតិយភូមិ';
+
+    const columns = [
+      'ល.រ',
+      'គោត្តនាម-នាម',
+      'ភេទ',
+      'ថ្ងៃខែឆ្នាំកំណើត',
+      'ទីកន្លែងកំណើត',
+      'ឈ្មោះឪពុក',
+      'មុខរបរ',
+      'ឈ្មោះម្តាយ',
+      'មុខរបរ',
+      'ផ្សេងៗ'
+    ];
+
+    const rows = students.map((s, idx) => [
+      idx + 1,
+      String(s.khmerName || '').trim(),
+      isFemaleStu(s) ? 'ស' : 'ប',
+      this.formatReportDob(s.dob),
+      String(s.birthPlace || s.pob || '').replace(/\s+/g, ' ').trim(),
+      String(s.fatherName || '').trim(),
+      String(s.fatherJob || s.fatherOccupation || '').trim(),
+      String(s.motherName || '').trim(),
+      String(s.motherJob || s.motherOccupation || '').trim(),
+      ''
+    ]);
+
+    // Append 3 blank trailing rows matching official MoEYS template
+    const blankCount = students.length === 0 ? 7 : 3;
+    for (let b = 0; b < blankCount; b++) {
+      rows.push(['', '', '', '', '', '', '', '', '', '']);
+    }
+
+    const totalCount = students.length;
+    const femaleCount = students.filter(isFemaleStu).length;
+    const scopeLabel = [
+      this.resolveGradeLabelFromKey(effectiveGradeKey),
+      effectiveFilters.classVal === 'ALL' ? '' : `ថ្នាក់ ${effectiveFilters.classVal}`
+    ].filter(Boolean).join(' - ');
+
+    return {
+      title,
+      subtitle: scopeLabel,
+      isExamCandidates: true,
+      examCandidatesMeta: {
+        optKey,
+        isDiploma,
+        sessionText,
+        rightTag,
+        totalCount,
+        femaleCount,
+        classVal: effectiveFilters.classVal
+      },
+      columns,
+      rows,
+      footer: null,
+      cards: null,
+      filters: effectiveFilters,
+      summary: `បេក្ខជនសរុប៖ ${totalCount} នាក់ (ស្រី ${femaleCount} នាក់)`
+    };
+  }
+
+  buildExamCandidatesTableHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const meta = data.examCandidatesMeta || {};
+    const f = data.filters || {};
+
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ព.ស ២៥៧០';
+    let solarLine = 'សៀមរាប ថ្ងៃទី............ខែ..............ឆ្នាំ២០២៦';
+    if (f.showDate && f.signDate) {
+      try {
+        const l = this.getKhmerLunarDate(f.signDate);
+        if (l) lunarLine = l;
+      } catch (_) {}
+      const sol = this.formatKhmerDocSolarDate(f.signDate, 'សៀមរាប');
+      if (sol) solarLine = sol;
+    }
+
+    const headHtml = `
+      <div style="display: grid; grid-template-columns: 1fr 2.4fr 1fr; align-items: start; margin-bottom: 8px;">
+        <div style="font-size: 9.5pt; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; text-align: left; line-height: 1.5;">
+          <div style="font-weight: 700;">វិទ្យាល័យ ២៨ មករា</div>
+          <div style="font-size: 8.5pt;">សរុប៖ ${meta.totalCount ?? 0} នាក់ (ស្រី ${meta.femaleCount ?? 0} នាក់)</div>
+        </div>
+        <div style="text-align: center; line-height: 1.55;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 12pt; font-weight: 400;">${esc(data.title)}</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10.5pt; font-weight: 400;">សម័យប្រឡង៖ ${esc(meta.sessionText || '')}</div>
+        </div>
+        <div style="text-align: right; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 10pt; font-weight: 700; padding-top: 2px;">
+          ${esc(meta.rightTag || '')}
+        </div>
+      </div>`;
+
+    const colWidths = ['4%', '13%', '3.5%', '8.5%', '26%', '10.5%', '8.5%', '10.5%', '8.5%', '7%'];
+    const tableHtml = `
+      <table class="doc-table" style="width: 100%; border-collapse: collapse; font-size: 8.5pt; table-layout: auto;">
+        <thead>
+          <tr>
+            ${data.columns.map((c, idx) => `<th style="width: ${colWidths[idx] || 'auto'}; white-space: nowrap; text-align: center; padding: 4px 4px; background: #f8fafc;">${esc(c)}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${data.rows.map(r => `
+            <tr style="height: 22px;">
+              ${r.map((val, idx) => {
+                const isCenter = (idx === 0 || idx === 2 || idx === 3 || idx === 9);
+                const nowrap = (idx === 0 || idx === 1 || idx === 2 || idx === 3 || idx === 5 || idx === 7) ? 'white-space: nowrap;' : '';
+                return `<td style="text-align: ${isCenter ? 'center' : 'left'}; padding: 3px 5px; ${nowrap}">${esc(val)}</td>`;
+              }).join('')}
+            </tr>`).join('')}
+        </tbody>
+      </table>`;
+
+    const footerHtml = `
+      <div style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 9.5pt;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 0 12px;">
+          <div style="text-align: center; min-width: 200px; padding-top: 18px; line-height: 1.7;">
+            <div style="font-weight: 700;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; margin-top: 2px;">នាយកសាលា</div>
+            <div style="height: 46px;"></div>
+          </div>
+          <div style="text-align: center; min-width: 280px; line-height: 1.7;">
+            <div>${esc(lunarLine)}</div>
+            <div>${esc(solarLine)}</div>
+            <div style="font-weight: 700; margin-top: 2px;">អ្នកធ្វើតារាង</div>
+            <div style="height: 46px;"></div>
+          </div>
+        </div>
+        <div style="text-align: center; margin-top: 4px; line-height: 1.7;">
+          <div>បានឃើញនិងឯកភាព</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10.5pt;">ប្រធានមន្ទីរអប់រំ យុវជន និងកីឡាខេត្ត</div>
+          <div style="height: 40px;"></div>
+        </div>
+      </div>`;
+
+    return headHtml + tableHtml + footerHtml;
+  }
+
+  async exportExamCandidatesExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const meta = data.examCandidatesMeta || {};
+    const f = data.filters || {};
+    const wb = new ExcelJS.Workbook();
+    const sheetTitle = meta.isDiploma ? 'បេក្ខជនបឋមភូមិ' : (meta.optKey === 'bacii_g12_sci' ? 'ទុតិយភូមិ_វិទ្យាសាស្ត្រ' : 'ទុតិយភូមិ_សង្គម');
+    const ws = wb.addWorksheet(sheetTitle.slice(0, 31));
+
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    const TEXT_BLACK = { argb: 'FF000000' };
+
+    ws.pageSetup = {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.35, bottom: 0.35, header: 0.2, footer: 0.2 }
+    };
+
+    const calcW = (idx, minW, maxW) => {
+      let maxLen = String(data.columns[idx] || '').length;
+      (data.rows || []).forEach(r => {
+        const len = String(r[idx] ?? '').trim().length;
+        if (len > maxLen) maxLen = len;
+      });
+      return Math.min(maxW, Math.max(minW, Math.ceil(maxLen * 1.1 + 3)));
+    };
+    const mins = [5, 18, 5, 13, 34, 15, 11, 15, 11, 9];
+    const maxs = [7, 26, 6, 15, 52, 22, 16, 22, 16, 14];
+    ws.columns = mins.map((m, i) => ({ width: calcW(i, m, maxs[i]) }));
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    // Row 1: Title + Top-right tag (គំរូ A / ថ្នាក់៖ វិទ្យាសាស្ត្រ)
+    ws.mergeCells(1, 1, 1, 2);
+    ws.getCell(1, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    styleBox(1, 1, 1, 2, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(1, 3, 1, 8);
+    ws.getCell(1, 3).value = data.title;
+    styleBox(1, 3, 1, 8, { font: { name: FONT_MUOL, size: 12, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(1, 9, 1, 10);
+    ws.getCell(1, 9).value = meta.rightTag || '';
+    styleBox(1, 9, 1, 10, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'right', vertical: 'middle' } });
+    ws.getRow(1).height = 24;
+
+    // Row 2: Exam Session
+    ws.mergeCells(2, 1, 2, 2);
+    ws.getCell(2, 1).value = `សរុប៖ ${meta.totalCount ?? 0} នាក់ (ស្រី ${meta.femaleCount ?? 0})`;
+    styleBox(2, 1, 2, 2, { font: { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(2, 3, 2, 8);
+    ws.getCell(2, 3).value = `សម័យប្រឡង៖ ${meta.sessionText || ''}`;
+    styleBox(2, 3, 2, 8, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(2).height = 22;
+
+    // Row 3: Table Header
+    let curRow = 3;
+    data.columns.forEach((colLabel, i) => {
+      ws.getCell(curRow, i + 1).value = colLabel;
+    });
+    styleBox(curRow, 1, curRow, 10, {
+      font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+      fill: HEADER_FILL,
+      border: THIN_BORDER
+    });
+    ws.getRow(curRow).height = 24;
+    curRow++;
+
+    // Data rows + blank rows
+    (data.rows || []).forEach(r => {
+      r.forEach((val, i) => {
+        const cell = ws.getCell(curRow, i + 1);
+        cell.value = val ?? '';
+        cell.font = { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK };
+        const isCenter = (i === 0 || i === 2 || i === 3 || i === 9);
+        cell.alignment = { horizontal: isCenter ? 'center' : 'left', vertical: 'middle', wrapText: i === 4 };
+        cell.border = THIN_BORDER;
+      });
+      ws.getRow(curRow).height = 20;
+      curRow++;
+    });
+
+    // Footer Signature Block matching screenshot
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ព.ស ២៥៧០';
+    let solarLine = 'សៀមរាប ថ្ងៃទី............ខែ..............ឆ្នាំ២០២៦';
+    if (f.showDate && f.signDate) {
+      try {
+        const l = this.getKhmerLunarDate(f.signDate);
+        if (l) lunarLine = l;
+      } catch (_) {}
+      const sol = this.formatKhmerDocSolarDate(f.signDate, 'សៀមរាប');
+      if (sol) solarLine = sol;
+    }
+
+    ws.mergeCells(curRow, 6, curRow, 10);
+    ws.getCell(curRow, 6).value = lunarLine;
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 20;
+    curRow++;
+
+    ws.mergeCells(curRow, 1, curRow, 3);
+    ws.getCell(curRow, 1).value = 'បានឃើញ និងឯកភាព';
+    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(curRow, 6, curRow, 10);
+    ws.getCell(curRow, 6).value = solarLine;
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 20;
+    curRow++;
+
+    ws.mergeCells(curRow, 1, curRow, 3);
+    ws.getCell(curRow, 1).value = 'នាយកសាលា';
+    styleBox(curRow, 1, curRow, 3, { font: { name: FONT_MUOL, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(curRow, 6, curRow, 10);
+    ws.getCell(curRow, 6).value = 'អ្នកធ្វើតារាង';
+    styleBox(curRow, 6, curRow, 10, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 21;
+    curRow += 2;
+
+    ws.mergeCells(curRow, 3, curRow, 7);
+    ws.getCell(curRow, 3).value = 'បានឃើញនិងឯកភាព';
+    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 20;
+    curRow++;
+
+    ws.mergeCells(curRow, 3, curRow, 7);
+    ws.getCell(curRow, 3).value = 'ប្រធានមន្ទីរអប់រំ យុវជន និងកីឡាខេត្ត';
+    styleBox(curRow, 3, curRow, 7, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 22;
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const fnameTag = meta.isDiploma ? 'បឋមភូមិ_ថ្នាក់ទី៩' : (meta.optKey === 'bacii_g12_sci' ? 'ទុតិយភូមិ_វិទ្យាសាស្ត្រ' : 'ទុតិយភូមិ_សង្គម');
+    a.download = `ស្ថិតិបេក្ខជនប្រឡង_${fnameTag}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
+  }
+
   buildReportTableHtml(data) {
     const esc = v => this.escapeReportHtml(v);
+    if (data.isExamCandidates) {
+      return this.buildExamCandidatesTableHtml(data);
+    }
     if (data.isDropoutSummary) {
       return this.buildDropoutSummaryTableHtml(data);
     }
@@ -18590,7 +19007,7 @@ class ScoreManagementApp {
     if (!card || !body) return;
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = data.isDropoutSummary
+    const isLandscape = (data.isDropoutSummary || data.isExamCandidates)
       ? true
       : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
         ? false
@@ -18642,14 +19059,14 @@ class ScoreManagementApp {
           ? this.buildReportCardsHtml(data.cards)
           : this.buildReportTableHtml(data)));
 
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : this.buildReportHeaderHtml(data);
 
     body.innerHTML = `
       ${headerHtml}
       ${tableHtml}
-      ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
-      ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
-      ${(data.isMonthlyAttendance || data.isStudentStudyPlan) ? '' : signHtml}
+      ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
+      ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
+      ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : signHtml}
     `;
 
     card.style.display = 'flex';
@@ -18701,7 +19118,7 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = data.isDropoutSummary
+    const isLandscape = (data.isDropoutSummary || data.isExamCandidates)
       ? true
       : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
         ? false
@@ -18747,7 +19164,7 @@ class ScoreManagementApp {
       : (data.isMonthlyAttendance
         ? this.buildMonthlyAttendanceTableHtml(data)
         : (data.cards ? this.buildReportCardsHtml(data.cards) : this.buildReportTableHtml(data)));
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : this.buildReportHeaderHtml(data);
     const fullHtml = `<!DOCTYPE html>
       <html lang="km"><head><meta charset="UTF-8"><title>${esc(data.title)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&family=Siemreap&display=swap" rel="stylesheet">
@@ -18814,9 +19231,9 @@ class ScoreManagementApp {
       </style></head><body>
         ${headerHtml}
         ${content}
-        ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
-        ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan ? `<div class="summary">${esc(data.summary)}</div>` : ''}
-        ${(data.isMonthlyAttendance || data.isStudentStudyPlan) ? '' : signHtml}
+        ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
+        ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div class="summary">${esc(data.summary)}</div>` : ''}
+        ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : signHtml}
       </body></html>`;
 
     this.printHtmlDirectly(fullHtml);
@@ -18840,6 +19257,11 @@ class ScoreManagementApp {
 
     if (data.isDropoutSummary || itemKey === 'dropout') {
       await this.exportDropoutReportExcel(data);
+      return;
+    }
+
+    if (data.isExamCandidates || itemKey === 'exam_candidates') {
+      await this.exportExamCandidatesExcel(data);
       return;
     }
 
