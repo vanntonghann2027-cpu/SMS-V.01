@@ -15437,17 +15437,20 @@ class ScoreManagementApp {
         appendBlankRows(8);
       } else {
         data.columns = ['ល.រ', 'គោត្តនាម-នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'មកពីសាលា', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
-        data.rows = list.map((s, i) => [
-          this.toKhmerNum(i + 1),
-          s.khmerName,
-          s.gender === 'ស្រី' ? 'ស' : 'ប',
-          this.formatReportDob(s.dob),
-          s.fromClass || s.oldClass || '',
-          s.primarySchool || s.fromSchool || '',
-          s.repeatGrade || s.repeatedGrade || '',
-          s.transferFrom || '',
-          s.note || ''
-        ]);
+        data.rows = list.map((s, i) => {
+          const g7School = this.resolveGrade7SchoolColumns(s);
+          return [
+            this.toKhmerNum(i + 1),
+            s.khmerName,
+            s.gender === 'ស្រី' ? 'ស' : 'ប',
+            this.formatReportDob(s.dob),
+            s.fromClass || s.oldClass || '',
+            g7School.fromSchool,
+            s.repeatGrade || s.repeatedGrade || '',
+            g7School.transferFrom,
+            s.note || ''
+          ];
+        });
         appendBlankRows(9);
       }
       data.summary = `សិស្សសរុប៖ ${list.length} នាក់ | សិស្សស្រី៖ ${totalFemale} នាក់`;
@@ -15468,6 +15471,25 @@ class ScoreManagementApp {
       data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
     }
     return data;
+  }
+
+  resolveGrade7SchoolColumns(student) {
+    const allowedPrimarySchools = new Set([
+      'បឋមសិក្សាត្រុំ',
+      'បឋមសិក្សាជ្រោយ',
+      'បឋមសិក្សាអំពៅដៀប'
+    ]);
+    const normalizeSchool = (v) => String(v || '').replace(/[\s\u200B-\u200D\uFEFF]+/g, '').trim();
+    const rawSchool = String((student && (student.primarySchool || student.fromSchool)) || '').trim();
+    const rawTransfer = String((student && student.transferFrom) || '').trim();
+
+    if (!rawSchool) {
+      return { fromSchool: '', transferFrom: rawTransfer };
+    }
+    if (allowedPrimarySchools.has(normalizeSchool(rawSchool))) {
+      return { fromSchool: rawSchool, transferFrom: rawTransfer };
+    }
+    return { fromSchool: '', transferFrom: rawTransfer || rawSchool };
   }
 
   buildReportData() {
@@ -25906,6 +25928,7 @@ class ScoreManagementApp {
       }
     } else {
       targetStudents.forEach((stu, idx) => {
+        const g7School = tplKey === 'grade_7' ? this.resolveGrade7SchoolColumns(stu) : null;
         const row = colDefs.map(col => {
           if (col.key === 'index') return String(idx + 1);
           if (col.key === 'class') return stu.class || '';
@@ -25914,6 +25937,8 @@ class ScoreManagementApp {
             return stu.classType || 'ទូទៅ';
           }
           if (col.key === 'fromClass') return stu.fromClass || stu.oldClass || '';
+          if (g7School && col.key === 'primarySchool') return g7School.fromSchool;
+          if (g7School && col.key === 'transferFrom') return g7School.transferFrom;
           const val = stu[col.key];
           return val !== undefined && val !== null ? String(val) : '';
         });
