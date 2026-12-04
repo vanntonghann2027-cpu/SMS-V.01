@@ -988,6 +988,16 @@ class ScoreManagementApp {
       });
       if (resp.ok) {
         const resJson = await resp.json();
+        if (resJson && resJson.status === 'stale_ignored') {
+          if (resJson.restoreEpoch) {
+            this._restoreEpoch = resJson.restoreEpoch;
+          }
+          if (!this._staleReloadToastShown && typeof this.showToast === 'function') {
+            this._staleReloadToastShown = true;
+            this.showToast('ទិន្នន័យលើ Server ត្រូវបានកែប្រែថ្មី! សូមចុច Reload (Cmd+Shift+R) រួចសាកល្បងម្ដងទៀត។', 'warning');
+          }
+          return;
+        }
         if (resJson && resJson.roomSubjectSecrets && Object.keys(resJson.roomSubjectSecrets).length > 0) {
           this.roomSubjectSecrets = resJson.roomSubjectSecrets;
           try {
@@ -1187,7 +1197,6 @@ class ScoreManagementApp {
     if (this.roomSubjectSecrets && Object.keys(this.roomSubjectSecrets).length > 0 && !this.roomSubjectSecretsByPeriod[initPeriodKey]) {
       this.roomSubjectSecretsByPeriod[initPeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
     }
-    this._stateUpdatedAt = parsed.updatedAt || null;
     this.classSections = (Array.isArray(parsed.classSections) && parsed.classSections.length > 0)
       ? parsed.classSections
       : ((parsed.classSections && typeof parsed.classSections === 'object' && Object.values(parsed.classSections).length > 0)
@@ -1384,7 +1393,6 @@ class ScoreManagementApp {
       _restoreEpoch: this._restoreEpoch || null,
       updatedAt: new Date().toISOString()
     };
-    this._stateUpdatedAt = dataToSave.updatedAt;
     if (this._pendingExplicitSecretMatrixSave) {
       dataToSave._explicitSecretMatrixSave = true;
       this._pendingExplicitSecretMatrixSave = false;
@@ -26500,6 +26508,9 @@ class ScoreManagementApp {
     gradeEntry.sections = updatedSections;
 
     this.flushSaveState();
+    if (typeof this.pushToSupabase === 'function') {
+      this.pushToSupabase({ silent: true }).catch(() => {});
+    }
     this.syncClassSectionDependentViews();
     this.showToast('បានរក្សាទុកការកំណត់ផ្នែកថ្នាក់ជោគជ័យ!', 'success');
   }
@@ -39404,9 +39415,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
               const pulledSections = Array.isArray(v.classSections)
                 ? v.classSections
                 : Object.values(v.classSections);
-              const localEmpty = !Array.isArray(this.classSections) || this.classSections.length === 0;
-              const cloudIsNewer = !this._stateUpdatedAt || (v.updatedAt && new Date(v.updatedAt).getTime() > new Date(this._stateUpdatedAt).getTime());
-              if (Array.isArray(pulledSections) && pulledSections.length > 0 && (localEmpty || cloudIsNewer)) {
+              if (Array.isArray(pulledSections) && pulledSections.length > 0) {
                 this.classSections = pulledSections;
                 this.mergeDefaultAndStudentSections();
               }
