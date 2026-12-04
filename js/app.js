@@ -1187,6 +1187,7 @@ class ScoreManagementApp {
     if (this.roomSubjectSecrets && Object.keys(this.roomSubjectSecrets).length > 0 && !this.roomSubjectSecretsByPeriod[initPeriodKey]) {
       this.roomSubjectSecretsByPeriod[initPeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
     }
+    this._stateUpdatedAt = parsed.updatedAt || null;
     this.classSections = (Array.isArray(parsed.classSections) && parsed.classSections.length > 0)
       ? parsed.classSections
       : ((parsed.classSections && typeof parsed.classSections === 'object' && Object.values(parsed.classSections).length > 0)
@@ -1383,6 +1384,7 @@ class ScoreManagementApp {
       _restoreEpoch: this._restoreEpoch || null,
       updatedAt: new Date().toISOString()
     };
+    this._stateUpdatedAt = dataToSave.updatedAt;
     if (this._pendingExplicitSecretMatrixSave) {
       dataToSave._explicitSecretMatrixSave = true;
       this._pendingExplicitSecretMatrixSave = false;
@@ -26454,6 +26456,9 @@ class ScoreManagementApp {
       }
       gradeEntry.sections.splice(index, 1);
       this.flushSaveState();
+      if (typeof this.pushToSupabase === 'function') {
+        this.pushToSupabase({ silent: true }).catch(() => {});
+      }
       this.syncClassSectionDependentViews();
       this.showToast(`បានលុបផ្នែកថ្នាក់ "${formattedClassCode}" និងរក្សាទុករួចរាល់!`, 'info');
     }
@@ -39399,7 +39404,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
               const pulledSections = Array.isArray(v.classSections)
                 ? v.classSections
                 : Object.values(v.classSections);
-              if (Array.isArray(pulledSections) && pulledSections.length > 0) {
+              const localEmpty = !Array.isArray(this.classSections) || this.classSections.length === 0;
+              const cloudIsNewer = !this._stateUpdatedAt || (v.updatedAt && new Date(v.updatedAt).getTime() > new Date(this._stateUpdatedAt).getTime());
+              if (Array.isArray(pulledSections) && pulledSections.length > 0 && (localEmpty || cloudIsNewer)) {
                 this.classSections = pulledSections;
                 this.mergeDefaultAndStudentSections();
               }
