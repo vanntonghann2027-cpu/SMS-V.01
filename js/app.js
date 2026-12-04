@@ -26402,6 +26402,39 @@ class ScoreManagementApp {
     this.showToast(`បានបន្ថែមផ្នែកថ្នាក់ ${addedCode} រួចរាល់!`, 'success');
   }
 
+  unassignStudentsFromSection(gradeKey, gradeEntry, section) {
+    const formattedClassCode = this.formatSectionClassName(gradeKey, section);
+    const legacyClassName = gradeEntry ? `${gradeEntry.name} ${section}`.trim() : '';
+    const fallbackGradeClass = this.resolveGradeLabelFromKey(gradeKey) || '';
+    let moved = 0;
+    (this.students || []).forEach(s => {
+      if (!s || s.isDeleted) return;
+      if (s.class === formattedClassCode || (legacyClassName && s.class === legacyClassName)) {
+        s.oldClass = s.oldClass || s.class;
+        s.class = fallbackGradeClass;
+        s.newClass = fallbackGradeClass;
+        moved++;
+      }
+    });
+    return moved;
+  }
+
+  renameStudentsInSection(gradeKey, gradeEntry, oldSection, newSection) {
+    const oldCode = this.formatSectionClassName(gradeKey, oldSection);
+    const legacyOld = gradeEntry ? `${gradeEntry.name} ${oldSection}`.trim() : '';
+    const newCode = this.formatSectionClassName(gradeKey, newSection);
+    let renamed = 0;
+    (this.students || []).forEach(s => {
+      if (!s || s.isDeleted) return;
+      if (s.class === oldCode || (legacyOld && s.class === legacyOld)) {
+        s.class = newCode;
+        s.newClass = newCode;
+        renamed++;
+      }
+    });
+    return renamed;
+  }
+
   removeClassSection(index) {
     const gradeKey = this.sectionGradeSelect.value;
     const gradeEntry = this.classSections.find(c => c.gradeLevel === gradeKey);
@@ -26411,15 +26444,14 @@ class ScoreManagementApp {
     const formattedClassCode = this.formatSectionClassName(gradeKey, section);
     const matchingCount = this.countActiveStudentsInSection(gradeKey, gradeEntry, section);
 
-    if (matchingCount > 0) {
-      this.showToast(
-        `មិនអាចលុបផ្នែកថ្នាក់ "${formattedClassCode}" បានទេ ដោយសារមានសិស្សចំនួន ${matchingCount} នាក់កំពុងស្ថិតក្នុងថ្នាក់នេះ! សូមផ្ទេរ ឬប្តូរថ្នាក់សិស្សចេញជាមុនសិន។`,
-        'error'
-      );
-      return;
-    }
+    const promptMsg = matchingCount > 0
+      ? `ផ្នែកថ្នាក់ "${formattedClassCode}" មានសិស្សចំនួន ${matchingCount} នាក់។\nតើអ្នកពិតជាចង់លុប "${formattedClassCode}" ហើយដកសិស្សទាំងនេះចេញពីផ្នែកថ្នាក់ (ទុកក្នុងកម្រិតថ្នាក់ទូទៅ) មែនទេ?`
+      : `តើអ្នកពិតជាចង់លុបផ្នែកថ្នាក់ "${formattedClassCode}" មែនទេ?`;
 
-    if (confirm(`តើអ្នកពិតជាចង់លុបផ្នែកថ្នាក់ "${formattedClassCode}" មែនទេ?`)) {
+    if (confirm(promptMsg)) {
+      if (matchingCount > 0) {
+        this.unassignStudentsFromSection(gradeKey, gradeEntry, section);
+      }
       gradeEntry.sections.splice(index, 1);
       this.flushSaveState();
       this.syncClassSectionDependentViews();
@@ -26432,13 +26464,30 @@ class ScoreManagementApp {
     const gradeEntry = this.classSections.find(c => c.gradeLevel === gradeKey);
     if (!gradeEntry) return;
 
-    // Capture section name inputs (deduplicated)
+    // Capture section name inputs (deduplicated) and handle cleared/renamed sections cleanly
     const updatedSections = [];
     const seen = new Set();
     gradeEntry.sections.forEach((origSec, idx) => {
       const nameInput = document.getElementById(`sec_name_${idx}`);
       const val = nameInput ? nameInput.value.trim().toUpperCase() : String(origSec || '').trim().toUpperCase();
-      if (val && !seen.has(val)) {
+      const origNorm = String(origSec || '').trim().toUpperCase();
+      if (!val) {
+        const cnt = this.countActiveStudentsInSection(gradeKey, gradeEntry, origNorm);
+        if (cnt > 0) {
+          const code = this.formatSectionClassName(gradeKey, origNorm);
+          if (confirm(`ផ្នែកថ្នាក់ "${code}" មានសិស្សចំនួន ${cnt} នាក់។\nតើអ្នកចង់លុប "${code}" ហើយដកសិស្សចេញពីផ្នែកថ្នាក់មែនទេ?`)) {
+            this.unassignStudentsFromSection(gradeKey, gradeEntry, origNorm);
+          } else if (!seen.has(origNorm)) {
+            seen.add(origNorm);
+            updatedSections.push(origNorm);
+          }
+        }
+        return;
+      }
+      if (val !== origNorm) {
+        this.renameStudentsInSection(gradeKey, gradeEntry, origNorm, val);
+      }
+      if (!seen.has(val)) {
         seen.add(val);
         updatedSections.push(val);
       }
