@@ -2,24 +2,25 @@
 node_modules/
 package-lock.json
 
-# Operating System
+# Operating System & Python Cache
 .DS_Store
 Thumbs.db
 __pycache__/
 *.pyc
-
-# Sensitive / Heavy Student Data & Databases (1,861 students)
-data/*.db
-data/*.db-journal
-data/sms_data.json
-data/backups/
-data/tts_cache/
 *.tmp
+*.bak
 
-# Ignore specific local large databases
-database/*.db
-
-# Log files
-*.log
+# Heavy Data, Backups & Local Databases
+# Track only live sms_data.json and latest sms_database.db; keep backups/ and other .db ignored
+!data/
+data/*
+!data/sms_data.json
+!data/sms_database.db
+database/
+assets/
 Local Data/
-data/ai_stt_config.json
+*.db
+!data/sms_database.db
+*.db-journal
+*.sqlite
+*.log

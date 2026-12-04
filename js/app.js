@@ -482,6 +482,13 @@ const PERIOD_DEFINITIONS = {
     icon: 'ri-file-chart-2-line',
     type: 'report'
   },
+  report_guest_study: {
+    id: 'report_guest_study',
+    title: 'របាយការណ៍សិស្សផ្ញើ',
+    desc: 'របាយការណ៍ប្រឡង និងពិន្ទុដាច់ដោយឡែកសម្រាប់សិស្សផ្ញើតាមកម្រិតថ្នាក់ (មិនរាប់បញ្ចូលក្នុងប្រព័ន្ធ)',
+    icon: 'ri-user-shared-2-line',
+    type: 'report'
+  },
   report_teacher: {
     id: 'report_teacher',
     title: 'របាយការណ៍របស់គ្រូ',
@@ -2263,13 +2270,13 @@ class ScoreManagementApp {
     selects.forEach(selectEl => {
       Array.from(selectEl.options).forEach(opt => {
         if (opt.value === 'ALL') {
-          const totalInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s)).length;
+          const totalInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)).length;
           opt.textContent = `គ្រប់កម្រិតថ្នាក់ (${totalInSystem} នាក់)`;
           return;
         }
         const g = grades.find(x => x.key === opt.value);
         if (!g) return;
-        const countInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, g.key)).length;
+        const countInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s) && this.studentMatchesGrade(s, g.key)).length;
         const savedCount = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, g.key)).length;
         if (savedCount > 0) {
           opt.textContent = `${g.label} (${countInSystem} នាក់ - រៀបរួច ${savedCount} នាក់)`;
@@ -8243,6 +8250,19 @@ class ScoreManagementApp {
               { v: 'by_filter', label: 'តាមកម្រិតថ្នាក់ដែលបានជ្រើស (ឬ ទាំងអស់)', hint: '(រួមទាំងថ្នាក់ទី៧ ដល់ ទី១២ តាមតម្រងខាងលើ)' },
               { v: 'missing_any_exam_info', label: 'ខ្វះឈ្មោះឪពុកម្ដាយ ឬ ទីកន្លែងកំណើត / មុខរបរ', hint: '(ត្រួតពិនិត្យព័ត៌មានបេក្ខជនមិនទាន់ពេញលេញទាំងអស់)' }
             ]
+          },
+          {
+            key: 'provincial_exam_bundle',
+            label: 'បញ្ជីរាយនាម និងស្ថិតិបេក្ខជនប្រឡង (៦ Sheets)',
+            desc: 'របាយការណ៍រួម ៦ Sheets៖ បញ្ជីសិស្សរួម (ទី១២ សង្គម, ទី១២ វិទ្យាសាស្ត្រ, ទី៩) និង ស្ថិតិបេក្ខជនប្រឡង (បឋមភូមិ, ទុតិយភូមិ វិទ្យាសាស្ត្រ, សង្គម)',
+            options: [
+              { v: 'sheet1_g12_soc', label: 'Sheet 1៖ បញ្ជីសិស្ស ទី១២ វិទ្យាសាស្ត្រសង្គម (រួម)', hint: '(បញ្ជូលរួមគ្នាគ្រប់ថ្នាក់ទី១២ សង្គម • Sort ក–អ)' },
+              { v: 'sheet2_g12_sci', label: 'Sheet 2៖ បញ្ជីសិស្ស ទី១២ វិទ្យាសាស្ត្រ (រួម)', hint: '(បញ្ជូលរួមគ្នាគ្រប់ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ • Sort ក–អ)' },
+              { v: 'sheet3_g9', label: 'Sheet 3៖ បញ្ជីសិស្ស ថ្នាក់ទី៩ (រួម)', hint: '(បញ្ជូលរួមគ្នាគ្រប់ថ្នាក់ទី៩ • Sort ក–អ)' },
+              { v: 'sheet4_exam_g9', label: 'Sheet 4៖ ស្ថិតិបេក្ខជនប្រឡងបឋមភូមិ (ទី៩)', hint: '(គំរូ A • សម័យប្រឡង៖ ០៥ កក្កដា ២០២៧)' },
+              { v: 'sheet5_exam_g12_sci', label: 'Sheet 5៖ ស្ថិតិបេក្ខជនប្រឡងទុតិយភូមិ (វិទ្យាសាស្ត្រ)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រ • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' },
+              { v: 'sheet6_exam_g12_soc', label: 'Sheet 6៖ ស្ថិតិបេក្ខជនប្រឡងទុតិយភូមិ (សង្គម)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រសង្គម • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' }
+            ]
           }
         ]
       },
@@ -8250,6 +8270,29 @@ class ScoreManagementApp {
         title: 'របាយការណ៍សិក្សា',
         usesPeriod: true,
         isStudyView: true,
+        items: [
+          { key: 'transcript', label: 'ប្រតិចារិក' },
+          { key: 'study_records', label: 'សៀវភៅតាមដានការសិក្សា' },
+          { key: 'term_report', label: 'របាយការណ៍សាលាធនធាន' },
+          { key: 'resource_school_result', label: 'របាយការណ៍លទ្ធផលសាលាធនធាន' },
+          { key: 'exam_score', label: 'ពិន្ទុប្រឡង' },
+          { key: 'exam_avg_score', label: 'ពិន្ទុមធ្យមភាគការប្រឡង' },
+          { key: 'monthly_avg', label: 'មធ្យមភាគខែជាមធ្យម' },
+          { key: 'yearly_monthly_avg', label: 'មធ្យមភាគប្រចាំឆ្នាំជាមធ្យម' },
+          { key: 'grade_score_status', label: 'តារាងពិន្ទុមធ្យម' },
+          { key: 'yearly_bulletin', label: 'ព្រឹត្តិបត្រពិន្ទុប្រចាំឆ្នាំ' },
+          { key: 'praise_card', label: 'ប័ណ្ណសរសើរ' },
+          { key: 'praise_letter', label: 'លិខិតសរសើរ' },
+          { key: 'reprimand', label: 'កិត្តិយស' },
+          { key: 'encourage_letter', label: 'លិខិតលើកទឹកចិត្ត' },
+          { key: 'score_deduction', label: 'ការដាក់ពិន្ទុ' }
+        ]
+      },
+      report_guest_study: {
+        title: 'របាយការណ៍សិស្សផ្ញើ',
+        usesPeriod: true,
+        isStudyView: true,
+        isGuestStudy: true,
         items: [
           { key: 'transcript', label: 'ប្រតិចារិក' },
           { key: 'study_records', label: 'សៀវភៅតាមដានការសិក្សា' },
@@ -9070,7 +9113,8 @@ class ScoreManagementApp {
     if (crumb) crumb.textContent = group.title;
 
     // Toggle study vs generic options UI vs library UI vs homeroom UI
-    const isStudy = groupKey === 'report_study';
+    const isGuestStudy = groupKey === 'report_guest_study';
+    const isStudy = groupKey === 'report_study' || isGuestStudy;
     const isLibrary = groupKey === 'report_library';
     const isHomeroom = groupKey === 'report_homeroom';
     const isAttendance = (groupKey === 'report_student' && this.reportState.itemKey === 'monthly_attendance');
@@ -9116,10 +9160,40 @@ class ScoreManagementApp {
     if (isExamCandidates && !['diploma_g9', 'bacii_g12_sci', 'bacii_g12_soc'].includes(this.reportState.option)) {
       this.reportState.option = 'diploma_g9';
     }
+    const isProvincialBundle = (groupKey === 'report_student' && this.reportState.itemKey === 'provincial_exam_bundle');
+    const bundleOptKeys = ['sheet1_g12_soc', 'sheet2_g12_sci', 'sheet3_g9', 'sheet4_exam_g9', 'sheet5_exam_g12_sci', 'sheet6_exam_g12_soc'];
+    if (isProvincialBundle && !bundleOptKeys.includes(this.reportState.option)) {
+      this.reportState.option = 'sheet1_g12_soc';
+    }
 
     // Default grade filter to currently active grade the first time (or smart lower/upper secondary grade for library)
     const gradeSel = document.getElementById('reportGradeSelect');
-    if (gradeSel && isExamCandidates) {
+    if (gradeSel) {
+      const guestStudents = isGuestStudy
+        ? (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.isGuestStudent(s))
+        : [];
+      Array.from(gradeSel.options).forEach(opt => {
+        if (!isGuestStudy || opt.value === 'ALL') {
+          opt.hidden = false;
+          opt.disabled = false;
+        } else {
+          const hasInGrade = guestStudents.some(s => this.studentMatchesGrade(s, opt.value));
+          opt.hidden = !hasInGrade;
+          opt.disabled = !hasInGrade;
+        }
+      });
+    }
+    if (gradeSel && isGuestStudy) {
+      const validGrades = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'];
+      const guestStudents = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.isGuestStudent(s));
+      const availableGrades = validGrades.filter(g => guestStudents.some(s => this.studentMatchesGrade(s, g)));
+      if (gradeSel.value !== 'ALL' && !availableGrades.includes(gradeSel.value)) {
+        gradeSel.value = availableGrades[0] || 'ALL';
+      } else if (!this.reportGuestGradeInitialized && availableGrades.length > 0) {
+        gradeSel.value = availableGrades[0];
+        this.reportGuestGradeInitialized = true;
+      }
+    } else if (gradeSel && isExamCandidates) {
       const targetGradeByOpt = {
         diploma_g9: 'grade_9',
         bacii_g12_sci: 'grade_12_sci',
@@ -15142,9 +15216,15 @@ class ScoreManagementApp {
     const gradeKey = gradeSel.value;
     const prev = classSel.value;
     let classes = [];
-    const valid = (this.students || []).filter(s => !this.isIncompleteLateStudent(s));
+    const isGuestStudy = this.reportState && this.reportState.group === 'report_guest_study';
+    const valid = (this.students || []).filter(s =>
+      !this.isIncompleteLateStudent(s) &&
+      (isGuestStudy ? this.isGuestStudent(s) : !this.isGuestStudent(s))
+    );
     if (gradeKey === 'ALL') {
       classes = valid.map(s => String(s.class || s.newClass || '').trim()).filter(Boolean);
+    } else if (isGuestStudy) {
+      classes = valid.filter(s => this.studentMatchesGrade(s, gradeKey)).map(s => String(s.class || s.newClass || '').trim()).filter(Boolean);
     } else {
       classes = [
         ...this.getClassListForGradeKey(gradeKey),
@@ -15176,7 +15256,8 @@ class ScoreManagementApp {
   }
 
   getReportFilters() {
-    const isStudy = this.reportState && this.reportState.group === 'report_study';
+    const isGuestStudy = this.reportState && this.reportState.group === 'report_guest_study';
+    const isStudy = (this.reportState && this.reportState.group === 'report_study') || isGuestStudy;
     const gradeKey = (document.getElementById('reportGradeSelect') || {}).value || 'ALL';
     const classVal = (document.getElementById('reportClassSelect') || {}).value || 'ALL';
     const program = (document.getElementById('reportProgramSelect') || {}).value || 'ALL';
@@ -15216,13 +15297,20 @@ class ScoreManagementApp {
       gradeKey, classVal, program, period, showDate, signDate, showPrincipal,
       signTeacher, teacherRole, targetType, scaleType, nameDisplay, grouping,
       showClassAvg, showClassAvgMention, showSubjectRank, showSubjectRankMention, showAbsence,
-      showSundays
+      showSundays,
+      guestMode: isGuestStudy ? 'only' : 'exclude'
     };
   }
 
   getReportStudents(filters, includeInactive = false) {
+    const guestMode = (filters && filters.guestMode) || 'exclude';
     const list = (this.students || []).filter(s => {
       if (this.isIncompleteLateStudent(s)) return false;
+      if (guestMode === 'only') {
+        if (!this.isGuestStudent(s)) return false;
+      } else if (guestMode === 'exclude') {
+        if (this.isGuestStudent(s)) return false;
+      }
       if (filters.gradeKey !== 'ALL' && !this.studentMatchesGrade(s, filters.gradeKey)) return false;
       const currentClass = String(s.class || s.newClass || '').trim();
       if (filters.classVal !== 'ALL' && currentClass !== filters.classVal) return false;
@@ -15685,6 +15773,9 @@ class ScoreManagementApp {
       }
       case 'missing_parents': {
         return this.buildMissingParentsReportData(f, option);
+      }
+      case 'provincial_exam_bundle': {
+        return this.buildProvincialExamBundleReportData(f, option);
       }
       case 'transcript':
       case 'result_list': {
@@ -16249,6 +16340,12 @@ class ScoreManagementApp {
         return this.buildHomeroomCommitteeReportData(f, itemKey, option);
       default:
         break;
+    }
+    if (f && f.guestMode === 'only' && data) {
+      if (data.title && !String(data.title).includes('សិស្សផ្ញើ')) {
+        data.title = `${data.title} (សិស្សផ្ញើ)`;
+      }
+      data.isGuestStudy = true;
     }
     return data;
   }
@@ -17877,6 +17974,148 @@ class ScoreManagementApp {
     };
   }
 
+  buildCombinedGradeRosterData(f, cfg) {
+    const effectiveFilters = {
+      ...(f || {}),
+      gradeKey: cfg.gradeKey,
+      classVal: 'ALL',
+      program: 'ALL'
+    };
+    const isF = (s) => {
+      const g = String((s && s.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+    const list = this.getReportStudents(effectiveFilters).slice().sort((a, b) =>
+      String(a.khmerName || '').localeCompare(String(b.khmerName || ''), 'km')
+    );
+    const total = list.length;
+    const female = list.filter(isF).length;
+    const isG12 = cfg.gradeKey.startsWith('grade_12');
+
+    let columns;
+    let rows;
+    if (isG12) {
+      columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់', 'ត្រួត', 'សម័យប្រឡង', 'ម.ប្រឡង', 'បន្ទប់', 'លេខតុ', 'ផ្សេងៗ'];
+      rows = list.map((s, i) => {
+        const repeatVal = String(s.repeatGrade || s.repeatedGrade || '').trim();
+        return [
+          i + 1,
+          String(s.khmerName || '').trim(),
+          isF(s) ? 'ស' : 'ប',
+          this.formatReportDob(s.dob),
+          this.resolveStudentFromClass(s, repeatVal),
+          repeatVal,
+          s.diplomaSession || s.examSession || '',
+          s.diplomaCenter || s.examCenter || '',
+          s.diplomaRoom || s.room || '',
+          s.diplomaDesk || s.desk || s.seatNo || '',
+          ''
+        ];
+      });
+    } else {
+      columns = ['ល.រ', 'គោត្តនាម.នាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ឡើងពីថ្នាក់ទី', 'ត្រួតថ្នាក់ទី', 'ផ្ទេរមកពី', 'ផ្សេងៗ'];
+      rows = list.map((s, i) => {
+        const repeatVal = String(s.repeatGrade || s.repeatedGrade || '').trim();
+        return [
+          i + 1,
+          String(s.khmerName || '').trim(),
+          isF(s) ? 'ស' : 'ប',
+          this.formatReportDob(s.dob),
+          this.resolveStudentFromClass(s, repeatVal),
+          repeatVal,
+          this.formatShortPrimarySchoolName(s.transferFrom || ''),
+          ''
+        ];
+      });
+    }
+
+    const extra = list.length === 0 ? 10 : 3;
+    const blanks = Array(columns.length - 1).fill('');
+    for (let b = 1; b <= extra; b++) {
+      rows.push([list.length + b, ...blanks]);
+    }
+
+    return {
+      title: 'បញ្ជីរាយនាមសិស្ស',
+      subtitle: cfg.label,
+      isGrade7: true,
+      isGrade8_9: !isG12,
+      isGrade10_12: isG12,
+      grade7Meta: {
+        className: isG12 ? '១២' : '៩',
+        leftTag: cfg.leftTag || '',
+        hideRightClassBox: isG12,
+        signerRight: 'អ្នកធ្វើតារាង',
+        noteLines: cfg.noteLines || [],
+        total,
+        female
+      },
+      columns,
+      rows,
+      note: (cfg.noteLines || []).join(' • '),
+      footer: null,
+      cards: null,
+      filters: effectiveFilters,
+      summary: `សិស្សសរុប៖ ${total} នាក់ | សិស្សស្រី៖ ${female} នាក់`
+    };
+  }
+
+  buildProvincialExamBundleReportData(f, option) {
+    const optKey = [
+      'sheet1_g12_soc',
+      'sheet2_g12_sci',
+      'sheet3_g9',
+      'sheet4_exam_g9',
+      'sheet5_exam_g12_sci',
+      'sheet6_exam_g12_soc'
+    ].includes(option) ? option : 'sheet1_g12_soc';
+
+    let sheetData;
+    if (optKey === 'sheet1_g12_soc') {
+      sheetData = this.buildCombinedGradeRosterData(f, {
+        gradeKey: 'grade_12_soc',
+        label: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (រួម)',
+        leftTag: 'ថ្នាក់វិទ្យាសាស្រ្តសង្គម',
+        noteLines: [
+          'សម្គាល់៖ -សូមsort តាមអក្ខរក្រម (ក ដល់ អ)',
+          '                  -បញ្ជីឈ្មោះនេះបញ្ជូលរួមគ្នាគ្រប់ថ្នាក់កម្រិតទី១២ថ្នាក់វិទ្យាសាស្រ្តសង្គម'
+        ]
+      });
+    } else if (optKey === 'sheet2_g12_sci') {
+      sheetData = this.buildCombinedGradeRosterData(f, {
+        gradeKey: 'grade_12_sci',
+        label: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ (រួម)',
+        leftTag: 'ថ្នាក់វិទ្យាសាស្រ្ត',
+        noteLines: [
+          'សម្គាល់៖ -សូមsort តាមអក្ខរក្រម (ក ដល់ អ)',
+          '                  -បញ្ជីឈ្មោះនេះបញ្ជូលរួមគ្នាគ្រប់ថ្នាក់កម្រិតទី១២ ថ្នាក់វិទ្យាសាស្រ្ត'
+        ]
+      });
+    } else if (optKey === 'sheet3_g9') {
+      sheetData = this.buildCombinedGradeRosterData(f, {
+        gradeKey: 'grade_9',
+        label: 'ថ្នាក់ទី៩ (រួម)',
+        leftTag: '',
+        noteLines: [
+          'សម្គាល់៖ -សូមsort តាមអក្ខរក្រម (ក ដល់ អ)',
+          '                  -បញ្ជីឈ្មោះនេះបញ្ជូលរួមគ្នាគ្រប់ថ្នាក់កម្រិតទី៩'
+        ]
+      });
+    } else if (optKey === 'sheet4_exam_g9') {
+      sheetData = this.buildExamCandidatesReportData(f, 'diploma_g9');
+    } else if (optKey === 'sheet5_exam_g12_sci') {
+      sheetData = this.buildExamCandidatesReportData(f, 'bacii_g12_sci');
+    } else {
+      sheetData = this.buildExamCandidatesReportData(f, 'bacii_g12_soc');
+    }
+
+    return {
+      ...sheetData,
+      isProvincialBundle: true,
+      bundleOption: optKey
+    };
+  }
+
   buildExamCandidatesTableHtml(data) {
     const esc = v => this.escapeReportHtml(v);
     const meta = data.examCandidatesMeta || {};
@@ -17990,16 +18229,84 @@ class ScoreManagementApp {
     return headHtml + tableHtml + footerHtml;
   }
 
+  async exportProvincialExamBundleExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const f = (data && data.filters) || {};
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    wb.created = new Date();
+
+    let dividerImgId = null;
+    try {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
+        dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
+      }
+    } catch (_) { }
+
+    const sheetSpecs = [
+      { opt: 'sheet1_g12_soc', name: '១២ វិទ្យាសាស្ត្រសង្គម', kind: 'roster' },
+      { opt: 'sheet2_g12_sci', name: '១២ វិទ្យាសាស្ត្រ', kind: 'roster' },
+      { opt: 'sheet3_g9', name: 'ថ្នាក់ទី៩', kind: 'roster' },
+      { opt: 'sheet4_exam_g9', name: 'ស្ថិតិបឋមភូមិ (ទី៩)', kind: 'exam' },
+      { opt: 'sheet5_exam_g12_sci', name: 'ទុតិយភូមិ វិទ្យាសាស្ត្រ', kind: 'exam' },
+      { opt: 'sheet6_exam_g12_soc', name: 'ទុតិយភូមិ សង្គម', kind: 'exam' }
+    ];
+
+    for (const spec of sheetSpecs) {
+      const sheetData = this.buildProvincialExamBundleReportData(f, spec.opt);
+      const ws = wb.addWorksheet(spec.name.slice(0, 31), { views: [{ showGridLines: true }] });
+      if (spec.kind === 'exam') {
+        this.populateExamCandidatesWorksheet(wb, ws, sheetData);
+      } else {
+        this.populateStudentListWorksheet(wb, ws, sheetData, dividerImgId);
+      }
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `បញ្ជីសិស្ស_និងស្ថិតិប្រឡង_៦Sheets_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 100);
+    this.showToast('បាននាំចេញរបាយការណ៍ ៦ Sheets ជា Excel ជោគជ័យ!', 'success');
+  }
+
   async exportExamCandidatesExcel(data) {
     if (typeof ExcelJS === 'undefined') {
       this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
       return;
     }
     const meta = data.examCandidatesMeta || {};
-    const f = data.filters || {};
     const wb = new ExcelJS.Workbook();
     const sheetTitle = meta.isDiploma ? 'បេក្ខជនបឋមភូមិ' : (meta.optKey === 'bacii_g12_sci' ? 'ទុតិយភូមិ_វិទ្យាសាស្ត្រ' : 'ទុតិយភូមិ_សង្គម');
     const ws = wb.addWorksheet(sheetTitle.slice(0, 31));
+    this.populateExamCandidatesWorksheet(wb, ws, data);
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const fnameTag = meta.isDiploma ? 'បឋមភូមិ_ថ្នាក់ទី៩' : (meta.optKey === 'bacii_g12_sci' ? 'ទុតិយភូមិ_វិទ្យាសាស្ត្រ' : 'ទុតិយភូមិ_សង្គម');
+    a.download = `ស្ថិតិបេក្ខជនប្រឡង_${fnameTag}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
+  }
+
+  populateExamCandidatesWorksheet(wb, ws, data) {
+    const meta = data.examCandidatesMeta || {};
+    const f = data.filters || {};
 
     const FONT_MUOL = 'Khmer OS Muol Light';
     const FONT_SIEMREAP = 'Khmer OS Siemreap';
@@ -18179,17 +18486,6 @@ class ScoreManagementApp {
     ws.getCell(curRow, 3).value = 'ប្រធានមន្ទីរអប់រំ យុវជន និងកីឡាខេត្ត';
     styleBox(curRow, 3, curRow, 7, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
     ws.getRow(curRow).height = 22;
-
-    const buf = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const fnameTag = meta.isDiploma ? 'បឋមភូមិ_ថ្នាក់ទី៩' : (meta.optKey === 'bacii_g12_sci' ? 'ទុតិយភូមិ_វិទ្យាសាស្ត្រ' : 'ទុតិយភូមិ_សង្គម');
-    a.download = `ស្ថិតិបេក្ខជនប្រឡង_${fnameTag}_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    a.click();
-    URL.revokeObjectURL(url);
-    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
   }
 
   buildMissingParentsReportData(f, option) {
@@ -19577,6 +19873,11 @@ class ScoreManagementApp {
 
     if (data.isDropoutSummary || itemKey === 'dropout') {
       await this.exportDropoutReportExcel(data);
+      return;
+    }
+
+    if (data.isProvincialBundle || itemKey === 'provincial_exam_bundle') {
+      await this.exportProvincialExamBundleExcel(data);
       return;
     }
 
@@ -21598,18 +21899,28 @@ class ScoreManagementApp {
       ws.getRow(5).height = 20;
 
       // Middle Title & Right Class Metadata (Rows 6..8)
+      if (g7.leftTag) {
+        ws.mergeCells(6, 1, 6, Math.max(2, centerStart - 1));
+        ws.getCell(6, 1).value = g7.leftTag;
+        styleBox(6, 1, 6, Math.max(2, centerStart - 1), {
+          font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK },
+          alignment: { horizontal: 'left', vertical: 'middle' }
+        });
+      }
       ws.mergeCells(6, centerStart, 6, centerEnd);
       ws.getCell(6, centerStart).value = data.title;
       styleBox(6, centerStart, 6, centerEnd, {
         font: { name: FONT_MUOL, size: 12, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.mergeCells(6, rightBoxStart, 6, totalCols);
-      ws.getCell(6, rightBoxStart).value = `ថ្នាក់ទី “${clsName}”`;
-      styleBox(6, rightBoxStart, 6, totalCols, {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
-        alignment: { horizontal: 'center', vertical: 'middle' }
-      });
+      if (!g7.hideRightClassBox) {
+        ws.mergeCells(6, rightBoxStart, 6, totalCols);
+        ws.getCell(6, rightBoxStart).value = `ថ្នាក់ទី “${clsName}”`;
+        styleBox(6, rightBoxStart, 6, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' }
+        });
+      }
       ws.getRow(6).height = 24;
 
       ws.mergeCells(7, centerStart, 7, centerEnd);
@@ -21618,20 +21929,24 @@ class ScoreManagementApp {
         font: { name: FONT_SIEMREAP, size: 10.5, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
-      ws.mergeCells(7, rightBoxStart, 7, totalCols);
-      ws.getCell(7, rightBoxStart).value = `សិស្សសរុប: ${totalKh !== '' ? `${totalKh} នាក់` : '..................'}`;
-      styleBox(7, rightBoxStart, 7, totalCols, {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
-        alignment: { horizontal: 'left', vertical: 'middle' }
-      });
+      if (!g7.hideRightClassBox) {
+        ws.mergeCells(7, rightBoxStart, 7, totalCols);
+        ws.getCell(7, rightBoxStart).value = `សិស្សសរុប: ${totalKh !== '' ? `${totalKh} នាក់` : '..................'}`;
+        styleBox(7, rightBoxStart, 7, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+          alignment: { horizontal: 'left', vertical: 'middle' }
+        });
+      }
       ws.getRow(7).height = 20;
 
-      ws.mergeCells(8, rightBoxStart, 8, totalCols);
-      ws.getCell(8, rightBoxStart).value = `សិស្សស្រី: ${femaleKh !== '' ? `${femaleKh} នាក់` : '..................'}`;
-      styleBox(8, rightBoxStart, 8, totalCols, {
-        font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
-        alignment: { horizontal: 'left', vertical: 'middle' }
-      });
+      if (!g7.hideRightClassBox) {
+        ws.mergeCells(8, rightBoxStart, 8, totalCols);
+        ws.getCell(8, rightBoxStart).value = `សិស្សស្រី: ${femaleKh !== '' ? `${femaleKh} នាក់` : '..................'}`;
+        styleBox(8, rightBoxStart, 8, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK },
+          alignment: { horizontal: 'left', vertical: 'middle' }
+        });
+      }
       ws.getRow(8).height = 20;
 
       // Table Headers
@@ -21737,7 +22052,7 @@ class ScoreManagementApp {
       curRow++;
 
       ws.mergeCells(curRow, signRightStart, curRow, totalCols);
-      ws.getCell(curRow, signRightStart).value = 'គ្រូបន្ទុកថ្នាក់';
+      ws.getCell(curRow, signRightStart).value = g7.signerRight || 'គ្រូបន្ទុកថ្នាក់';
       styleBox(curRow, signRightStart, curRow, totalCols, {
         font: { name: FONT_SIEMREAP, size: 10.5, bold: true, color: TEXT_BLACK },
         alignment: { horizontal: 'center', vertical: 'middle' }
@@ -21800,6 +22115,19 @@ class ScoreManagementApp {
         alignment: { horizontal: 'center', vertical: 'middle' }
       });
       ws.getRow(curRow).height = 21;
+      if (Array.isArray(g7.noteLines) && g7.noteLines.length > 0) {
+        curRow += 2;
+        g7.noteLines.forEach(line => {
+          ws.mergeCells(curRow, 1, curRow, totalCols);
+          ws.getCell(curRow, 1).value = line;
+          styleBox(curRow, 1, curRow, totalCols, {
+            font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK },
+            alignment: { horizontal: 'left', vertical: 'middle' }
+          });
+          ws.getRow(curRow).height = 19;
+          curRow++;
+        });
+      }
       return;
     }
 
@@ -22243,8 +22571,15 @@ class ScoreManagementApp {
   }
 
   renderNavigation() {
-    const validCount = (this.students || []).filter(s => !this.isIncompleteLateStudent(s)).length;
+    const validCount = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)).length;
     this.sidebarStudentCount.textContent = validCount;
+  }
+
+  isGuestStudent(stu) {
+    if (!stu || typeof stu !== 'object') return false;
+    const cond = String(stu.condition || '').trim();
+    const st = String(stu.studentStatus || stu.status || '').trim();
+    return cond === 'សិស្សផ្ញើ' || st === 'សិស្សផ្ញើ' || Boolean(stu.isGuestStudent);
   }
 
   isIncompleteLateStudent(stu) {
@@ -22413,7 +22748,12 @@ class ScoreManagementApp {
     const allOptions = [...new Set([...configuredClasses, ...existingClasses])]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
-    const resolvedVal = (prevVal !== 'ALL' && allOptions.includes(prevVal)) ? prevVal : 'ALL';
+    const hasGuestInGrade = (this.students || []).some(
+      s => this.studentMatchesGrade(s, gradeKey) && !this.isIncompleteLateStudent(s) && this.isGuestStudent(s)
+    );
+    const resolvedVal = (prevVal === '__GUEST__' && hasGuestInGrade)
+      ? '__GUEST__'
+      : ((prevVal !== 'ALL' && allOptions.includes(prevVal)) ? prevVal : 'ALL');
     this.sectionFilter = resolvedVal;
 
     targets.forEach(sel => {
@@ -22424,6 +22764,12 @@ class ScoreManagementApp {
         opt.textContent = clsName;
         sel.appendChild(opt);
       });
+      if (hasGuestInGrade) {
+        const gOpt = document.createElement('option');
+        gOpt.value = '__GUEST__';
+        gOpt.textContent = 'សិស្សផ្ញើ (ដាច់ដោយឡែក)';
+        sel.appendChild(gOpt);
+      }
       sel.value = resolvedVal;
     });
   }
@@ -22435,8 +22781,9 @@ class ScoreManagementApp {
       // Grade/Class Match
       const matchesGrade = this.studentMatchesGrade(stu, this.activeClass);
 
-      // Specific Section Match (e.g. 7A, 7B, 7C)
-      const matchesSection = !this.sectionFilter || this.sectionFilter === 'ALL' || stu.class === this.sectionFilter;
+      // Specific Section Match (e.g. 7A, 7B, 7C or __GUEST__)
+      const matchesSection = !this.sectionFilter || this.sectionFilter === 'ALL' ||
+        (this.sectionFilter === '__GUEST__' ? this.isGuestStudent(stu) : stu.class === this.sectionFilter);
 
       // Search Match
       const matchesSearch = !this.searchQuery ||
@@ -22577,6 +22924,7 @@ class ScoreManagementApp {
         <td>
           <strong style="color: var(--primary);">${stu.id}</strong>
           ${stu.geipId ? `<div style="margin-top: 2px;"><span class="geip-badge" title="GEIP ID: ${stu.geipId}"><i class="ri-shield-star-fill"></i> GEIP</span></div>` : ''}
+          ${this.isGuestStudent(stu) ? `<div style="margin-top: 2px;"><span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.7rem; font-weight:700;">សិស្សផ្ញើ</span></div>` : ''}
         </td>
         <td>
           <div class="student-avatar-cell">
@@ -22669,11 +23017,12 @@ class ScoreManagementApp {
     }
 
     // 1. Calculate Results for all students in this period
-    const calculatedData = this.calculatePeriodResults(period);
     const activeSection = (this.sectionFilter && this.sectionFilter !== 'ALL') ? this.sectionFilter : null;
+    const isGuestSection = activeSection === '__GUEST__';
+    const calculatedData = this.calculatePeriodResults(period, null, { guestOnly: isGuestSection });
 
-    // Rank scope: if a specific class (e.g. 7A, 12B) is selected, rank within that class; if ALL, rank across whole grade level
-    const rankScopePool = activeSection
+    // Rank scope: if a specific class (e.g. 7A, 12B) is selected, rank within that class; if ALL or __GUEST__, rank across scope
+    const rankScopePool = (activeSection && !isGuestSection)
       ? this.recomputeCompetitionRanks(calculatedData.filter(item => String(item.student.class || '').trim() === activeSection))
       : calculatedData;
 
@@ -22907,7 +23256,7 @@ class ScoreManagementApp {
   }
 
   // Score Calculation Formula
-  calculatePeriodResults(period, customGradeKey = null) {
+  calculatePeriodResults(period, customGradeKey = null, { guestOnly = false } = {}) {
     const isSemester = (period === 'sem1_exam' || period === 'sem2_exam' || period === 'sem1_overall' || period === 'sem2_overall' || period === 'yearly');
     const gradeToUse = customGradeKey || this.activeClass;
     const matchedGradeKey = this.getStandardGradeKey(gradeToUse);
@@ -22917,7 +23266,7 @@ class ScoreManagementApp {
     const hasKhmer = activeSubjects.some(s => s.code === 'kh');
 
     const targetStudents = this.students
-      .filter(stu => this.studentMatchesGrade(stu, gradeToUse) && !this.isIncompleteLateStudent(stu));
+      .filter(stu => this.studentMatchesGrade(stu, gradeToUse) && !this.isIncompleteLateStudent(stu) && (guestOnly ? this.isGuestStudent(stu) : !this.isGuestStudent(stu)));
 
     // Determine the fixed curriculum divisor (total coefficients) for this grade level:
     // "ការគណនាមធ្យមភាគបើចែក និង ១២ គឺចែក ទាំងអស់គ្នា ព្រោះគិតតាមកម្រិតមិនមែនគិតលើមុខវិជ្ជាមិនប្រឡងទេ"
@@ -23511,9 +23860,9 @@ class ScoreManagementApp {
       return;
     }
 
-    // Use only completed students that match the active grade level (exclude incomplete END- late students until info is filled)
+    // Use only completed non-guest students that match the active grade level
     const gradeStudents = this.students.filter(
-      s => this.studentMatchesGrade(s, this.activeClass) && !this.isIncompleteLateStudent(s)
+      s => this.studentMatchesGrade(s, this.activeClass) && !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)
     );
     const totalCount = gradeStudents.length;
     const femaleCount = gradeStudents.filter(s => s.gender === 'ស្រី').length;
@@ -24729,7 +25078,7 @@ class ScoreManagementApp {
       const primarySchoolInput = document.getElementById('studentPrimarySchoolInput');
       if (primarySchoolInput) primarySchoolInput.value = studentToEdit.primarySchool || '';
       const repeatGradeInput = document.getElementById('studentRepeatGradeInput');
-      if (repeatGradeInput) repeatGradeInput.value = studentToEdit.repeatGrade || '';
+      if (repeatGradeInput) repeatGradeInput.value = studentToEdit.repeatGrade || studentToEdit.repeatedGrade || '';
       const transferFromInput = document.getElementById('studentTransferFromInput');
       if (transferFromInput) transferFromInput.value = studentToEdit.transferFrom || '';
       const diplomaSessionInput = document.getElementById('studentDiplomaSessionInput');
@@ -24840,15 +25189,25 @@ class ScoreManagementApp {
     const villageCode = villSelect ? villSelect.value : '';
 
     // Grade-level extra report fields
-    const fromClass = document.getElementById('studentFromClassInput')?.value.trim() || '';
-    const primarySchool = document.getElementById('studentPrimarySchoolInput')?.value.trim() || '';
-    const repeatGrade = document.getElementById('studentRepeatGradeInput')?.value.trim() || '';
-    const transferFrom = document.getElementById('studentTransferFromInput')?.value.trim() || '';
-    const diplomaSession = document.getElementById('studentDiplomaSessionInput')?.value.trim() || '';
-    const diplomaCenter = document.getElementById('studentDiplomaCenterInput')?.value.trim() || '';
-    const diplomaRoom = document.getElementById('studentDiplomaRoomInput')?.value.trim() || '';
-    const diplomaDesk = document.getElementById('studentDiplomaDeskInput')?.value.trim() || '';
-    const note = document.getElementById('studentNoteInput')?.value.trim() || '';
+    const fromClassEl = document.getElementById('studentFromClassInput');
+    const primarySchoolEl = document.getElementById('studentPrimarySchoolInput');
+    const repeatGradeEl = document.getElementById('studentRepeatGradeInput');
+    const transferFromEl = document.getElementById('studentTransferFromInput');
+    const diplomaSessionEl = document.getElementById('studentDiplomaSessionInput');
+    const diplomaCenterEl = document.getElementById('studentDiplomaCenterInput');
+    const diplomaRoomEl = document.getElementById('studentDiplomaRoomInput');
+    const diplomaDeskEl = document.getElementById('studentDiplomaDeskInput');
+    const noteEl = document.getElementById('studentNoteInput');
+
+    const fromClass = fromClassEl?.value.trim() || '';
+    const primarySchool = primarySchoolEl?.value.trim() || '';
+    const repeatGrade = repeatGradeEl?.value.trim() || '';
+    const transferFrom = transferFromEl?.value.trim() || '';
+    const diplomaSession = diplomaSessionEl?.value.trim() || '';
+    const diplomaCenter = diplomaCenterEl?.value.trim() || '';
+    const diplomaRoom = diplomaRoomEl?.value.trim() || '';
+    const diplomaDesk = diplomaDeskEl?.value.trim() || '';
+    const note = noteEl?.value.trim() || '';
 
     // GEIP Project School Fields (Tabs 1-6)
     const geipFields = this.extractGeipModalFields();
@@ -24909,15 +25268,16 @@ class ScoreManagementApp {
           communeCode: communeCode || prevStu.communeCode || '',
           villageCode: villageCode || prevStu.villageCode || '',
           avatar,
-          fromClass: fromClass || prevStu.fromClass || resolvedOldClass,
-          primarySchool: primarySchool || prevStu.primarySchool || '',
-          repeatGrade: repeatGrade || prevStu.repeatGrade || '',
-          transferFrom: transferFrom || prevStu.transferFrom || '',
-          diplomaSession: diplomaSession || prevStu.diplomaSession || '',
-          diplomaCenter: diplomaCenter || prevStu.diplomaCenter || '',
-          diplomaRoom: diplomaRoom || prevStu.diplomaRoom || '',
-          diplomaDesk: diplomaDesk || prevStu.diplomaDesk || '',
-          note: note || prevStu.note || ''
+          fromClass: fromClassEl ? fromClass : (prevStu.fromClass || resolvedOldClass),
+          primarySchool: primarySchoolEl ? primarySchool : (prevStu.primarySchool || ''),
+          repeatGrade: repeatGradeEl ? repeatGrade : (prevStu.repeatGrade || ''),
+          repeatedGrade: repeatGradeEl ? repeatGrade : (prevStu.repeatedGrade || ''),
+          transferFrom: transferFromEl ? transferFrom : (prevStu.transferFrom || ''),
+          diplomaSession: diplomaSessionEl ? diplomaSession : (prevStu.diplomaSession || ''),
+          diplomaCenter: diplomaCenterEl ? diplomaCenter : (prevStu.diplomaCenter || ''),
+          diplomaRoom: diplomaRoomEl ? diplomaRoom : (prevStu.diplomaRoom || ''),
+          diplomaDesk: diplomaDeskEl ? diplomaDesk : (prevStu.diplomaDesk || ''),
+          note: noteEl ? note : (prevStu.note || '')
         };
         const prevGradeKey = this.getStudentGradeKey(prevStu);
         const newGradeKey = this.getStudentGradeKey({ ...prevStu, class: className, classType: finalClassType });
