@@ -21359,7 +21359,7 @@ class ScoreManagementApp {
           const extraSummary = [];
           if (stu.idPoor && stu.idPoor !== 'មិនមាន') extraSummary.push(`ក្រ: ${stu.idPoor}`);
           if (stu.fromClass) extraSummary.push(`ឡើងពី: ${stu.fromClass}`);
-          if (stu.primarySchool) extraSummary.push(`បឋម: ${stu.primarySchool}`);
+          if (stu.primarySchool) extraSummary.push(this.escapeHtml(stu.primarySchool));
           if (stu.repeatGrade) extraSummary.push(`ត្រួត: ${stu.repeatGrade}`);
           if (stu.transferFrom) extraSummary.push(`ផ្ទេរ: ${stu.transferFrom}`);
           if (stu.diplomaSession || stu.diplomaCenter) extraSummary.push(`បឋមភូមិ: ${stu.diplomaCenter || ''} ${stu.diplomaSession || ''}`);
@@ -36573,7 +36573,7 @@ class ScoreManagementApp {
       // Extra grade-level info tags
       const extras = [];
       if (stu.fromClass) extras.push(`<span style="background:#f1f5f9; padding:1px 5px; border-radius:3px; margin: 1px;">ឡើងពី: <strong>${stu.fromClass}</strong></span>`);
-      if (stu.primarySchool) extras.push(`<span style="background:#fef3c7; color:#92400e; padding:1px 5px; border-radius:3px; margin: 1px;">បឋម: <strong>${stu.primarySchool}</strong></span>`);
+      if (stu.primarySchool) extras.push(`<span style="background:#fef3c7; color:#92400e; padding:1px 5px; border-radius:3px; margin: 1px;"><strong>${this.escapeHtml(stu.primarySchool)}</strong></span>`);
       if (stu.repeatGrade) extras.push(`<span style="background:#fee2e2; color:#b91c1c; padding:1px 5px; border-radius:3px; margin: 1px;">ត្រួត: <strong>${stu.repeatGrade}</strong></span>`);
       if (stu.transferFrom) extras.push(`<span style="background:#ede9fe; color:#6d28d9; padding:1px 5px; border-radius:3px; margin: 1px;">ផ្ទេរ: <strong>${stu.transferFrom}</strong></span>`);
       if (stu.diplomaSession) extras.push(`<span style="background:#dbeafe; color:#1e40af; padding:1px 5px; border-radius:3px; margin: 1px;">សម័យ: <strong>${stu.diplomaSession}</strong></span>`);
@@ -36592,7 +36592,7 @@ class ScoreManagementApp {
           ${(() => {
           const extraSummary = [];
           if (stu.fromClass) extraSummary.push(`ឡើងពី: ${stu.fromClass}`);
-          if (stu.primarySchool) extraSummary.push(`បឋម: ${stu.primarySchool}`);
+          if (stu.primarySchool) extraSummary.push(this.escapeHtml(stu.primarySchool));
           if (stu.repeatGrade) extraSummary.push(`ត្រួត: ${stu.repeatGrade}`);
           if (stu.transferFrom) extraSummary.push(`ផ្ទេរ: ${stu.transferFrom}`);
           if (stu.diplomaSession || stu.diplomaCenter) extraSummary.push(`បឋមភូមិ: ${stu.diplomaCenter || ''} ${stu.diplomaSession || ''}`);
