@@ -1732,7 +1732,12 @@ class ScoreManagementApp {
   getExamPeriodTitle(periodKey) {
     const periodMap = {
       sem1_exam: 'ប្រឡងឆមាសទី១',
+      sem1_monthly_avg: 'ខែប្រចាំឆមាសទី១',
+      sem1_overall: 'ប្រចាំឆមាសទី១',
       sem2_exam: 'ប្រឡងឆមាសទី២',
+      sem2_monthly_avg: 'ខែឆមាសទី២',
+      sem2_overall: 'ប្រចាំឆមាសទី២',
+      yearly: 'ប្រចាំឆ្នាំ',
       test_early: 'តេស្តដើមឆ្នាំ',
       year_start_test: 'តេស្តដើមឆ្នាំ',
       m01: 'ប្រឡងខែមករា',
@@ -8315,8 +8320,6 @@ class ScoreManagementApp {
         items: [
           { key: 'transcript', label: 'ប្រតិចារិក' },
           { key: 'study_records', label: 'សៀវភៅតាមដានការសិក្សា' },
-          { key: 'term_report', label: 'របាយការណ៍សាលាធនធាន' },
-          { key: 'resource_school_result', label: 'របាយការណ៍លទ្ធផលសាលាធនធាន' },
           { key: 'exam_score', label: 'ពិន្ទុប្រឡង' },
           { key: 'exam_avg_score', label: 'ពិន្ទុមធ្យមភាគការប្រឡង' },
           { key: 'monthly_avg', label: 'មធ្យមភាគខែជាមធ្យម' },
@@ -8327,7 +8330,8 @@ class ScoreManagementApp {
           { key: 'praise_letter', label: 'លិខិតសរសើរ' },
           { key: 'reprimand', label: 'កិត្តិយស' },
           { key: 'encourage_letter', label: 'លិខិតលើកទឹកចិត្ត' },
-          { key: 'score_deduction', label: 'ការដាក់ពិន្ទុ' }
+          { key: 'score_deduction', label: 'ការដាក់ពិន្ទុ' },
+          { key: 'study_result_summary', label: 'លទ្ធផលប្រឡងតាមនិទ្ទេស និងបោះបង់' }
         ]
       },
       report_guest_study: {
@@ -8338,8 +8342,6 @@ class ScoreManagementApp {
         items: [
           { key: 'transcript', label: 'ប្រតិចារិក' },
           { key: 'study_records', label: 'សៀវភៅតាមដានការសិក្សា' },
-          { key: 'term_report', label: 'របាយការណ៍សាលាធនធាន' },
-          { key: 'resource_school_result', label: 'របាយការណ៍លទ្ធផលសាលាធនធាន' },
           { key: 'exam_score', label: 'ពិន្ទុប្រឡង' },
           { key: 'exam_avg_score', label: 'ពិន្ទុមធ្យមភាគការប្រឡង' },
           { key: 'monthly_avg', label: 'មធ្យមភាគខែជាមធ្យម' },
@@ -8350,7 +8352,8 @@ class ScoreManagementApp {
           { key: 'praise_letter', label: 'លិខិតសរសើរ' },
           { key: 'reprimand', label: 'កិត្តិយស' },
           { key: 'encourage_letter', label: 'លិខិតលើកទឹកចិត្ត' },
-          { key: 'score_deduction', label: 'ការដាក់ពិន្ទុ' }
+          { key: 'score_deduction', label: 'ការដាក់ពិន្ទុ' },
+          { key: 'study_result_summary', label: 'លទ្ធផលប្រឡងតាមនិទ្ទេស និងបោះបង់' }
         ]
       },
       report_teacher: {
@@ -8417,6 +8420,16 @@ class ScoreManagementApp {
               { v: 'single', label: 'សិស្សម្នាក់ (មានទិន្នន័យ)', hint: 'បង្ហាញ និងបោះពុម្ពផែនការសិក្សាសម្រាប់សិស្សដែលបានជ្រើសរើស' },
               { v: 'blank', label: 'ទម្រង់ទទេ (បំពេញដោយដៃ)', hint: 'ទម្រង់ផ្លូវការទទេសម្រាប់បោះពុម្ពចែកសិស្ស' }
             ]
+          },
+          {
+            key: 'class_student_plan',
+            label: 'របាយការណ៍ផែនការសិស្ស',
+            desc: 'របាយការណ៍ផែនការសិស្សតាមមុខវិជ្ជា (A-F, ABC, %ABC និងនិទ្ទេសរួម) យកតែសិស្សរៀនជាក់ស្ដែងក្នុងថ្នាក់'
+          },
+          {
+            key: 'class_study_result',
+            label: 'លទ្ធផលការសិក្សាប្រចាំខែ / ឆមាស',
+            desc: 'តារាងលទ្ធផលប្រឡងប្រចាំខែ ឆមាស និងប្រចាំឆ្នាំ បង្ហាញតែសិស្សក្នុងថ្នាក់ដែលបានជ្រើស (ឧ. 7A, 7B, ...)'
           }
         ]
       }
@@ -8999,7 +9012,7 @@ class ScoreManagementApp {
         }
       });
     }
-    ['reportProgramSelect', 'studyPeriodSelect', 'reportTeacherSelect'].forEach(id => {
+    ['reportProgramSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', () => this.hideReportPreview());
     });
@@ -9011,17 +9024,17 @@ class ScoreManagementApp {
         const periodLabel = document.getElementById('studyPeriodLabel');
         if (!periodSel) return;
         if (e.target.value === 'semester') {
-          if (periodLabel) periodLabel.innerHTML = 'ឆមាស <span style="color:red;">*</span>';
+          if (periodLabel) periodLabel.innerHTML = 'GPA ឆមាស <span style="color:red;">*</span>';
           periodSel.innerHTML = `
-            <option value="sem1_overall" selected>ប្រចាំឆមាសទី១</option>
-            <option value="sem2_overall">ប្រចាំឆមាសទី២</option>
+            <option value="sem1_overall" selected>ឆមាសទី ១</option>
+            <option value="sem2_overall">ឆមាសទី ២</option>
             <option value="yearly">ប្រចាំឆ្នាំ</option>
           `;
         } else {
-          if (periodLabel) periodLabel.innerHTML = 'ពិន្ទុប្រឡង <span style="color:red;">*</span>';
+          if (periodLabel) periodLabel.innerHTML = 'GPA ដោយការប្រឡង <span style="color:red;">*</span>';
           periodSel.innerHTML = `
-            <option value="sem1_exam" selected>ប្រឡងឆមាសទី១</option>
-            <option value="sem2_exam">ប្រឡងឆមាសទី២</option>
+            <option value="sem1_exam" selected>ប្រឡងឆមាស - ឆមាសទី ១</option>
+            <option value="sem2_exam">ប្រឡងឆមាស - ឆមាសទី ២</option>
             <option value="test_early">តេស្តដើមឆ្នាំ</option>
           `;
         }
@@ -9035,7 +9048,7 @@ class ScoreManagementApp {
       });
     });
 
-    ['chkShowClassAvg', 'chkShowClassAvgMention', 'chkShowSubjectRank', 'chkShowSubjectRankMention', 'chkShowAbsence', 'reportShowDate', 'reportShowPrincipal', 'reportSignTeacher'].forEach(id => {
+    ['chkStudyGradePct', 'chkShowClassAvg', 'chkShowClassAvgMention', 'chkShowSubjectRank', 'chkShowSubjectRankMention', 'chkShowAbsence', 'reportShowDate', 'reportShowPrincipal', 'reportSignTeacher'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', () => this.hideReportPreview());
     });
@@ -9061,8 +9074,27 @@ class ScoreManagementApp {
       }
     });
 
-    // PDF Toolbar buttons
+    // Student Management SIS PDF Viewer Controller
     this.pdfZoom = 1.0;
+    this.sisPdfState = {
+      previewOpen: false,
+      sidebarOpen: true,
+      sidebarTab: 'thumbs',
+      currentPage: 1,
+      totalPages: 0,
+      pageMeta: [],
+      zoomMode: 'auto',
+      zoom: 1.0,
+      rotation: 0,
+      toolMode: 'text',
+      scrollMode: 'vertical',
+      spreadMode: 'none',
+      findHits: [],
+      findIndex: -1,
+      lastData: null,
+      isLandscape: false
+    };
+
     const btnClose = document.getElementById('pdfBtnClose');
     if (btnClose) btnClose.addEventListener('click', () => this.hideReportPreview());
 
@@ -9072,70 +9104,573 @@ class ScoreManagementApp {
     const btnDownload = document.getElementById('pdfBtnDownload');
     if (btnDownload) btnDownload.addEventListener('click', () => this.exportReportPDF());
 
-    const btnZoomIn = document.getElementById('pdfBtnZoomIn');
-    if (btnZoomIn) btnZoomIn.addEventListener('click', () => this.changePdfZoom(0.15));
+    // SIS Sidebar toggle & tabs
+    const btnSidebar = document.getElementById('pdfBtnSidebar');
+    if (btnSidebar) {
+      btnSidebar.addEventListener('click', () => {
+        this.sisPdfState.sidebarOpen = !this.sisPdfState.sidebarOpen;
+        const sb = document.getElementById('pdfSisSidebar');
+        if (sb) sb.classList.toggle('collapsed', !this.sisPdfState.sidebarOpen);
+        btnSidebar.classList.toggle('active', this.sisPdfState.sidebarOpen);
+        this.applyPdfViewerLayout();
+      });
+    }
+    document.querySelectorAll('#pdfSisSidebar .sis-side-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.sisPdfState.sidebarTab = btn.dataset.sisTab || 'thumbs';
+        this.renderSisSidebar();
+      });
+    });
 
-    const btnZoomOut = document.getElementById('pdfBtnZoomOut');
-    if (btnZoomOut) btnZoomOut.addEventListener('click', () => this.changePdfZoom(-0.15));
-
-    const zoomSelect = document.getElementById('pdfZoomSelect');
-    if (zoomSelect) {
-      zoomSelect.addEventListener('change', (e) => {
-        const val = e.target.value;
-        if (val === 'auto' || val === 'page-width' || val === 'page-fit') {
-          this.applyPdfZoomMode(val);
-        } else {
-          this.pdfZoom = parseFloat(val) || 1.0;
-          this.applyPdfZoom();
+    // SIS Page navigation
+    const btnPrev = document.getElementById('pdfBtnPrev');
+    const btnNext = document.getElementById('pdfBtnNext');
+    const pageInp = document.getElementById('pdfCurrentPageInput');
+    if (btnPrev) btnPrev.addEventListener('click', () => this.goToPdfPage(this.sisPdfState.currentPage - 1, true));
+    if (btnNext) btnNext.addEventListener('click', () => this.goToPdfPage(this.sisPdfState.currentPage + 1, true));
+    if (pageInp) {
+      pageInp.addEventListener('change', (e) => this.goToPdfPage(Number(e.target.value), true));
+      pageInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.goToPdfPage(Number(e.target.value), true);
         }
       });
     }
 
+    // SIS Zoom controls
+    const stepZoom = (delta) => {
+      const next = Math.max(0.4, Math.min(2.0, Math.round(((this.sisPdfState.zoom || 1.0) + delta) * 10) / 10));
+      this.sisPdfState.zoomMode = String(next);
+      this.pdfZoom = next;
+      const sel = document.getElementById('pdfZoomSelect');
+      if (sel && Array.from(sel.options).some(o => o.value === this.sisPdfState.zoomMode)) {
+        sel.value = this.sisPdfState.zoomMode;
+      }
+      this.applyPdfViewerLayout();
+    };
+    const btnZoomIn = document.getElementById('pdfBtnZoomIn');
+    if (btnZoomIn) btnZoomIn.addEventListener('click', () => stepZoom(0.15));
+
+    const btnZoomOut = document.getElementById('pdfBtnZoomOut');
+    if (btnZoomOut) btnZoomOut.addEventListener('click', () => stepZoom(-0.15));
+
+    const zoomSelect = document.getElementById('pdfZoomSelect');
+    if (zoomSelect) {
+      zoomSelect.addEventListener('change', (e) => {
+        this.sisPdfState.zoomMode = e.target.value || 'auto';
+        this.applyPdfViewerLayout();
+      });
+    }
+
+    // SIS Find bar
+    const btnSearch = document.getElementById('pdfBtnSearch');
+    const findBar = document.getElementById('pdfSisFindBar');
+    const findInput = document.getElementById('pdfSisFindInput');
+    const findClose = document.getElementById('pdfSisFindClose');
+    const findPrev = document.getElementById('pdfSisFindPrev');
+    const findNext = document.getElementById('pdfSisFindNext');
+    if (btnSearch && findBar) {
+      btnSearch.addEventListener('click', () => {
+        const open = findBar.style.display === 'none';
+        findBar.style.display = open ? 'flex' : 'none';
+        btnSearch.classList.toggle('active', open);
+        if (open) {
+          if (findInput) findInput.focus();
+        } else {
+          this.clearSisPdfFind();
+        }
+      });
+    }
+    if (findClose && findBar) {
+      findClose.addEventListener('click', () => {
+        findBar.style.display = 'none';
+        if (btnSearch) btnSearch.classList.remove('active');
+        this.clearSisPdfFind();
+      });
+    }
+    if (findInput) {
+      findInput.addEventListener('input', (e) => this.runSisPdfFind(e.target.value, true));
+      findInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.jumpSisPdfFind(this.sisPdfState.findIndex + (e.shiftKey ? -1 : 1));
+        } else if (e.key === 'Escape') {
+          if (findClose) findClose.click();
+        }
+      });
+    }
+    if (findPrev) findPrev.addEventListener('click', () => this.jumpSisPdfFind(this.sisPdfState.findIndex - 1));
+    if (findNext) findNext.addEventListener('click', () => this.jumpSisPdfFind(this.sisPdfState.findIndex + 1));
+
+    // SIS Fullscreen toggle
     const btnFullscreen = document.getElementById('pdfBtnFullscreen');
     if (btnFullscreen) {
       btnFullscreen.addEventListener('click', () => {
         const viewer = document.getElementById('reportPreviewCard');
         if (!viewer) return;
-        if (!document.fullscreenElement) {
-          viewer.requestFullscreen ? viewer.requestFullscreen() : viewer.webkitRequestFullscreen && viewer.webkitRequestFullscreen();
+        if (document.fullscreenElement === viewer) {
+          document.exitFullscreen && document.exitFullscreen().catch(() => {});
+          viewer.classList.remove('sis-fullscreen');
+        } else if (viewer.classList.contains('sis-fullscreen')) {
+          viewer.classList.remove('sis-fullscreen');
+        } else if (viewer.requestFullscreen) {
+          viewer.requestFullscreen().catch(() => viewer.classList.add('sis-fullscreen'));
+        } else if (viewer.webkitRequestFullscreen) {
+          viewer.webkitRequestFullscreen();
         } else {
-          document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen();
+          viewer.classList.add('sis-fullscreen');
+        }
+        setTimeout(() => this.applyPdfViewerLayout(), 80);
+      });
+    }
+    document.addEventListener('fullscreenchange', () => {
+      const viewer = document.getElementById('reportPreviewCard');
+      if (!viewer) return;
+      const isFs = document.fullscreenElement === viewer;
+      if (btnFullscreen) btnFullscreen.classList.toggle('active', isFs);
+      if (this.sisPdfState && this.sisPdfState.previewOpen) {
+        setTimeout(() => this.applyPdfViewerLayout(), 60);
+      }
+    });
+
+    // SIS Secondary Tools Menu (« »)
+    const toolsBtn = document.getElementById('pdfBtnTools');
+    const toolsMenu = document.getElementById('pdfSisToolsMenu');
+    if (toolsBtn && toolsMenu) {
+      toolsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = toolsMenu.style.display === 'none';
+        toolsMenu.style.display = open ? 'block' : 'none';
+        toolsBtn.classList.toggle('active', open);
+      });
+      toolsMenu.addEventListener('click', (e) => {
+        const btn = e.target.closest('.sis-menu-item');
+        if (!btn) return;
+        if (btn.dataset.sisAction) {
+          const act = btn.dataset.sisAction;
+          if (act === 'first') this.goToPdfPage(1, true);
+          else if (act === 'last') this.goToPdfPage(this.sisPdfState.totalPages, true);
+          else if (act === 'rotate-cw') { this.sisPdfState.rotation = (this.sisPdfState.rotation + 90) % 360; this.applyPdfViewerLayout(); }
+          else if (act === 'rotate-ccw') { this.sisPdfState.rotation = (this.sisPdfState.rotation + 270) % 360; this.applyPdfViewerLayout(); }
+          else if (act === 'props') this.showPdfDocProperties();
+        } else if (btn.dataset.sisTool) {
+          this.sisPdfState.toolMode = btn.dataset.sisTool;
+          this.syncSisToolsMenuUi();
+        } else if (btn.dataset.sisScroll) {
+          this.sisPdfState.scrollMode = btn.dataset.sisScroll;
+          this.syncSisToolsMenuUi();
+          this.applyPdfViewerLayout();
+        } else if (btn.dataset.sisSpread) {
+          this.sisPdfState.spreadMode = btn.dataset.sisSpread;
+          this.syncSisToolsMenuUi();
+          this.applyPdfViewerLayout();
+        }
+        toolsMenu.style.display = 'none';
+        toolsBtn.classList.remove('active');
+      });
+      document.addEventListener('click', (e) => {
+        if (toolsMenu.style.display !== 'none' && !toolsMenu.contains(e.target) && e.target !== toolsBtn && !toolsBtn.contains(e.target)) {
+          toolsMenu.style.display = 'none';
+          toolsBtn.classList.remove('active');
+        }
+      });
+    }
+
+    // Document Properties overlay close
+    const propsClose = document.getElementById('pdfDocPropsClose');
+    const propsOverlay = document.getElementById('pdfDocPropsOverlay');
+    if (propsClose && propsOverlay) {
+      propsClose.addEventListener('click', () => { propsOverlay.style.display = 'none'; });
+      propsOverlay.addEventListener('click', (e) => {
+        if (e.target === propsOverlay) propsOverlay.style.display = 'none';
+      });
+    }
+
+    // Stage scroll active page sync + Hand Pan drag support
+    const stage = document.getElementById('pdfScrollport');
+    if (stage) {
+      let scrollTimer = null;
+      stage.addEventListener('scroll', () => {
+        if (!this.sisPdfState || !this.sisPdfState.previewOpen || !this.sisPdfState.totalPages) return;
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const stageTop = stage.getBoundingClientRect().top;
+          let bestPage = this.sisPdfState.currentPage;
+          let bestDist = Infinity;
+          stage.querySelectorAll('.rpt-page-slot').forEach(slot => {
+            const dist = Math.abs(slot.getBoundingClientRect().top - stageTop - 20);
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestPage = Number(slot.dataset.page);
+            }
+          });
+          if (bestPage !== this.sisPdfState.currentPage) this.setActivePdfPageIndicator(bestPage);
+        }, 70);
+      });
+
+      let dragging = false;
+      let startX = 0, startY = 0, startSL = 0, startST = 0;
+      stage.addEventListener('mousedown', (e) => {
+        if (!this.sisPdfState || this.sisPdfState.toolMode !== 'hand' || e.button !== 0) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startSL = stage.scrollLeft;
+        startST = stage.scrollTop;
+        stage.classList.add('grabbing');
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        stage.scrollLeft = startSL - (e.clientX - startX);
+        stage.scrollTop = startST - (e.clientY - startY);
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dragging) return;
+        dragging = false;
+        stage.classList.remove('grabbing');
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (this.sisPdfState && this.sisPdfState.previewOpen && ['auto', 'page-width', 'page-fit'].includes(this.sisPdfState.zoomMode)) {
+        this.applyPdfViewerLayout();
+      }
+    });
+  }
+
+  clearSisPdfFind() {
+    const pagesEl = document.getElementById('pdfScaleWrap');
+    if (pagesEl) {
+      pagesEl.querySelectorAll('.sis-find-hit').forEach(el => {
+        el.classList.remove('sis-find-hit', 'active');
+      });
+    }
+    if (this.sisPdfState) {
+      this.sisPdfState.findHits = [];
+      this.sisPdfState.findIndex = -1;
+    }
+    const cnt = document.getElementById('pdfSisFindCount');
+    if (cnt) cnt.textContent = '';
+  }
+
+  syncSisToolsMenuUi() {
+    const menu = document.getElementById('pdfSisToolsMenu');
+    if (menu && this.sisPdfState) {
+      menu.querySelectorAll('[data-sis-tool]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sisTool === this.sisPdfState.toolMode);
+      });
+      menu.querySelectorAll('[data-sis-scroll]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sisScroll === this.sisPdfState.scrollMode);
+      });
+      menu.querySelectorAll('[data-sis-spread]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.sisSpread === this.sisPdfState.spreadMode);
+      });
+    }
+    const stage = document.getElementById('pdfScrollport');
+    if (stage && this.sisPdfState) {
+      stage.classList.toggle('hand-mode', this.sisPdfState.toolMode === 'hand');
+    }
+  }
+
+  setActivePdfPageIndicator(pageNum) {
+    if (!this.sisPdfState || !this.sisPdfState.totalPages) return;
+    const p = Math.max(1, Math.min(this.sisPdfState.totalPages, Number(pageNum) || 1));
+    this.sisPdfState.currentPage = p;
+    const inp = document.getElementById('pdfCurrentPageInput');
+    if (inp && document.activeElement !== inp) inp.value = String(p);
+    const prevBtn = document.getElementById('pdfBtnPrev');
+    const nextBtn = document.getElementById('pdfBtnNext');
+    if (prevBtn) prevBtn.disabled = p <= 1;
+    if (nextBtn) nextBtn.disabled = p >= this.sisPdfState.totalPages;
+
+    const sideBody = document.getElementById('pdfSisSidebarBody');
+    if (sideBody) {
+      sideBody.querySelectorAll('[data-jump-page]').forEach(el => {
+        const isAct = Number(el.dataset.jumpPage) === p;
+        el.classList.toggle('active', isAct);
+        if (isAct && this.sisPdfState.sidebarOpen) {
+          el.scrollIntoView({ block: 'nearest' });
         }
       });
     }
   }
 
+  goToPdfPage(pageNum, smooth = true) {
+    if (!this.sisPdfState || !this.sisPdfState.previewOpen || !this.sisPdfState.totalPages) return;
+    const p = Math.max(1, Math.min(this.sisPdfState.totalPages, Number(pageNum) || 1));
+    this.setActivePdfPageIndicator(p);
+    const pagesEl = document.getElementById('pdfScaleWrap');
+    const slot = pagesEl ? pagesEl.querySelector(`.rpt-page-slot[data-page="${p}"]`) : null;
+    if (slot) {
+      slot.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start', inline: 'start' });
+    }
+  }
+
+  computeEffectivePdfZoom(natW, natH) {
+    const st = this.sisPdfState || { zoomMode: 'auto', zoom: 1.0, rotation: 0, spreadMode: 'none' };
+    const stage = document.getElementById('pdfScrollport');
+    const availW = Math.max(220, (stage ? stage.clientWidth : 820) - 42);
+    const availH = Math.max(280, (stage ? stage.clientHeight : 680) - 42);
+    const rotated = st.rotation % 180 !== 0;
+    const effW = rotated ? natH : natW;
+    const effH = rotated ? natW : natH;
+    const spreadDiv = st.spreadMode !== 'none' ? 2.08 : 1;
+
+    if (st.zoomMode === 'page-actual') return 1.0;
+    if (st.zoomMode === 'page-width') return Math.max(0.25, Math.min(2.0, (availW / spreadDiv) / effW));
+    if (st.zoomMode === 'page-fit') return Math.max(0.25, Math.min(2.0, Math.min((availW / spreadDiv) / effW, availH / effH)));
+    if (st.zoomMode === 'auto') {
+      const fitW = (availW / spreadDiv) / effW;
+      return Math.max(0.25, Math.min(1.0, fitW));
+    }
+    const num = Number(st.zoomMode);
+    return Number.isFinite(num) && num > 0 ? num : (st.zoom || 1.0);
+  }
+
+  applyPdfViewerLayout() {
+    const pagesEl = document.getElementById('pdfScaleWrap');
+    const stage = document.getElementById('pdfScrollport');
+    const st = this.sisPdfState;
+    if (!pagesEl || !st || !st.previewOpen) return;
+
+    const disableHorizScroll =
+      st.scrollMode !== 'horizontal' &&
+      ['auto', 'page-width', 'page-fit'].includes(st.zoomMode);
+    if (stage) {
+      stage.classList.toggle('sis-fit-no-x', disableHorizScroll);
+      if (disableHorizScroll) stage.scrollLeft = 0;
+    }
+
+    pagesEl.classList.remove('sis-scroll-horizontal', 'sis-scroll-wrapped', 'sis-spread-2');
+    if (st.spreadMode !== 'none') {
+      pagesEl.classList.add('sis-spread-2');
+    } else if (st.scrollMode === 'horizontal') {
+      pagesEl.classList.add('sis-scroll-horizontal');
+    } else if (st.scrollMode === 'wrapped') {
+      pagesEl.classList.add('sis-scroll-wrapped');
+    }
+
+    const slots = pagesEl.querySelectorAll('.rpt-page-slot');
+    if (!slots.length) return;
+
+    const firstPage = slots[0].querySelector('.pdf-a4-sheet');
+    const sampleW = Number(firstPage && firstPage.dataset.natW) || (firstPage && firstPage.offsetWidth) || 794;
+    const sampleH = Number(firstPage && firstPage.dataset.natH) || (firstPage && firstPage.offsetHeight) || 1123;
+    const scale = this.computeEffectivePdfZoom(sampleW, sampleH);
+    st.zoom = scale;
+    this.pdfZoom = scale;
+
+    const rot = ((st.rotation % 360) + 360) % 360;
+
+    slots.forEach(slot => {
+      const page = slot.querySelector('.pdf-a4-sheet');
+      if (!page) return;
+      const natW = Number(page.dataset.natW) || page.offsetWidth || 794;
+      const natH = Number(page.dataset.natH) || page.offsetHeight || 1123;
+      const sw = natW * scale;
+      const sh = natH * scale;
+
+      if (rot === 90) {
+        slot.style.width = `${Math.ceil(sh)}px`;
+        slot.style.height = `${Math.ceil(sw)}px`;
+        page.style.transform = `translate(${sh}px, 0px) rotate(90deg) scale(${scale})`;
+      } else if (rot === 180) {
+        slot.style.width = `${Math.ceil(sw)}px`;
+        slot.style.height = `${Math.ceil(sh)}px`;
+        page.style.transform = `translate(${sw}px, ${sh}px) rotate(180deg) scale(${scale})`;
+      } else if (rot === 270) {
+        slot.style.width = `${Math.ceil(sh)}px`;
+        slot.style.height = `${Math.ceil(sw)}px`;
+        page.style.transform = `translate(0px, ${sw}px) rotate(270deg) scale(${scale})`;
+      } else {
+        slot.style.width = `${Math.ceil(sw)}px`;
+        slot.style.height = `${Math.ceil(sh)}px`;
+        page.style.transform = `scale(${scale})`;
+      }
+    });
+  }
+
+  renderSisSidebar() {
+    const body = document.getElementById('pdfSisSidebarBody');
+    const st = this.sisPdfState;
+    if (!body || !st) return;
+    const esc = v => this.escapeReportHtml(v);
+    const items = st.pageMeta || [];
+
+    document.querySelectorAll('#pdfSisSidebar .sis-side-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.sisTab === st.sidebarTab);
+    });
+
+    if (!items.length) {
+      body.innerHTML = `<div style="color:#94a3b8; font-size:12px; text-align:center; padding:16px;">គ្មានទំព័រ</div>`;
+      return;
+    }
+
+    if (st.sidebarTab === 'thumbs') {
+      body.innerHTML = items.map(pm => `
+        <button type="button" class="sis-thumb-item ${pm.page === st.currentPage ? 'active' : ''}" data-jump-page="${pm.page}" title="ទំព័រ ${pm.page}${pm.label ? ` • ${esc(pm.label)}` : ''}">
+          <div class="sis-thumb-sheet ${pm.isLandscape ? 'landscape' : ''}">
+            <div class="sis-thumb-mini-motto">ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div class="sis-thumb-mini-title">${esc(pm.title)}</div>
+            ${pm.label ? `<div class="sis-thumb-mini-meta">${esc(pm.label)}</div>` : ''}
+            <div class="sis-thumb-mini-lines">
+              <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="sis-thumb-caption">${pm.page}${pm.label ? ` • ${esc(pm.label)}` : ''}</div>
+        </button>
+      `).join('');
+    } else if (st.sidebarTab === 'outline') {
+      body.innerHTML = `
+        <div class="sis-outline-list">
+          ${items.map(pm => `
+            <button type="button" class="sis-outline-item ${pm.page === st.currentPage ? 'active' : ''}" data-jump-page="${pm.page}">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(pm.label || `ទំព័រទី ${pm.page}`)}</span>
+              <span style="opacity:0.75; font-size:11px; flex-shrink:0;">${pm.page}</span>
+            </button>
+          `).join('')}
+        </div>`;
+    } else {
+      const data = st.lastData || {};
+      body.innerHTML = `
+        <div class="sis-info-panel">
+          <div class="sis-info-row">
+            <div class="sis-info-lbl">ប្រភេទរបាយការណ៍</div>
+            <div class="sis-info-val">${esc(data.title || 'របាយការណ៍')}</div>
+          </div>
+          <div class="sis-info-row">
+            <div class="sis-info-lbl">ឆ្នាំសិក្សា</div>
+            <div class="sis-info-val">${esc(this.activeYear || '2026-2027')}</div>
+          </div>
+          <div class="sis-info-row">
+            <div class="sis-info-lbl">ចំនួនទំព័រសរុប</div>
+            <div class="sis-info-val">${st.totalPages} ទំព័រ</div>
+          </div>
+          ${data.summary ? `
+          <div class="sis-info-row">
+            <div class="sis-info-lbl">សង្ខេប</div>
+            <div class="sis-info-val">${esc(data.summary)}</div>
+          </div>` : ''}
+        </div>`;
+    }
+
+    body.querySelectorAll('[data-jump-page]').forEach(btn => {
+      btn.addEventListener('click', () => this.goToPdfPage(Number(btn.dataset.jumpPage), true));
+    });
+  }
+
+  runSisPdfFind(query, jumpFirst = true) {
+    this.clearSisPdfFind();
+    const q = String(query || '').trim().toLowerCase();
+    const cnt = document.getElementById('pdfSisFindCount');
+    if (!q) {
+      if (cnt) cnt.textContent = '';
+      return;
+    }
+    const pagesEl = document.getElementById('pdfScaleWrap');
+    if (!pagesEl) return;
+
+    const hits = [];
+    pagesEl.querySelectorAll('table tbody td, .report-id-card').forEach(el => {
+      if ((el.textContent || '').toLowerCase().includes(q)) {
+        el.classList.add('sis-find-hit');
+        hits.push(el);
+      }
+    });
+
+    this.sisPdfState.findHits = hits;
+    if (!hits.length) {
+      if (cnt) cnt.textContent = '0 លទ្ធផល';
+      return;
+    }
+    if (jumpFirst) this.jumpSisPdfFind(0);
+  }
+
+  jumpSisPdfFind(nextIdx) {
+    const hits = (this.sisPdfState && this.sisPdfState.findHits) || [];
+    const cnt = document.getElementById('pdfSisFindCount');
+    if (!hits.length) {
+      if (cnt) cnt.textContent = '0 លទ្ធផល';
+      return;
+    }
+    hits.forEach(el => el.classList.remove('active'));
+    const idx = ((nextIdx % hits.length) + hits.length) % hits.length;
+    this.sisPdfState.findIndex = idx;
+    const target = hits[idx];
+    target.classList.add('active');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+    const slot = target.closest('.rpt-page-slot');
+    if (slot) this.setActivePdfPageIndicator(Number(slot.dataset.page));
+    if (cnt) cnt.textContent = `${idx + 1} នៃ ${hits.length}`;
+  }
+
+  showPdfDocProperties() {
+    const overlay = document.getElementById('pdfDocPropsOverlay');
+    const body = document.getElementById('pdfDocPropsBody');
+    const st = this.sisPdfState || {};
+    const data = st.lastData || {};
+    if (!overlay || !body) return;
+    const esc = v => this.escapeReportHtml(v);
+    body.innerHTML = `
+      <div><strong>ចំណងជើង៖</strong> ${esc(data.title || 'របាយការណ៍')}</div>
+      <div><strong>គ្រឹះស្ថានសិក្សា៖</strong> វិទ្យាល័យ ២៨ មករា</div>
+      <div><strong>ឆ្នាំសិក្សា៖</strong> ${esc(this.activeYear || '2026-2027')}</div>
+      <div><strong>ចំនួនទំព័រ៖</strong> ${st.totalPages || 1} ទំព័រ</div>
+      <div><strong>ទំហំក្រដាស៖</strong> A4 (${st.isLandscape ? 'ផ្ដេក / Landscape' : 'បញ្ឈរ / Portrait'})</div>
+      ${data.summary ? `<div><strong>ព័ត៌មានសង្ខេប៖</strong> ${esc(data.summary)}</div>` : ''}
+    `;
+    overlay.style.display = 'flex';
+  }
+
   changePdfZoom(delta) {
-    this.pdfZoom = Math.min(2.5, Math.max(0.5, (this.pdfZoom || 1.0) + delta));
-    this.applyPdfZoom();
+    if (!this.sisPdfState) return;
+    const next = Math.max(0.4, Math.min(2.0, Math.round(((this.sisPdfState.zoom || 1.0) + delta) * 10) / 10));
+    this.sisPdfState.zoomMode = String(next);
+    this.applyPdfViewerLayout();
   }
 
   applyPdfZoomMode(mode) {
-    const port = document.getElementById('pdfScrollport');
-    const sheet = document.getElementById('reportPreviewBody');
-    if (!port || !sheet) return;
-    const portW = port.clientWidth - 40;
-    const sheetW = sheet.offsetWidth || 794; // approx A4 px
-    if (mode === 'page-width' || mode === 'auto') {
-      this.pdfZoom = Math.min(1.4, Math.max(0.6, portW / sheetW));
-    } else if (mode === 'page-fit') {
-      const portH = port.clientHeight - 40;
-      const sheetH = sheet.offsetHeight || 1123;
-      this.pdfZoom = Math.min(1.2, Math.min(portW / sheetW, portH / sheetH));
+    if (this.sisPdfState) {
+      this.sisPdfState.zoomMode = mode || 'auto';
+      const sel = document.getElementById('pdfZoomSelect');
+      if (sel && Array.from(sel.options).some(o => o.value === this.sisPdfState.zoomMode)) {
+        sel.value = this.sisPdfState.zoomMode;
+      }
     }
-    this.applyPdfZoom();
+    this.applyPdfViewerLayout();
   }
 
   applyPdfZoom() {
-    const wrap = document.getElementById('pdfScaleWrap');
-    if (wrap) {
-      wrap.style.transform = `scale(${this.pdfZoom || 1.0})`;
-    }
+    this.applyPdfViewerLayout();
   }
 
   hideReportPreview() {
+    if (this.sisPdfState) {
+      this.sisPdfState.previewOpen = false;
+      this.sisPdfState.currentPage = 1;
+      this.sisPdfState.totalPages = 0;
+      this.sisPdfState.pageMeta = [];
+    }
+    this.clearSisPdfFind();
     const card = document.getElementById('reportPreviewCard');
-    if (card) card.style.display = 'none';
+    if (card) {
+      card.style.display = 'none';
+      card.classList.remove('sis-fullscreen');
+      if (document.fullscreenElement === card && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    const menu = document.getElementById('pdfSisToolsMenu');
+    if (menu) menu.style.display = 'none';
+    const findBar = document.getElementById('pdfSisFindBar');
+    if (findBar) findBar.style.display = 'none';
+    const props = document.getElementById('pdfDocPropsOverlay');
+    if (props) props.style.display = 'none';
+    const btnSearch = document.getElementById('pdfBtnSearch');
+    if (btnSearch) btnSearch.classList.remove('active');
+    const btnTools = document.getElementById('pdfBtnTools');
+    if (btnTools) btnTools.classList.remove('active');
   }
 
   renderReportsView() {
@@ -9157,11 +9692,18 @@ class ScoreManagementApp {
     // Toggle study vs generic options UI vs library UI vs homeroom UI
     const isGuestStudy = groupKey === 'report_guest_study';
     const isStudy = groupKey === 'report_study' || isGuestStudy;
+    const isStudyResultSummary = isStudy && this.reportState.itemKey === 'study_result_summary';
     const isLibrary = groupKey === 'report_library';
     const isHomeroom = groupKey === 'report_homeroom';
     const isAttendance = (groupKey === 'report_student' && this.reportState.itemKey === 'monthly_attendance');
     const isExamCandidates = (groupKey === 'report_student' && this.reportState.itemKey === 'exam_candidates');
     const studyBlock = document.getElementById('studyReportOptionsBlock');
+    const schoolLevelField = document.getElementById('reportSchoolLevelField');
+    const classField = document.getElementById('reportClassField');
+    const rowGradePct = document.getElementById('studyRowGradePct');
+    const rowNameDisplay = document.getElementById('studyRowNameDisplay');
+    const rowGrouping = document.getElementById('studyRowGrouping');
+    const checkboxGrid = document.getElementById('studyCheckboxGrid');
     const genericOptsRow = document.getElementById('reportOptionsRow');
     const libraryBlock = document.getElementById('libraryReportOptionsBlock');
     const homeroomBlock = document.getElementById('homeroomReportOptionsBlock');
@@ -9170,23 +9712,35 @@ class ScoreManagementApp {
     const optionsHead = document.getElementById('reportOptionsHead');
 
     if (studyBlock) studyBlock.style.display = isStudy ? 'flex' : 'none';
+    if (schoolLevelField) schoolLevelField.style.display = isStudyResultSummary ? 'flex' : 'none';
+    if (classField) classField.style.display = isStudyResultSummary ? 'none' : 'flex';
+    if (rowGradePct) rowGradePct.style.display = isStudyResultSummary ? 'flex' : 'none';
+    if (rowNameDisplay) rowNameDisplay.style.display = isStudyResultSummary ? 'none' : 'flex';
+    if (rowGrouping) rowGrouping.style.display = isStudyResultSummary ? 'none' : 'flex';
+    if (checkboxGrid) checkboxGrid.style.display = isStudyResultSummary ? 'none' : 'grid';
     if (genericOptsRow) genericOptsRow.style.display = (!isStudy && !isLibrary) ? 'flex' : 'none';
     if (libraryBlock) libraryBlock.style.display = isLibrary ? 'flex' : 'none';
     if (homeroomBlock) homeroomBlock.style.display = isHomeroom ? 'flex' : 'none';
     if (attendanceBlock) attendanceBlock.style.display = isAttendance ? 'flex' : 'none';
     if (examCandidatesBlock) examCandidatesBlock.style.display = isExamCandidates ? 'flex' : 'none';
-    const btnReportWord = document.getElementById('btnReportWord');
-    if (btnReportWord) btnReportWord.style.display = (isHomeroom || isAttendance) ? 'inline-flex' : 'none';
     const isStudyPlan = (isHomeroom && this.reportState.itemKey === 'student_study_plan');
+    const isClassStudentPlan = (isHomeroom && this.reportState.itemKey === 'class_student_plan');
+    const isClassStudyResult = (isHomeroom && this.reportState.itemKey === 'class_study_result');
+    const btnReportWord = document.getElementById('btnReportWord');
+    if (btnReportWord) btnReportWord.style.display = ((isHomeroom && !isClassStudentPlan && !isClassStudyResult) || isAttendance) ? 'inline-flex' : 'none';
     if (optionsHead) {
       optionsHead.textContent = isStudy
         ? 'កំណត់រចនាសម្ព័ន្ធរបាយការណ៍'
         : (isLibrary
           ? 'គ្រប់គ្រងទិន្នន័យសិស្សខ្ចីសៀវភៅពុម្ព'
-          : (isStudyPlan
-            ? 'កំណត់ផែនការសិក្សា១ឆ្នាំរបស់សិស្សតាមថ្នាក់'
-            : (isHomeroom ? 'កំណត់ទម្រង់ និងសមាសភាពគណៈកម្មាធិការតាមថ្នាក់'
-              : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ' : 'កំណត់ទម្រង់នៃរបាយការណ៍'))));
+          : (isClassStudyResult
+            ? 'កំណត់សម័យប្រឡង ខែ/ឆមាស និងព័ត៌មានតារាងលទ្ធផលការសិក្សាតាមថ្នាក់'
+            : (isClassStudentPlan
+              ? 'កំណត់សម័យប្រឡង និងព័ត៌មានរបាយការណ៍ផែនការសិស្ស (យកតែសិស្សជាក់ស្ដែង)'
+              : (isStudyPlan
+                ? 'កំណត់ផែនការសិក្សា១ឆ្នាំរបស់សិស្សតាមថ្នាក់'
+                : (isHomeroom ? 'កំណត់ទម្រង់ និងសមាសភាពគណៈកម្មាធិការតាមថ្នាក់'
+                  : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ' : 'កំណត់ទម្រង់នៃរបាយការណ៍'))))));
     }
 
     if (isStudyPlan) {
@@ -9254,6 +9808,11 @@ class ScoreManagementApp {
         const found = validGrades.find(g => valid.some(s => this.studentMatchesGrade(s, g)));
         gradeSel.value = found || (validGrades.includes(gradeSel.value) ? gradeSel.value : 'grade_7');
       }
+    } else if (gradeSel && isStudyResultSummary) {
+      if (!this.reportSummaryGradeInitialized) {
+        gradeSel.value = 'ALL';
+        this.reportSummaryGradeInitialized = true;
+      }
     } else if (gradeSel && !this.reportGradeInitialized) {
       gradeSel.value = this.activeClass || 'grade_10';
       this.reportGradeInitialized = true;
@@ -9294,6 +9853,12 @@ class ScoreManagementApp {
     const titleEl = document.getElementById('reportCardTitle');
     if (titleEl) titleEl.textContent = item.label;
 
+    if (!isStudy && genericOptsRow) {
+      if (!item.options || item.options.length === 0) {
+        genericOptsRow.innerHTML = '';
+        genericOptsRow.style.display = 'none';
+      }
+    }
     if (!isStudy && genericOptsRow && item.options) {
       const selectedGradeKey = gradeSel ? gradeSel.value : 'ALL';
       const isOptAllowed = (opt) => !Array.isArray(opt.allowedGrades) || opt.allowedGrades.length === 0 || opt.allowedGrades.includes(selectedGradeKey);
@@ -11202,6 +11767,35 @@ class ScoreManagementApp {
     }
     if (itemKey === 'student_study_plan') {
       this.collectStudentStudyPlanInputsFromDom();
+      return;
+    }
+    if (itemKey === 'class_student_plan') {
+      const perSel = block.querySelector('#classStudentPlanPeriodSelect');
+      const sessIn = block.querySelector('#classStudentPlanExamSessionInput');
+      const tIn = block.querySelector('#classStudentPlanTeacherInput');
+      this.classStudentPlanUiState = {
+        period: perSel ? perSel.value : 'test_early',
+        examSession: sessIn ? sessIn.value.trim() : '',
+        teacherName: tIn ? tIn.value.trim() : ''
+      };
+      return;
+    }
+    if (itemKey === 'class_study_result') {
+      const perSel = block.querySelector('#classStudyResultPeriodSelect');
+      const sessIn = block.querySelector('#classStudyResultExamSessionInput');
+      const tIn = block.querySelector('#classStudyResultTeacherInput');
+      const sortSel = block.querySelector('#classStudyResultSortSelect');
+      const showAllChk = block.querySelector('#classStudyResultShowAllSubjectsChk');
+      const prev = this.classStudyResultUiState || {};
+      this.classStudyResultUiState = {
+        period: perSel ? perSel.value : (prev.period || 'test_early'),
+        examSession: sessIn ? sessIn.value.trim() : '',
+        examSessionManual: Boolean(prev.examSessionManual),
+        teacherName: tIn ? tIn.value.trim() : '',
+        teacherManual: Boolean(prev.teacherManual),
+        sortBy: sortSel ? sortSel.value : (prev.sortBy || 'rank'),
+        showAllSubjects: showAllChk ? Boolean(showAllChk.checked) : Boolean(prev.showAllSubjects)
+      };
       return;
     }
     const yName = block.querySelector('#homeroomYouthTeacherNameInput');
@@ -13246,7 +13840,11 @@ class ScoreManagementApp {
       block.removeAttribute('data-item-key');
       const targetMsg = itemKey === 'student_study_plan'
         ? 'ដើម្បីកំណត់ និងបោះពុម្ពរបាយការណ៍ផែនការ១ឆ្នាំសិស្ស។'
-        : 'ដើម្បីកំណត់សមាសភាពគណៈកម្មាធិការថ្នាក់។';
+        : (itemKey === 'class_study_result'
+          ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពតារាងលទ្ធផលការសិក្សាតាមថ្នាក់។'
+          : (itemKey === 'class_student_plan'
+            ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពរបាយការណ៍ផែនការសិស្សតាមថ្នាក់។'
+            : 'ដើម្បីកំណត់សមាសភាពគណៈកម្មាធិការថ្នាក់។'));
       block.innerHTML = `
         <div style="padding: 1.25rem; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; color: #9a3412; font-size: 0.92rem;">
           សូមជ្រើសរើស <strong>កម្រិតថ្នាក់</strong> និង <strong>ថ្នាក់</strong> ជាក់លាក់មួយនៅខាងលើ ${targetMsg}
@@ -13263,6 +13861,14 @@ class ScoreManagementApp {
     }
     if (itemKey === 'student_study_plan') {
       this.renderStudentStudyPlanView(block, clsName);
+      return;
+    }
+    if (itemKey === 'class_student_plan') {
+      this.renderClassStudentPlanOptionsView(block, clsName);
+      return;
+    }
+    if (itemKey === 'class_study_result') {
+      this.renderClassStudyResultOptionsView(block, clsName);
       return;
     }
 
@@ -15309,6 +15915,7 @@ class ScoreManagementApp {
     const isGuestStudy = this.reportState && this.reportState.group === 'report_guest_study';
     const isStudy = (this.reportState && this.reportState.group === 'report_study') || isGuestStudy;
     const gradeKey = (document.getElementById('reportGradeSelect') || {}).value || 'ALL';
+    const schoolLevel = (document.getElementById('reportSchoolLevelSelect') || {}).value || 'ALL';
     const classVal = (document.getElementById('reportClassSelect') || {}).value || 'ALL';
     const program = (document.getElementById('reportProgramSelect') || {}).value || 'ALL';
 
@@ -15337,6 +15944,7 @@ class ScoreManagementApp {
     const showSubjectRank = !!(document.getElementById('chkShowSubjectRank') || {}).checked;
     const showSubjectRankMention = !!(document.getElementById('chkShowSubjectRankMention') || {}).checked;
     const showAbsence = !!(document.getElementById('chkShowAbsence') || {}).checked;
+    const asGradePct = !!(document.getElementById('chkStudyGradePct') || {}).checked;
     const attBlock = document.getElementById('attendanceReportOptionsBlock');
     const sunChk = attBlock && typeof attBlock.querySelector === 'function'
       ? attBlock.querySelector('#attShowSundaysChk')
@@ -15344,10 +15952,10 @@ class ScoreManagementApp {
     const showSundays = sunChk ? !!sunChk.checked : (this.attendanceShowSundays !== false);
 
     return {
-      gradeKey, classVal, program, period, showDate, signDate, showPrincipal,
+      gradeKey, schoolLevel, classVal, program, period, showDate, signDate, showPrincipal,
       signTeacher, teacherRole, targetType, scaleType, nameDisplay, grouping,
       showClassAvg, showClassAvgMention, showSubjectRank, showSubjectRankMention, showAbsence,
-      showSundays,
+      asGradePct, showSundays,
       guestMode: isGuestStudy ? 'only' : 'exclude'
     };
   }
@@ -15462,11 +16070,11 @@ class ScoreManagementApp {
   }
 
   getMentionFromPercentage(pct) {
-    if (pct >= 85) return { mention: 'A', khmer: 'ល្អប្រសើរ' };
-    if (pct >= 80) return { mention: 'B', khmer: 'ល្អណាស់' };
-    if (pct >= 70) return { mention: 'C', khmer: 'ល្អ' };
-    if (pct >= 60) return { mention: 'D', khmer: 'ល្អបង្គួរ' };
-    if (pct >= 50) return { mention: 'E', khmer: 'មធ្យម' };
+    if (pct >= 90 - 1e-9) return { mention: 'A', khmer: 'ល្អប្រសើរ' };
+    if (pct >= 80 - 1e-9) return { mention: 'B', khmer: 'ល្អណាស់' };
+    if (pct >= 70 - 1e-9) return { mention: 'C', khmer: 'ល្អ' };
+    if (pct >= 60 - 1e-9) return { mention: 'D', khmer: 'ល្អបង្គួរ' };
+    if (pct >= 50 - 1e-9) return { mention: 'E', khmer: 'មធ្យម' };
     return { mention: 'F', khmer: 'ខ្សោយ' };
   }
 
@@ -15884,9 +16492,7 @@ class ScoreManagementApp {
         break;
       }
       case 'exam_score':
-      case 'study_records':
-      case 'term_report':
-      case 'resource_school_result': {
+      case 'study_records': {
         // Detailed subject-by-subject score matrix sheet
         const students = this.getReportStudents(f);
         const gradeKey = f.gradeKey === 'ALL' ? (students[0] ? this.getStudentGradeKeyForReport(students[0]) : 'grade_10') : f.gradeKey;
@@ -15938,6 +16544,9 @@ class ScoreManagementApp {
           });
         });
         break;
+      }
+      case 'study_result_summary': {
+        return this.buildStudyResultSummaryReportData(f, option);
       }
       case 'yearly_bulletin':
       case 'praise_card':
@@ -16388,6 +16997,10 @@ class ScoreManagementApp {
       case 'class_mgmt_committee':
       case 'student_study_plan':
         return this.buildHomeroomCommitteeReportData(f, itemKey, option);
+      case 'class_student_plan':
+        return this.buildClassStudentPlanReportData(f);
+      case 'class_study_result':
+        return this.buildClassStudyResultReportData(f);
       default:
         break;
     }
@@ -18663,6 +19276,2058 @@ class ScoreManagementApp {
     };
   }
 
+  buildStudyResultSummaryReportData(f, option) {
+    const period = (f && f.period) || 'test_early';
+    const isEarlyTest = (period === 'test_early' || period === 'year_start_test');
+    const guestMode = (f && f.guestMode) || 'exclude';
+    const schoolLevel = (f && f.schoolLevel) || 'ALL';
+    const gradeFilter = (f && f.gradeKey) || 'ALL';
+    const programFilter = (f && f.program) || 'ALL';
+    const scaleType = (f && f.scaleType) || 'ABCDEF';
+    const asGradePct = !!(f && f.asGradePct);
+    const isFemaleStu = (s) => {
+      const g = String((s && s.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+    const matchGuest = (s) => {
+      const isG = typeof this.isGuestStudent === 'function' ? this.isGuestStudent(s) : false;
+      if (guestMode === 'only') return isG;
+      if (guestMode === 'exclude') return !isG;
+      return true;
+    };
+    const isLeaveStatusActive = (s) => ['ឈប់រៀន', 'ផ្ទេរចេញ', 'បោះបង់', 'ទៅសាលាផ្សេង', 'មរណភាព'].includes(
+      String((s && (s.studentStatus || s.status)) || '').trim()
+    );
+    const isDropoutStatus = (s) => ['ឈប់រៀន', 'បោះបង់', 'ទៅសាលាផ្សេង', 'មរណភាព'].includes(
+      String((s && (s.studentStatus || s.status)) || '').trim()
+    );
+    const hasPeriodScore = (stu) => {
+      const pScores = (this.scores && this.scores[stu.id] && (this.scores[stu.id][period] || (period === 'test_early' && this.scores[stu.id]['year_start_test']))) || null;
+      return !!(pScores && typeof pScores === 'object' && Object.values(pScores).some(v => v !== '' && v !== null && !isNaN(v)));
+    };
+
+    const gradeSpecs = [
+      { key: 'grade_7', no: 1, label: '7', level: 'lower', program: 'general' },
+      { key: 'grade_8', no: 2, label: '8', level: 'lower', program: 'general' },
+      { key: 'grade_9', no: 3, label: '9', level: 'lower', program: 'general' },
+      { key: 'grade_10', no: 4, label: '10', level: 'upper', program: 'general' },
+      { key: 'grade_11_sci', no: 5, label: '11 (វិទ្យាសាស្រ្ត)', level: 'upper', program: 'sci' },
+      { key: 'grade_11_soc', no: 6, label: '11 (សង្គម)', level: 'upper', program: 'soc' },
+      { key: 'grade_12_sci', no: 7, label: '12 (វិទ្យាសាស្រ្ត)', level: 'upper', program: 'sci' },
+      { key: 'grade_12_soc', no: 8, label: '12 (សង្គម)', level: 'upper', program: 'soc' }
+    ].filter(gs => {
+      if (schoolLevel !== 'ALL' && gs.level !== schoolLevel) return false;
+      if (gradeFilter !== 'ALL' && gs.key !== gradeFilter) return false;
+      if (programFilter !== 'ALL' && gs.program !== programFilter) return false;
+      return true;
+    }).map((gs, idx) => ({ ...gs, no: idx + 1 }));
+
+    const activeAll = (this.students || []).filter(s =>
+      s && !s.isDeleted &&
+      !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) &&
+      String(s.khmerName || '').trim() !== '' &&
+      matchGuest(s)
+    );
+    const trashAll = (Array.isArray(this.deletedStudents) ? this.deletedStudents : []).filter(s =>
+      s && String(s.khmerName || s.name || '').trim() !== '' && matchGuest(s)
+    );
+
+    const makeEmptyAcc = (no, label, rowType = 'grade') => ({
+      no, label, rowType,
+      enrolledTotal: 0, enrolledFemale: 0,
+      passTotal: 0, passFemale: 0,
+      A_t: 0, A_f: 0,
+      B_t: 0, B_f: 0,
+      C_t: 0, C_f: 0,
+      D_t: 0, D_f: 0,
+      E_t: 0, E_f: 0,
+      F_t: 0, F_f: 0,
+      dropTotal: 0, dropFemale: 0
+    });
+
+    const addToAcc = (target, src) => {
+      ['enrolledTotal', 'enrolledFemale', 'passTotal', 'passFemale',
+        'A_t', 'A_f', 'B_t', 'B_f', 'C_t', 'C_f', 'D_t', 'D_f', 'E_t', 'E_f', 'F_t', 'F_f',
+        'dropTotal', 'dropFemale'].forEach(k => {
+          target[k] += src[k] || 0;
+        });
+    };
+
+    const gradeRows = gradeSpecs.map(gs => {
+      const rec = makeEmptyAcc(gs.no, gs.label, 'grade');
+      rec.level = gs.level;
+
+      const actInGrade = activeAll.filter(s => this.getStudentGradeKeyForReport(s) === gs.key);
+      const trashInGrade = trashAll.filter(s => this.getStudentGradeKeyForReport(s) === gs.key);
+
+      let enrolledPool;
+      let scorePool;
+      let dropPool;
+
+      if (isEarlyTest) {
+        enrolledPool = [...actInGrade, ...trashInGrade];
+        dropPool = trashInGrade;
+        scorePool = [...actInGrade, ...trashInGrade.filter(hasPeriodScore)];
+      } else {
+        enrolledPool = actInGrade.filter(s => !isLeaveStatusActive(s));
+        scorePool = enrolledPool;
+        dropPool = [
+          ...actInGrade.filter(isDropoutStatus),
+          ...trashInGrade.filter(s => this.getDropoutPeriodMeta(s.dropoutPeriod).key !== 'START_YEAR')
+        ];
+      }
+
+      rec.enrolledTotal = enrolledPool.length;
+      rec.enrolledFemale = enrolledPool.filter(isFemaleStu).length;
+      rec.dropTotal = dropPool.length;
+      rec.dropFemale = dropPool.filter(isFemaleStu).length;
+
+      const results = this.calculatePeriodResults(period, gs.key, {
+        guestOnly: guestMode === 'only',
+        customStudents: scorePool
+      });
+      results.forEach(r => {
+        const isF = isFemaleStu(r.student);
+        if (r.isPassed) {
+          rec.passTotal++;
+          if (isF) rec.passFemale++;
+        }
+        const m = String(r.mention || 'F').toUpperCase();
+        if (['A', 'B', 'C', 'D', 'E', 'F'].includes(m)) {
+          rec[`${m}_t`]++;
+          if (isF) rec[`${m}_f`]++;
+        }
+      });
+      return rec;
+    });
+
+    const lowerRows = gradeRows.filter(r => r.level === 'lower');
+    const upperRows = gradeRows.filter(r => r.level === 'upper');
+    const lowerSub = makeEmptyAcc('', 'សរុបបឋមភូមិ', 'subtotal');
+    const upperSub = makeEmptyAcc('', 'សរុបទុតិយភូមិ', 'subtotal');
+    const grandTot = makeEmptyAcc('', 'សរុបរួម', 'grand');
+
+    gradeRows.forEach(r => {
+      if (r.level === 'lower') addToAcc(lowerSub, r);
+      else addToAcc(upperSub, r);
+      addToAcc(grandTot, r);
+    });
+
+    const orderedRecords = [];
+    if (lowerRows.length > 0) {
+      orderedRecords.push(...lowerRows);
+      if (lowerRows.length > 1) orderedRecords.push(lowerSub);
+    }
+    if (upperRows.length > 0) {
+      orderedRecords.push(...upperRows);
+      if (upperRows.length > 1) orderedRecords.push(upperSub);
+    }
+    if (gradeRows.length > 1) {
+      orderedRecords.push(grandTot);
+    }
+
+    const fmtPct = (num, den) => den > 0 ? `${((num / den) * 100).toFixed(2)}%` : '0.00%';
+    const fmtMetric = (val, den) => asGradePct ? fmtPct(val, den) : val;
+    const isKhmerScale = scaleType === 'khmer';
+    const subPairs = isKhmerScale
+      ? ['សិស្សជាប់', 'ភាគរយជាប់', 'ល្អ', 'ល្អបង្គួរ', 'មធ្យម', 'ខ្សោយ', 'សិស្សបោះបង់']
+      : ['សិស្សជាប់', 'ភាគរយជាប់', 'និទ្ទេស A', 'និទ្ទេស B', 'និទ្ទេស C', 'និទ្ទេស D', 'និទ្ទេស E', 'និទ្ទេស F', 'សិស្សបោះបង់'];
+
+    const toRowArray = (r) => {
+      const mentionVals = isKhmerScale
+        ? [
+          fmtMetric(r.A_t + r.B_t + r.C_t, r.enrolledTotal), fmtMetric(r.A_f + r.B_f + r.C_f, r.enrolledFemale),
+          fmtMetric(r.D_t, r.enrolledTotal), fmtMetric(r.D_f, r.enrolledFemale),
+          fmtMetric(r.E_t, r.enrolledTotal), fmtMetric(r.E_f, r.enrolledFemale),
+          fmtMetric(r.F_t, r.enrolledTotal), fmtMetric(r.F_f, r.enrolledFemale)
+        ]
+        : [
+          fmtMetric(r.A_t, r.enrolledTotal), fmtMetric(r.A_f, r.enrolledFemale),
+          fmtMetric(r.B_t, r.enrolledTotal), fmtMetric(r.B_f, r.enrolledFemale),
+          fmtMetric(r.C_t, r.enrolledTotal), fmtMetric(r.C_f, r.enrolledFemale),
+          fmtMetric(r.D_t, r.enrolledTotal), fmtMetric(r.D_f, r.enrolledFemale),
+          fmtMetric(r.E_t, r.enrolledTotal), fmtMetric(r.E_f, r.enrolledFemale),
+          fmtMetric(r.F_t, r.enrolledTotal), fmtMetric(r.F_f, r.enrolledFemale)
+        ];
+      return [
+        r.no, r.label,
+        r.enrolledTotal, r.enrolledFemale,
+        fmtMetric(r.passTotal, r.enrolledTotal), fmtMetric(r.passFemale, r.enrolledFemale),
+        fmtPct(r.passTotal, r.enrolledTotal), fmtPct(r.passFemale, r.enrolledFemale),
+        ...mentionVals,
+        fmtMetric(r.dropTotal, r.enrolledTotal), fmtMetric(r.dropFemale, r.enrolledFemale)
+      ];
+    };
+
+    const totalCols = 4 + subPairs.length * 2;
+    const rows = orderedRecords.map(toRowArray);
+    const periodTitle = this.getExamPeriodTitle(period) || 'តេស្តដើមឆ្នាំ';
+    const yearKh = this.toKhmerNum(this.activeYear || '2026-2027').replace('-', ' - ');
+    const title = `លទ្ធផល${periodTitle} ឆ្នាំ ${yearKh}`;
+
+    return {
+      title,
+      subtitle: isEarlyTest
+        ? 'ប្រភពទិន្នន័យ៖ សិស្សក្នុងបញ្ជីដើមឆ្នាំ (រួមទាំងសិស្សក្នុងធុងសំរាម) និង សិស្សបោះបង់ (ក្នុងធុងសំរាម)'
+        : 'ប្រភពទិន្នន័យ៖ សិស្សរៀនជាក់ស្ដែង',
+      isStudyResultSummary: true,
+      studyResultMeta: {
+        period,
+        periodTitle,
+        isEarlyTest,
+        scaleType,
+        asGradePct,
+        subPairs,
+        totalCols,
+        orderedRecords,
+        grandTot
+      },
+      columns: Array(totalCols).fill(''),
+      rows,
+      footer: null,
+      cards: null,
+      filters: f,
+      summary: `សិស្សសរុប៖ ${grandTot.enrolledTotal} នាក់ (ស្រី ${grandTot.enrolledFemale} នាក់) | ជាប់៖ ${grandTot.passTotal} នាក់ (${fmtPct(grandTot.passTotal, grandTot.enrolledTotal)}) | បោះបង់៖ ${grandTot.dropTotal} នាក់`
+    };
+  }
+
+  buildStudyResultSummaryTableHtml(data) {
+    const esc = (v) => this.escapeReportHtml(v);
+    const meta = data.studyResultMeta || {};
+    const f = data.filters || {};
+    const dividerUri = this.getKhmerHeaderDivider();
+
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const headHtml = `
+      <div style="margin-bottom: 10px;">
+        <div style="text-align: center; line-height: 1.55;">
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11.5pt;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11pt;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          ${dividerUri ? `<div style="margin: 2px auto 0;"><img src="${dividerUri}" style="height: 12px;" alt=""></div>` : ''}
+        </div>
+        <div style="text-align: left; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10.5pt; line-height: 1.6; margin-top: 2px;">
+          <div>មន្ទីរអប់រំ យុវជន និងកីឡា ខេត្តសៀមរាប</div>
+          <div>វិទ្យាល័យ ២៨ មករា</div>
+        </div>
+        <div style="text-align: center; font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 11.5pt; margin-top: 4px;">
+          ${esc(data.title)}
+        </div>
+      </div>`;
+
+    const records = meta.orderedRecords || [];
+    const subPairs = Array.isArray(meta.subPairs) && meta.subPairs.length
+      ? meta.subPairs
+      : ['សិស្សជាប់', 'ភាគរយជាប់', 'និទ្ទេស A', 'និទ្ទេស B', 'និទ្ទេស C', 'និទ្ទេស D', 'និទ្ទេស E', 'និទ្ទេស F', 'សិស្សបោះបង់'];
+    const pairCount = subPairs.length;
+    const mentionSpan = pairCount * 2;
+    const totalPairGroups = 1 + pairCount;
+    const showDate = f.showDate !== false;
+    const preparedByName = (f.signTeacher && f.teacherRole && f.teacherRole !== 'គ្រូបន្ទុកថ្នាក់') ? f.teacherRole : '';
+    const bodyRowsHtml = (data.rows || []).map((r, idx) => {
+      const rec = records[idx] || {};
+      const isSub = rec.rowType === 'subtotal';
+      const isGrand = rec.rowType === 'grand';
+      const bg = isGrand ? 'background:#e2e8f0; font-weight:700;' : (isSub ? 'background:#f1f5f9; font-weight:700;' : '');
+      if (isSub || isGrand) {
+        return `
+          <tr style="${bg}">
+            <td colspan="2" style="text-align: center; padding: 4px 5px; white-space: nowrap;">${esc(r[1])}</td>
+            ${r.slice(2).map(val => `<td style="text-align: center; padding: 4px 4px;">${esc(val)}</td>`).join('')}
+          </tr>`;
+      }
+      return `
+        <tr>
+          <td style="text-align: center; padding: 4px 4px;">${esc(r[0])}</td>
+          <td style="text-align: left; padding: 4px 6px; white-space: nowrap;">${esc(r[1])}</td>
+          ${r.slice(2).map(val => `<td style="text-align: center; padding: 4px 4px;">${esc(val)}</td>`).join('')}
+        </tr>`;
+    }).join('');
+
+    const tableHtml = `
+      <table class="doc-table" style="width: 100%; border-collapse: collapse; font-size: 8.5pt;">
+        <thead>
+          <tr style="background: #f8fafc;">
+            <th rowspan="3" style="text-align: center; padding: 4px 3px;">ល.រ</th>
+            <th rowspan="3" style="text-align: center; padding: 4px 6px;">ថ្នាក់ទី</th>
+            <th colspan="2" rowspan="2" style="text-align: center; padding: 4px 4px;">${meta.isEarlyTest ? 'ចំនួនសិស្សក្នុងបញ្ជីដើមឆ្នាំ' : 'ចំនួនសិស្សរៀនជាក់ស្ដែង'}</th>
+            <th colspan="${mentionSpan}" style="text-align: center; padding: 4px 4px;">លទ្ធផលជាប់, តាមនិទ្ទេស និង បោះបង់ការសិក្សា</th>
+          </tr>
+          <tr style="background: #f8fafc;">
+            ${subPairs.map(lbl => `<th colspan="2" style="text-align: center; padding: 3px 3px; white-space: nowrap;">${esc(lbl)}</th>`).join('')}
+          </tr>
+          <tr style="background: #f8fafc;">
+            ${Array(totalPairGroups).fill(0).map(() => `<th style="text-align: center; padding: 3px 3px;">សរុប</th><th style="text-align: center; padding: 3px 3px;">ស្រី</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>${bodyRowsHtml}</tbody>
+      </table>`;
+
+    const footerHtml = `
+      <div style="margin-top: 14px; page-break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 9.5pt;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding: 0 12px;">
+          <div style="text-align: center; min-width: 260px; line-height: 1.7;">
+            <div style="font-weight: 700;">បានឃើញ និងឯកភាព</div>
+            ${showDate ? `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>` : ''}
+            <div style="font-family: 'Khmer OS Muol Light', 'Moul', serif; font-size: 10pt; margin-top: 2px;">នាយក/នាយិកាសាលា</div>
+            <div style="height: 44px;"></div>
+          </div>
+          <div style="text-align: center; min-width: 260px; line-height: 1.7;">
+            ${showDate ? `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>` : ''}
+            <div style="font-weight: 700; margin-top: 2px;">អ្នកធ្វើតារាង</div>
+            <div style="height: 44px;"></div>
+            ${preparedByName ? `<div style="font-weight: 700;">${esc(preparedByName)}</div>` : ''}
+          </div>
+        </div>
+      </div>`;
+
+    return headHtml + tableHtml + footerHtml;
+  }
+
+  async exportStudyResultSummaryExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const meta = data.studyResultMeta || {};
+    const f = data.filters || {};
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    const ws = wb.addWorksheet('លទ្ធផលតាមនិទ្ទេស', {
+      views: [{ showGridLines: true }],
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'landscape',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 1,
+        margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
+      }
+    });
+
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const TEXT_BLACK = { argb: 'FF000000' };
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const HEADER_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    const SUB_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+    const GRAND_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    const subPairs = Array.isArray(meta.subPairs) && meta.subPairs.length
+      ? meta.subPairs
+      : ['សិស្សជាប់', 'ភាគរយជាប់', 'និទ្ទេស A', 'និទ្ទេស B', 'និទ្ទេស C', 'និទ្ទេស D', 'និទ្ទេស E', 'និទ្ទេស F', 'សិស្សបោះបង់'];
+    const totalCols = 4 + subPairs.length * 2;
+    const totalPairGroups = 1 + subPairs.length;
+
+    ws.columns = [
+      { width: 5 }, { width: 19 },
+      ...Array(totalCols - 2).fill(0).map((_, i) => ({ width: (i === 4 || i === 5 || meta.asGradePct) ? 8.5 : 6.8 }))
+    ];
+
+    ws.mergeCells(1, 1, 1, totalCols);
+    ws.getCell(1, 1).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    styleBox(1, 1, 1, totalCols, { font: { name: FONT_MUOL, size: 11.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(1).height = 22;
+
+    ws.mergeCells(2, 1, 2, totalCols);
+    ws.getCell(2, 1).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    styleBox(2, 1, 2, totalCols, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(2).height = 22;
+
+    try {
+      const divDataUrl = this.getKhmerHeaderDivider();
+      if (divDataUrl && divDataUrl.startsWith('data:image/')) {
+        const divImgId = wb.addImage({ base64: divDataUrl, extension: divDataUrl.includes('png') ? 'png' : 'jpeg' });
+        ws.addImage(divImgId, { tl: { col: (totalCols / 2) - 1.3, row: 2.1 }, ext: { width: 150, height: 12 } });
+      }
+    } catch (_) { }
+
+    ws.mergeCells(4, 1, 4, 10);
+    ws.getCell(4, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា ខេត្តសៀមរាប';
+    styleBox(4, 1, 4, 10, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+    ws.getRow(4).height = 20;
+
+    ws.mergeCells(5, 1, 5, 10);
+    ws.getCell(5, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    styleBox(5, 1, 5, 10, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+    ws.getRow(5).height = 20;
+
+    ws.mergeCells(7, 1, 7, totalCols);
+    ws.getCell(7, 1).value = data.title;
+    styleBox(7, 1, 7, totalCols, { font: { name: FONT_MUOL, size: 11.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(7).height = 24;
+
+    ws.mergeCells(9, 1, 11, 1);
+    ws.getCell(9, 1).value = 'ល.រ';
+    ws.mergeCells(9, 2, 11, 2);
+    ws.getCell(9, 2).value = 'ថ្នាក់ទី';
+    ws.mergeCells(9, 3, 10, 4);
+    ws.getCell(9, 3).value = meta.isEarlyTest ? 'ចំនួនសិស្សក្នុងបញ្ជីដើមឆ្នាំ' : 'ចំនួនសិស្សរៀនជាក់ស្ដែង';
+    ws.mergeCells(9, 5, 9, totalCols);
+    ws.getCell(9, 5).value = 'លទ្ធផលជាប់, តាមនិទ្ទេស និង បោះបង់ការសិក្សា';
+
+    subPairs.forEach((lbl, idx) => {
+      const c1 = 5 + idx * 2;
+      ws.mergeCells(10, c1, 10, c1 + 1);
+      ws.getCell(10, c1).value = lbl;
+    });
+    for (let p = 0; p < totalPairGroups; p++) {
+      ws.getCell(11, 3 + p * 2).value = 'សរុប';
+      ws.getCell(11, 4 + p * 2).value = 'ស្រី';
+    }
+    styleBox(9, 1, 11, totalCols, {
+      font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+      fill: HEADER_FILL,
+      border: THIN_BORDER
+    });
+    ws.getRow(9).height = 22;
+    ws.getRow(10).height = 22;
+    ws.getRow(11).height = 20;
+
+    let curRow = 12;
+    const records = meta.orderedRecords || [];
+    (data.rows || []).forEach((r, idx) => {
+      const rec = records[idx] || {};
+      const isSub = rec.rowType === 'subtotal';
+      const isGrand = rec.rowType === 'grand';
+      if (isSub || isGrand) {
+        ws.mergeCells(curRow, 1, curRow, 2);
+        ws.getCell(curRow, 1).value = r[1];
+        for (let c = 2; c < r.length; c++) {
+          ws.getCell(curRow, c + 1).value = r[c];
+        }
+        styleBox(curRow, 1, curRow, totalCols, {
+          font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK },
+          alignment: { horizontal: 'center', vertical: 'middle' },
+          fill: isGrand ? GRAND_FILL : SUB_FILL,
+          border: THIN_BORDER
+        });
+      } else {
+        r.forEach((val, cIdx) => {
+          const cell = ws.getCell(curRow, cIdx + 1);
+          cell.value = val ?? '';
+          cell.font = { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK };
+          cell.alignment = { horizontal: cIdx === 1 ? 'left' : 'center', vertical: 'middle' };
+          cell.border = THIN_BORDER;
+        });
+      }
+      ws.getRow(curRow).height = 22;
+      curRow++;
+    });
+
+    curRow++;
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const rightStart = Math.max(11, totalCols - 9);
+    ws.mergeCells(curRow, 1, curRow, 9);
+    ws.getCell(curRow, 1).value = 'បានឃើញ និងឯកភាព';
+    styleBox(curRow, 1, curRow, 9, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    if (f.showDate !== false) {
+      ws.mergeCells(curRow, rightStart, curRow, totalCols);
+      ws.getCell(curRow, rightStart).value = lunarLine;
+      styleBox(curRow, rightStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    ws.getRow(curRow).height = 20;
+    curRow++;
+
+    if (f.showDate !== false) {
+      ws.mergeCells(curRow, 1, curRow, 9);
+      ws.getCell(curRow, 1).value = lunarLine;
+      styleBox(curRow, 1, curRow, 9, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+      ws.mergeCells(curRow, rightStart, curRow, totalCols);
+      ws.getCell(curRow, rightStart).value = solarLine;
+      styleBox(curRow, rightStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+      ws.getRow(curRow).height = 20;
+      curRow++;
+    }
+
+    if (f.showDate !== false) {
+      ws.mergeCells(curRow, 1, curRow, 9);
+      ws.getCell(curRow, 1).value = solarLine;
+      styleBox(curRow, 1, curRow, 9, { font: { name: FONT_SIEMREAP, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    ws.mergeCells(curRow, rightStart, curRow, totalCols);
+    ws.getCell(curRow, rightStart).value = 'អ្នកធ្វើតារាង';
+    styleBox(curRow, rightStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.getRow(curRow).height = 20;
+    curRow++;
+
+    ws.mergeCells(curRow, 1, curRow, 9);
+    ws.getCell(curRow, 1).value = 'នាយក/នាយិកាសាលា';
+    styleBox(curRow, 1, curRow, 9, { font: { name: FONT_MUOL, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    if (f.signTeacher && f.teacherRole && f.teacherRole !== 'គ្រូបន្ទុកថ្នាក់') {
+      ws.mergeCells(curRow + 2, rightStart, curRow + 2, totalCols);
+      ws.getCell(curRow + 2, rightStart).value = f.teacherRole;
+      styleBox(curRow + 2, rightStart, curRow + 2, totalCols, { font: { name: FONT_SIEMREAP, size: 10, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    ws.getRow(curRow).height = 22;
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `លទ្ធផលប្រឡងតាមនិទ្ទេស_${meta.period || 'summary'}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 100);
+    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
+  }
+
+  getClassStudentPlanActualStudents(clsName) {
+    if (!clsName || clsName === 'ALL') return [];
+    const target = String(clsName).trim().toUpperCase();
+    const isLeaveStatus = (s) => ['ឈប់រៀន', 'ផ្ទេរចេញ', 'បោះបង់', 'ទៅសាលាផ្សេង', 'មរណភាព'].includes(
+      String((s && (s.studentStatus || s.status)) || '').trim()
+    );
+    return (this.students || [])
+      .filter(s => s && !s.isDeleted)
+      .filter(s => !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)))
+      .filter(s => String(s.khmerName || '').trim() !== '')
+      .filter(s => !(typeof this.isGuestStudent === 'function' && this.isGuestStudent(s)))
+      .filter(s => !isLeaveStatus(s))
+      .filter(s => String(s.class || s.newClass || '').trim().toUpperCase() === target)
+      .sort((a, b) => String(a.khmerName || '').localeCompare(String(b.khmerName || ''), 'km'));
+  }
+
+  renderClassStudentPlanOptionsView(block, clsName) {
+    if (!block) return;
+    const esc = v => this.escapeReportHtml(v);
+    const actualStudents = this.getClassStudentPlanActualStudents(clsName);
+    const femCount = actualStudents.filter(s => {
+      const g = String(s.gender || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    }).length;
+
+    const ui = this.classStudentPlanUiState || {};
+    const curPeriod = ui.period || 'test_early';
+    const gradeKey = this.getGradeKeyFromClassName ? this.getGradeKeyFromClassName(clsName) : ((document.getElementById('reportGradeSelect') || {}).value || 'grade_7');
+    const signDateEl = document.getElementById('reportSignDate');
+    const signDateVal = (signDateEl && signDateEl.value) || new Date().toISOString().slice(0, 10);
+    const defaultSession = this.getExamSessionForClassPlan(curPeriod, gradeKey, signDateVal);
+    const curSession = (ui.examSessionManual && ui.examSession) ? ui.examSession : defaultSession;
+    const defaultTeacher = ui.teacherName || this.getAssignedHomeroomTeacherName(clsName) || '';
+
+    const periods = [
+      { v: 'test_early', label: 'តេស្តដើមឆ្នាំ' },
+      { v: 'dec', label: 'ប្រឡងប្រចាំខែធ្នូ' },
+      { v: 'jan', label: 'ប្រឡងប្រចាំខែមករា' },
+      { v: 'feb', label: 'ប្រឡងប្រចាំខែកុម្ភៈ' },
+      { v: 'mar', label: 'ប្រឡងប្រចាំខែមីនា' },
+      { v: 'apr', label: 'ប្រឡងប្រចាំខែមេសា' },
+      { v: 'may', label: 'ប្រឡងប្រចាំខែឧសភា' },
+      { v: 'jun', label: 'ប្រឡងប្រចាំខែមិថុនា' },
+      { v: 'jul', label: 'ប្រឡងប្រចាំខែកក្កដា' },
+      { v: 'sem1_exam', label: 'ប្រឡងឆមាសទី១' },
+      { v: 'sem1_overall', label: 'ប្រចាំឆមាសទី១' },
+      { v: 'sem2_exam', label: 'ប្រឡងឆមាសទី២' },
+      { v: 'sem2_overall', label: 'ប្រចាំឆមាសទី២' },
+      { v: 'yearly', label: 'ប្រចាំឆ្នាំ' }
+    ];
+
+    block.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+        <div class="report-field" style="min-width:210px; flex:1;">
+          <label for="classStudentPlanPeriodSelect" style="font-weight:700; font-size:0.85rem;">សម័យប្រឡង / ខែ</label>
+          <select id="classStudentPlanPeriodSelect" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+            ${periods.map(p => `<option value="${esc(p.v)}" ${p.v === curPeriod ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="report-field" style="min-width:220px; flex:1;">
+          <label for="classStudentPlanExamSessionInput" style="font-weight:700; font-size:0.85rem;">សម័យប្រឡង (ចំណងជើងរង)</label>
+          <input type="text" id="classStudentPlanExamSessionInput" value="${esc(curSession)}"
+            placeholder="ឧ. សម័យប្រឡង ៦ មិថុនា ២០២៦"
+            style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+        </div>
+        <div class="report-field" style="min-width:200px; flex:1;">
+          <label for="classStudentPlanTeacherInput" style="font-weight:700; font-size:0.85rem;">គ្រូបន្ទុកថ្នាក់</label>
+          <input type="text" id="classStudentPlanTeacherInput" value="${esc(defaultTeacher)}"
+            placeholder="ឈ្មោះគ្រូបន្ទុកថ្នាក់..."
+            style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+        </div>
+        <div style="padding:7px 12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:0.85rem; font-weight:700;">
+          សិស្សរៀនជាក់ស្ដែងថ្នាក់ ${esc(clsName)}៖ ${actualStudents.length} នាក់ (ស្រី ${femCount} នាក់)
+        </div>
+      </div>`;
+
+    const perSel = block.querySelector('#classStudentPlanPeriodSelect');
+    const sessIn = block.querySelector('#classStudentPlanExamSessionInput');
+    if (perSel) {
+      perSel.addEventListener('change', () => {
+        if (sessIn) {
+          const newSession = this.getExamSessionForClassPlan(perSel.value, gradeKey, signDateVal);
+          sessIn.value = newSession;
+          if (this.classStudentPlanUiState) {
+            this.classStudentPlanUiState.examSession = newSession;
+            this.classStudentPlanUiState.examSessionManual = false;
+          }
+        }
+        this.hideReportPreview();
+      });
+    }
+    if (sessIn) {
+      sessIn.addEventListener('input', () => {
+        if (this.classStudentPlanUiState) this.classStudentPlanUiState.examSessionManual = true;
+      });
+      sessIn.addEventListener('change', () => this.hideReportPreview());
+    }
+    const tIn = block.querySelector('#classStudentPlanTeacherInput');
+    if (tIn) tIn.addEventListener('change', () => this.hideReportPreview());
+  }
+
+  getExamSessionForClassPlan(period, gradeKey, fallbackSignDate) {
+    const pAliases = period === 'test_early'
+      ? ['test_early', 'year_start_test']
+      : (period === 'year_start_test' ? ['year_start_test', 'test_early'] : [period]);
+    let rawDate = '';
+    if (this.examDateConfigs && typeof this.examDateConfigs === 'object') {
+      for (const pk of pAliases) {
+        const cfg = this.examDateConfigs[pk] && this.examDateConfigs[pk][gradeKey];
+        if (cfg && cfg.examDate) {
+          rawDate = cfg.examDate;
+          break;
+        }
+      }
+    }
+    if (!rawDate && this.examConfigs && this.examConfigs[gradeKey]) {
+      const ec = this.examConfigs[gradeKey];
+      if (ec.date && (!ec.period || pAliases.includes(ec.period))) {
+        rawDate = ec.date;
+      }
+    }
+    if (!rawDate && Array.isArray(this.examArrangements)) {
+      const found = this.examArrangements.find(item =>
+        item && item.gradeLevel === gradeKey && pAliases.includes(item.examPeriod) && item.examDate
+      );
+      if (found) rawDate = found.examDate;
+    }
+    const targetDate = rawDate || fallbackSignDate || new Date().toISOString().slice(0, 10);
+    let sessionStr = 'សម័យប្រឡង';
+    try {
+      const sol = this.formatKhmerDocSolarDate(targetDate, '');
+      if (sol) sessionStr = `សម័យប្រឡង ${sol.replace(/^,\s*/, '').trim()}`;
+    } catch (_) { }
+    return sessionStr;
+  }
+
+  getAssignedHomeroomTeacherName(clsName) {
+    if (!clsName) return '';
+    const yr = this.activeYear || '2026-2027';
+    const byYr = (this.homeroomAssignments && this.homeroomAssignments[yr]) || {};
+    const rec = byYr[clsName] || byYr[String(clsName).trim().toUpperCase()] || null;
+    if (rec && rec.teacherId && Array.isArray(this.teachers)) {
+      const t = this.teachers.find(x => String(x.id || '').trim() === String(rec.teacherId).trim());
+      if (t && (t.khmerName || t.name)) return t.khmerName || t.name;
+    }
+    return '';
+  }
+
+  buildClassStudentPlanReportData(f) {
+    let clsName = (f && f.classVal && f.classVal !== 'ALL') ? String(f.classVal).trim() : '';
+    if (!clsName) {
+      const classSel = document.getElementById('reportClassSelect');
+      if (classSel && classSel.options.length > 1) clsName = classSel.options[1].value;
+    }
+    const ui = this.classStudentPlanUiState || {};
+    const perEl = document.getElementById('classStudentPlanPeriodSelect');
+    const sessEl = document.getElementById('classStudentPlanExamSessionInput');
+    const tEl = document.getElementById('classStudentPlanTeacherInput');
+
+    const period = (perEl ? perEl.value : '') || ui.period || (f && f.period) || 'test_early';
+    const gradeKey = (f && f.gradeKey && f.gradeKey !== 'ALL')
+      ? f.gradeKey
+      : (this.getGradeKeyFromClassName ? this.getGradeKeyFromClassName(clsName) : 'grade_7');
+    const defaultSession = this.getExamSessionForClassPlan(period, gradeKey, (f && f.signDate) || '');
+    const examSession = (sessEl ? sessEl.value.trim() : '') || (ui.examSessionManual ? ui.examSession : '') || defaultSession;
+    const teacherName = (tEl ? tEl.value.trim() : '') || ui.teacherName || this.getAssignedHomeroomTeacherName(clsName) || '';
+
+    const actualStudents = this.getClassStudentPlanActualStudents(clsName);
+    const resolvedGradeKey = (f && f.gradeKey && f.gradeKey !== 'ALL')
+      ? f.gradeKey
+      : (actualStudents[0] ? this.getStudentGradeKeyForReport(actualStudents[0]) : gradeKey);
+
+    const allSubjects = (typeof this.getActiveSubjectsForGrade === 'function'
+      ? this.getActiveSubjectsForGrade(resolvedGradeKey, clsName)
+      : ((GRADE_PRESETS[resolvedGradeKey] || GRADE_PRESETS.grade_7).subjects || [])).filter(s => s && s.enabled !== false);
+
+    const results = this.calculatePeriodResults(period, resolvedGradeKey, { customStudents: actualStudents });
+    const resMap = new Map(results.map(r => [r.student.id, r]));
+
+    // Hide subject columns that have no scores in this period for this class
+    const getStuSubVal = (stu, sub) => {
+      let val = this.getReportSubScore(stu, period, sub.code);
+      if (val === null && period === 'test_early') {
+        val = this.getReportSubScore(stu, 'year_start_test', sub.code);
+      }
+      if (val === null) {
+        const r = resMap.get(stu.id);
+        if (r && r.subjectScores && r.subjectScores[sub.code] !== undefined) {
+          const sv = parseFloat(r.subjectScores[sub.code]);
+          if (!isNaN(sv)) val = sv;
+        }
+      }
+      return val;
+    };
+    const testedSubjects = allSubjects.filter(sub =>
+      actualStudents.some(stu => getStuSubVal(stu, sub) !== null)
+    );
+    const subjects = testedSubjects.length > 0 ? testedSubjects : allSubjects;
+
+    const mentions = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const sumCols = subjects.length + 1; // subjects + និទ្ទេសរួម
+    const counts = {};
+    mentions.forEach(m => { counts[m] = Array(sumCols).fill(0); });
+
+    const studentRows = actualStudents.map((stu, idx) => {
+      const r = resMap.get(stu.id) || {};
+      const subMentions = subjects.map((sub, sIdx) => {
+        const val = getStuSubVal(stu, sub);
+        const info = this.getSubjectMentionInfo(val, sub);
+        const m = info ? info.mention : '';
+        if (m && counts[m]) counts[m][sIdx]++;
+        return m;
+      });
+      const overallM = (r && r.total > 0 && r.mention) ? String(r.mention).toUpperCase() : (r && r.mention ? String(r.mention).toUpperCase() : '');
+      if (overallM && counts[overallM]) counts[overallM][subjects.length]++;
+      return {
+        no: idx + 1,
+        id: stu.id,
+        name: stu.khmerName || '',
+        gender: stu.gender || '',
+        subMentions,
+        overallMention: overallM
+      };
+    });
+
+    const totalStudents = actualStudents.length;
+    const femaleStudents = actualStudents.filter(s => {
+      const g = String(s.gender || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    }).length;
+
+    const abcRow = Array(sumCols).fill(0).map((_, cIdx) => counts.A[cIdx] + counts.B[cIdx] + counts.C[cIdx]);
+    const pctAbcRow = abcRow.map(cnt => totalStudents > 0 ? Math.round((cnt / totalStudents) * 100) : 0);
+
+    const periodTitle = this.getExamPeriodTitle(period) || 'តេស្តដើមឆ្នាំ';
+    const title = `របាយការណ៍ផែនការសិស្ស ${periodTitle}`;
+
+    return {
+      title,
+      isClassStudentPlan: true,
+      classStudentPlanMeta: {
+        clsName,
+        gradeKey,
+        period,
+        periodTitle,
+        examSession,
+        teacherName,
+        subjects,
+        counts,
+        abcRow,
+        pctAbcRow,
+        totalStudents,
+        femaleStudents,
+        studentRows
+      },
+      columns: ['ល.រ', 'គោត្តនាម និង នាមខ្លួន', 'ភេទ', ...subjects.map(s => s.name), 'និទ្ទេសរួម'],
+      rows: studentRows.map(sr => [sr.no, sr.name, sr.gender, ...sr.subMentions, sr.overallMention]),
+      footer: null,
+      cards: null,
+      filters: f,
+      summary: `ថ្នាក់ទី ${clsName} | សិស្សជាក់ស្ដែង៖ ${totalStudents} នាក់ (ស្រី ${femaleStudents} នាក់)`
+    };
+  }
+
+  buildClassStudentPlanHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const meta = data.classStudentPlanMeta || {};
+    const f = data.filters || {};
+    const dividerUri = this.getKhmerHeaderDivider();
+    const subjects = meta.subjects || [];
+    const counts = meta.counts || {};
+    const mentions = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const showDate = f.showDate !== false;
+    const headHtml = `
+      <div style="margin-bottom: 8px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div style="text-align:left; font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; line-height:1.55; padding-top:34px;">
+            <div>មន្ទីរអប់រំ យុវជន និងកីឡា ខេត្តសៀមរាប</div>
+            <div>វិទ្យាល័យ ២៨ មករា</div>
+          </div>
+          <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; line-height:1.55;">
+            <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${dividerUri ? `<div style="margin:2px auto 0;"><img src="${dividerUri}" style="height:10px;" alt=""></div>` : ''}
+          </div>
+        </div>
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt; margin-top:4px; color:#0f172a;">
+          ${esc(data.title)}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-family:'Khmer OS Siemreap','Siemreap',sans-serif; font-size:11pt; font-weight:700; margin-top:2px;">
+          <div style="min-width:90px;"></div>
+          <div style="text-align:center;">${meta.examSession ? esc(meta.examSession) : ''}</div>
+          <div style="text-align:right; min-width:90px;">ថ្នាក់ទី ${esc(meta.clsName || '')}</div>
+        </div>
+      </div>`;
+
+    const mentionTextStyleMap = {
+      A: 'color:#065f46; font-weight:700;',
+      B: 'color:#1e40af; font-weight:700;',
+      C: 'color:#0e7490; font-weight:700;',
+      D: 'color:#b45309; font-weight:700;',
+      E: 'color:#c2410c; font-weight:700;',
+      F: 'color:#dc2626; font-weight:700;'
+    };
+    const mTextStyle = (m) => mentionTextStyleMap[String(m || '').toUpperCase()] || '';
+
+    const summaryRowsHtml = `
+      ${mentions.map((m, idx) => `
+        <tr style="background:#ffffff;">
+          ${idx === 0 ? `<td colspan="3" rowspan="6" style="text-align:center; vertical-align:middle; font-weight:700; font-size:11pt; background:#f8fafc; color:#0f172a;">និទ្ទេសសរុប<br>តាមមុខវិជ្ជា</td>` : ''}
+          <td style="text-align:center; padding:2px 4px; white-space:nowrap; ${mTextStyle(m)}">${m}</td>
+          ${(counts[m] || []).map(v => `<td style="text-align:center; padding:2px 1px; ${v > 0 && m === 'F' ? 'color:#dc2626; font-weight:600;' : ''}">${v}</td>`).join('')}
+        </tr>
+      `).join('')}
+      <tr style="background:#eff6ff; font-weight:700; color:#1e3a8a;">
+        <td colspan="3" style="text-align:center; padding:2px 3px;">ចំនួនសិស្សសរុប ${meta.totalStudents || 0} នាក់</td>
+        <td style="text-align:center; padding:2px 4px; white-space:nowrap; background:#dbeafe;">ABC</td>
+        ${(meta.abcRow || []).map(v => `<td style="text-align:center; padding:2px 1px;">${v}</td>`).join('')}
+      </tr>
+      <tr style="background:#f0fdf4; font-weight:700; color:#166534;">
+        <td colspan="3" style="text-align:center; padding:2px 3px;">ក្នុងនោះស្រី ${meta.femaleStudents || 0} នាក់</td>
+        <td style="text-align:center; padding:2px 4px; white-space:nowrap; background:#dcfce7;">%ABC</td>
+        ${(meta.pctAbcRow || []).map(v => `<td style="text-align:center; padding:2px 1px;">${v}</td>`).join('')}
+      </tr>`;
+
+    const rotHeader = (txt) => `
+      <th style="padding:3px 1px; vertical-align:bottom; text-align:center; height:105px; width:20px; background:#dbeafe; color:#1e3a8a;">
+        <div style="writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; font-size:11pt; line-height:1.1; margin:0 auto;">${esc(txt)}</div>
+      </th>`;
+
+    const headerColsHtml = `
+      <tr style="background:#dbeafe; color:#1e3a8a;">
+        <th style="text-align:center; padding:3px 2px; white-space:nowrap;">ល.រ</th>
+        <th style="text-align:center; padding:3px 4px; white-space:nowrap;">គោត្តនាម និង នាមខ្លួន</th>
+        <th style="text-align:center; padding:3px 2px; white-space:nowrap;">ភេទ</th>
+        <th style="text-align:center; padding:3px 2px;"></th>
+        ${subjects.map(s => rotHeader(s.name)).join('')}
+        ${rotHeader('និទ្ទេសរួម')}
+      </tr>`;
+
+    const stuBodyHtml = (meta.studentRows || []).map((sr, rIdx) => `
+      <tr style="background:${rIdx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
+        <td style="text-align:center; padding:2px 2px; white-space:nowrap;">${sr.no}</td>
+        <td style="text-align:left; padding:2px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sr.name)}</td>
+        <td style="text-align:center; padding:2px 2px; white-space:nowrap;">${esc(sr.gender)}</td>
+        <td style="text-align:center; padding:2px 1px;"></td>
+        ${sr.subMentions.map(m => `<td style="text-align:center; padding:2px 1px; ${mTextStyle(m)}">${esc(m)}</td>`).join('')}
+        <td style="text-align:center; padding:2px 2px; ${mTextStyle(sr.overallMention)}">${esc(sr.overallMention)}</td>
+      </tr>
+    `).join('');
+
+    const colGroupHtml = `
+      <colgroup>
+        <col style="width:28px;">
+        <col style="width:155px;">
+        <col style="width:42px;">
+        <col style="width:48px;">
+        ${Array(subjects.length + 1).fill('<col>').join('')}
+      </colgroup>`;
+
+    const summaryTableHtml = `
+      <table class="doc-table" style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:11pt; margin-bottom:0;">
+        ${colGroupHtml}
+        <tbody>
+          ${summaryRowsHtml}
+        </tbody>
+      </table>`;
+
+    const tableHtml = `
+      ${summaryTableHtml}
+      <table class="doc-table" style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:11pt; margin-top:-1px;">
+        ${colGroupHtml}
+        <thead style="display:table-header-group;">
+          ${headerColsHtml}
+        </thead>
+        <tbody>
+          ${stuBodyHtml || `<tr><td colspan="${4 + subjects.length + 1}" style="text-align:center; padding:12px; color:#64748b;">មិនមានទិន្នន័យសិស្សរៀនជាក់ស្ដែងក្នុងថ្នាក់នេះទេ</td></tr>`}
+        </tbody>
+      </table>`;
+
+    const footerHtml = `
+      <div style="margin-top: 14px; page-break-inside: avoid; break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 11pt;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; padding:0 10px;">
+          <div style="text-align:center; min-width:220px; line-height:1.65; padding-top:76px;">
+            ${showDate ? `<div>${esc(solarLine)}</div>` : ''}
+            <div style="font-weight:700;">បានឃើញ និងឯកភាព</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt;">នាយកសាលា</div>
+            <div style="height:40px;"></div>
+          </div>
+          <div style="text-align:center; min-width:220px; line-height:1.65;">
+            ${showDate ? `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>` : ''}
+            <div style="font-weight:700;">គ្រូបន្ទុកថ្នាក់</div>
+            <div style="height:40px;"></div>
+            ${meta.teacherName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:11pt;">${esc(meta.teacherName)}</div>` : ''}
+          </div>
+        </div>
+      </div>`;
+
+    return headHtml + tableHtml + footerHtml;
+  }
+
+  async exportClassStudentPlanExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const meta = data.classStudentPlanMeta || {};
+    const f = data.filters || {};
+    const subjects = meta.subjects || [];
+    const totalCols = 4 + subjects.length + 1;
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    const ws = wb.addWorksheet(`ផែនការសិស្ស_${meta.clsName || ''}`, {
+      views: [{ showGridLines: true }],
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
+      }
+    });
+
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const TEXT_BLACK = { argb: 'FF000000' };
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const SUB_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+    const HDR_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    ws.columns = [
+      { width: 4.5 }, { width: 19 }, { width: 6.5 }, { width: 8.5 },
+      ...Array(subjects.length + 1).fill(0).map(() => ({ width: 4.5 }))
+    ];
+
+    const halfCol = Math.max(4, Math.floor(totalCols / 2));
+    ws.mergeCells(1, halfCol + 1, 1, totalCols);
+    ws.getCell(1, halfCol + 1).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    styleBox(1, halfCol + 1, 1, totalCols, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(2, halfCol + 1, 2, totalCols);
+    ws.getCell(2, halfCol + 1).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    styleBox(2, halfCol + 1, 2, totalCols, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(3, 1, 3, 8);
+    ws.getCell(3, 1).value = 'មន្ទីរអប់រំ យុវជន និងកីឡា ខេត្តសៀមរាប';
+    styleBox(3, 1, 3, 8, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(4, 1, 4, 8);
+    ws.getCell(4, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    styleBox(4, 1, 4, 8, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(5, 1, 5, totalCols);
+    ws.getCell(5, 1).value = data.title;
+    styleBox(5, 1, 5, totalCols, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(6, 1, 6, totalCols - 4);
+    ws.getCell(6, 1).value = meta.examSession || '';
+    styleBox(6, 1, 6, totalCols - 4, { font: { name: FONT_SIEMREAP, size: 11, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.mergeCells(6, totalCols - 3, 6, totalCols);
+    ws.getCell(6, totalCols - 3).value = `ថ្នាក់ទី ${meta.clsName || ''}`;
+    styleBox(6, totalCols - 3, 6, totalCols, { font: { name: FONT_SIEMREAP, size: 11, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'right', vertical: 'middle' } });
+
+    const xlMentionColors = {
+      A: { text: 'FF065F46' },
+      B: { text: 'FF1E40AF' },
+      C: { text: 'FF0E7490' },
+      D: { text: 'FFB45309' },
+      E: { text: 'FFC2410C' },
+      F: { text: 'FFDC2626' }
+    };
+
+    const mentions = ['A', 'B', 'C', 'D', 'E', 'F'];
+    let curRow = 8;
+    ws.mergeCells(curRow, 1, curRow + 5, 3);
+    ws.getCell(curRow, 1).value = 'និទ្ទេសសរុបតាមមុខវិជ្ជា';
+    styleBox(curRow, 1, curRow + 5, 3, {
+      font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle', wrapText: true },
+      border: THIN_BORDER
+    });
+
+    mentions.forEach((m, mIdx) => {
+      const r = curRow + mIdx;
+      ws.getCell(r, 4).value = m;
+      ((meta.counts && meta.counts[m]) || []).forEach((v, cIdx) => {
+        ws.getCell(r, 5 + cIdx).value = v;
+      });
+      styleBox(r, 4, r, totalCols, {
+        font: { name: FONT_SIEMREAP, size: 9, bold: true, color: TEXT_BLACK },
+        alignment: { horizontal: 'center', vertical: 'middle' },
+        border: THIN_BORDER
+      });
+      ws.getRow(r).height = 18;
+    });
+    curRow += 6;
+
+    // ABC & %ABC rows
+    ws.mergeCells(curRow, 1, curRow, 3);
+    ws.getCell(curRow, 1).value = `ចំនួនសិស្សសរុប ${meta.totalStudents || 0} នាក់`;
+    ws.getCell(curRow, 4).value = 'ABC';
+    (meta.abcRow || []).forEach((v, cIdx) => { ws.getCell(curRow, 5 + cIdx).value = v; });
+    styleBox(curRow, 1, curRow, totalCols, {
+      font: { name: FONT_SIEMREAP, size: 9, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' },
+      fill: SUB_FILL,
+      border: THIN_BORDER
+    });
+    ws.getRow(curRow).height = 19;
+    curRow++;
+
+    ws.mergeCells(curRow, 1, curRow, 3);
+    ws.getCell(curRow, 1).value = `ក្នុងនោះស្រី ${meta.femaleStudents || 0} នាក់`;
+    ws.getCell(curRow, 4).value = '%ABC';
+    (meta.pctAbcRow || []).forEach((v, cIdx) => { ws.getCell(curRow, 5 + cIdx).value = v; });
+    styleBox(curRow, 1, curRow, totalCols, {
+      font: { name: FONT_SIEMREAP, size: 9, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' },
+      fill: SUB_FILL,
+      border: THIN_BORDER
+    });
+    ws.getRow(curRow).height = 19;
+    curRow++;
+
+    // Column Headers
+    ws.getCell(curRow, 1).value = 'ល.រ';
+    ws.getCell(curRow, 2).value = 'គោត្តនាម និង នាមខ្លួន';
+    ws.getCell(curRow, 3).value = 'ភេទ';
+    ws.getCell(curRow, 4).value = '';
+    styleBox(curRow, 1, curRow, 4, {
+      font: { name: FONT_SIEMREAP, size: 9, bold: true, color: TEXT_BLACK },
+      alignment: { horizontal: 'center', vertical: 'middle' },
+      fill: HDR_FILL,
+      border: THIN_BORDER
+    });
+    subjects.forEach((s, idx) => {
+      const cell = ws.getCell(curRow, 5 + idx);
+      cell.value = s.name;
+      cell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK };
+      cell.alignment = { horizontal: 'center', vertical: 'bottom', textRotation: 90, wrapText: true };
+      cell.fill = HDR_FILL;
+      cell.border = THIN_BORDER;
+    });
+    const ovHdr = ws.getCell(curRow, totalCols);
+    ovHdr.value = 'និទ្ទេសរួម';
+    ovHdr.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK };
+    ovHdr.alignment = { horizontal: 'center', vertical: 'bottom', textRotation: 90, wrapText: true };
+    ovHdr.fill = HDR_FILL;
+    ovHdr.border = THIN_BORDER;
+    ws.getRow(curRow).height = 85;
+    ws.pageSetup.printTitlesRow = `${curRow}:${curRow}`;
+    curRow++;
+
+    // Student rows
+    (meta.studentRows || []).forEach(sr => {
+      const rowVals = [sr.no, sr.name, sr.gender, '', ...sr.subMentions, sr.overallMention];
+      rowVals.forEach((val, cIdx) => {
+        const cell = ws.getCell(curRow, cIdx + 1);
+        cell.value = val ?? '';
+        const mc = (cIdx >= 4 && val) ? xlMentionColors[String(val).toUpperCase()] : null;
+        cell.font = {
+          name: FONT_SIEMREAP,
+          size: 11,
+          bold: !!(mc || cIdx === totalCols - 1),
+          color: { argb: mc ? mc.text : 'FF000000' }
+        };
+        cell.alignment = { horizontal: cIdx === 1 ? 'left' : 'center', vertical: 'middle' };
+        cell.border = THIN_BORDER;
+      });
+      ws.getRow(curRow).height = 19;
+      curRow++;
+    });
+
+    curRow++;
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const showDate = f.showDate !== false;
+    const rightColStart = Math.max(8, totalCols - 8);
+    // Right side (គ្រូបន្ទុកថ្នាក់) at curRow; Left side (នាយកសាលា) shifted down 4 rows
+    if (showDate) {
+      ws.mergeCells(curRow, rightColStart, curRow, totalCols);
+      ws.getCell(curRow, rightColStart).value = lunarLine;
+      styleBox(curRow, rightColStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+      ws.mergeCells(curRow + 1, rightColStart, curRow + 1, totalCols);
+      ws.getCell(curRow + 1, rightColStart).value = solarLine;
+      styleBox(curRow + 1, rightColStart, curRow + 1, totalCols, { font: { name: FONT_SIEMREAP, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    const hrTitleRow = showDate ? curRow + 2 : curRow;
+    ws.mergeCells(hrTitleRow, rightColStart, hrTitleRow, totalCols);
+    ws.getCell(hrTitleRow, rightColStart).value = 'គ្រូបន្ទុកថ្នាក់';
+    styleBox(hrTitleRow, rightColStart, hrTitleRow, totalCols, { font: { name: FONT_SIEMREAP, size: 11, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    if (meta.teacherName) {
+      ws.mergeCells(hrTitleRow + 3, rightColStart, hrTitleRow + 3, totalCols);
+      ws.getCell(hrTitleRow + 3, rightColStart).value = meta.teacherName;
+      styleBox(hrTitleRow + 3, rightColStart, hrTitleRow + 3, totalCols, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+
+    const dirStart = curRow + 4;
+    if (showDate) {
+      ws.mergeCells(dirStart, 1, dirStart, 5);
+      ws.getCell(dirStart, 1).value = solarLine;
+      styleBox(dirStart, 1, dirStart, 5, { font: { name: FONT_SIEMREAP, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    const dirApproveRow = showDate ? dirStart + 1 : dirStart;
+    ws.mergeCells(dirApproveRow, 1, dirApproveRow, 5);
+    ws.getCell(dirApproveRow, 1).value = 'បានឃើញ និងឯកភាព';
+    styleBox(dirApproveRow, 1, dirApproveRow, 5, { font: { name: FONT_SIEMREAP, size: 11, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.mergeCells(dirApproveRow + 1, 1, dirApproveRow + 1, 5);
+    ws.getCell(dirApproveRow + 1, 1).value = 'នាយកសាលា';
+    styleBox(dirApproveRow + 1, 1, dirApproveRow + 1, 5, { font: { name: FONT_MUOL, size: 11, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `របាយការណ៍ផែនការសិស្ស_${meta.clsName || ''}_${meta.period || ''}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 100);
+    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
+  }
+
+  getClassStudyResultPeriodMeta(period) {
+    const p = period === 'year_start_test' ? 'test_early' : (period || 'test_early');
+    const map = {
+      test_early: { label: 'តេស្តដើមឆ្នាំ', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងតេស្តដើមឆ្នាំ' },
+      m01: { label: 'ប្រចាំខែមករា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែមករា' },
+      m02: { label: 'ប្រចាំខែកុម្ភៈ', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែកុម្ភៈ' },
+      m03: { label: 'ប្រចាំខែមីនា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែមីនា' },
+      m04: { label: 'ប្រចាំខែមេសា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែមេសា' },
+      m05: { label: 'ប្រចាំខែឧសភា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែឧសភា' },
+      m06: { label: 'ប្រចាំខែមិថុនា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែមិថុនា' },
+      m07: { label: 'ប្រចាំខែកក្កដា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែកក្កដា' },
+      m08: { label: 'ប្រចាំខែសីហា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែសីហា' },
+      m09: { label: 'ប្រចាំខែកញ្ញា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែកញ្ញា' },
+      m10: { label: 'ប្រចាំខែតុលា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែតុលា' },
+      m11: { label: 'ប្រចាំខែវិច្ឆិកា', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែវិច្ឆិកា' },
+      m12: { label: 'ប្រចាំខែធ្នូ', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងប្រចាំខែធ្នូ' },
+      sem1_exam: { label: 'ប្រឡងឆមាសទី១', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងឆមាសទី១' },
+      sem1_monthly_avg: { label: 'ខែប្រចាំឆមាសទី១', docTitlePrefix: 'តារាងលទ្ធផលមធ្យមភាគខែប្រចាំឆមាសទី១' },
+      sem1_overall: { label: 'ប្រចាំឆមាសទី១', docTitlePrefix: 'តារាងលទ្ធផលសិក្សាប្រចាំឆមាសទី១' },
+      sem2_exam: { label: 'ប្រឡងឆមាសទី២', docTitlePrefix: 'តារាងលទ្ធផលប្រឡងឆមាសទី២' },
+      sem2_monthly_avg: { label: 'ខែឆមាសទី២', docTitlePrefix: 'តារាងលទ្ធផលមធ្យមភាគខែប្រចាំឆមាសទី២' },
+      sem2_overall: { label: 'ប្រចាំឆមាសទី២', docTitlePrefix: 'តារាងលទ្ធផលសិក្សាប្រចាំឆមាសទី២' },
+      yearly: { label: 'ប្រចាំឆ្នាំ', docTitlePrefix: 'តារាងលទ្ធផលសិក្សាប្រចាំឆ្នាំ' }
+    };
+    return map[p] || { label: this.getExamPeriodTitle(p), docTitlePrefix: `តារាងលទ្ធផល${this.getExamPeriodTitle(p)}` };
+  }
+
+  renderClassStudyResultOptionsView(block, clsName) {
+    if (!block) return;
+    const esc = v => this.escapeReportHtml(v);
+    const actualStudents = this.getClassStudentPlanActualStudents(clsName);
+    const femCount = actualStudents.filter(s => {
+      const g = String(s.gender || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    }).length;
+
+    const gradeKey = ((document.getElementById('reportGradeSelect') || {}).value && (document.getElementById('reportGradeSelect') || {}).value !== 'ALL')
+      ? document.getElementById('reportGradeSelect').value
+      : (actualStudents[0] ? this.getStudentGradeKeyForReport(actualStudents[0]) : (this.getGradeKeyFromClassName ? this.getGradeKeyFromClassName(clsName) : 'grade_7'));
+
+    const ui = this.classStudyResultUiState || {};
+    let defaultPeriod = ui.period;
+    if (!defaultPeriod) {
+      const best = typeof this.getBestScoredPeriodForGrade === 'function' ? this.getBestScoredPeriodForGrade(gradeKey) : null;
+      if (best && best.period) {
+        defaultPeriod = best.period === 'year_start_test' ? 'test_early' : best.period;
+      } else {
+        defaultPeriod = (this.activeScorePeriod && this.activeScorePeriod !== 'year_start_test') ? this.activeScorePeriod : 'test_early';
+      }
+    }
+    const curPeriod = defaultPeriod;
+    const signDateEl = document.getElementById('reportSignDate');
+    const signDateVal = (signDateEl && signDateEl.value) || new Date().toISOString().slice(0, 10);
+    const defaultSession = this.getExamSessionForClassPlan(curPeriod, gradeKey, signDateVal);
+    const curSession = (ui.examSessionManual && ui.examSession) ? ui.examSession : defaultSession;
+    const sameTeacherClass = ui.teacherClass === clsName;
+    const defaultTeacher = (sameTeacherClass && ui.teacherManual)
+      ? (ui.teacherName || '')
+      : (this.getAssignedHomeroomTeacherName(clsName) || (sameTeacherClass ? (ui.teacherName || '') : ''));
+    const curSort = ui.sortBy || 'rank';
+    const showAllSubjects = Boolean(ui.showAllSubjects);
+
+    this.classStudyResultUiState = {
+      period: curPeriod,
+      examSession: curSession,
+      examSessionManual: Boolean(ui.examSessionManual),
+      teacherName: defaultTeacher,
+      teacherManual: Boolean(sameTeacherClass && ui.teacherManual),
+      teacherClass: clsName,
+      sortBy: curSort,
+      showAllSubjects
+    };
+
+    const countScoredForPeriod = (pKey) => {
+      const pAliases = pKey === 'test_early'
+        ? ['test_early', 'year_start_test']
+        : (pKey === 'sem1_overall' ? ['sem1_overall', 'sem1_exam']
+          : (pKey === 'sem2_overall' ? ['sem2_overall', 'sem2_exam'] : [pKey]));
+      return actualStudents.filter(stu => {
+        const stuScores = this.scores && this.scores[stu.id];
+        if (!stuScores) return false;
+        return pAliases.some(pk => {
+          const obj = stuScores[pk];
+          return obj && typeof obj === 'object' && Object.values(obj).some(v => v !== '' && v !== null && !isNaN(parseFloat(v)));
+        });
+      }).length;
+    };
+    const scoredCount = countScoredForPeriod(curPeriod);
+
+    const monthPeriods = [
+      { v: 'test_early', label: 'តេស្តដើមឆ្នាំ' },
+      { v: 'm01', label: 'ប្រចាំខែមករា' },
+      { v: 'm02', label: 'ប្រចាំខែកុម្ភៈ' },
+      { v: 'm03', label: 'ប្រចាំខែមីនា' },
+      { v: 'm04', label: 'ប្រចាំខែមេសា' },
+      { v: 'm05', label: 'ប្រចាំខែឧសភា' },
+      { v: 'm06', label: 'ប្រចាំខែមិថុនា' },
+      { v: 'm07', label: 'ប្រចាំខែកក្កដា' },
+      { v: 'm08', label: 'ប្រចាំខែសីហា' },
+      { v: 'm09', label: 'ប្រចាំខែកញ្ញា' },
+      { v: 'm10', label: 'ប្រចាំខែតុលា' },
+      { v: 'm11', label: 'ប្រចាំខែវិច្ឆិកា' },
+      { v: 'm12', label: 'ប្រចាំខែធ្នូ' }
+    ];
+    const semPeriods = [
+      { v: 'sem1_exam', label: 'ប្រឡងឆមាសទី១' },
+      { v: 'sem1_monthly_avg', label: 'ខែប្រចាំឆមាសទី១' },
+      { v: 'sem1_overall', label: 'ប្រចាំឆមាសទី១' },
+      { v: 'sem2_exam', label: 'ប្រឡងឆមាសទី២' },
+      { v: 'sem2_monthly_avg', label: 'ខែឆមាសទី២' },
+      { v: 'sem2_overall', label: 'ប្រចាំឆមាសទី២' },
+      { v: 'yearly', label: 'ប្រចាំឆ្នាំ' }
+    ];
+
+    block.innerHTML = `
+      <div style="display:flex; flex-direction:column; gap:10px; padding:12px 14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px;">
+        <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
+          <div class="report-field" style="min-width:210px; flex:1;">
+            <label for="classStudyResultPeriodSelect" style="font-weight:700; font-size:0.85rem;">លទ្ធផលតាមខែ / ឆមាស / ឆ្នាំ</label>
+            <select id="classStudyResultPeriodSelect" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+              <optgroup label="📅 តេស្ត និងប្រចាំខែ">
+                ${monthPeriods.map(p => `<option value="${esc(p.v)}" ${p.v === curPeriod ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+              </optgroup>
+              <optgroup label="🏆 ឆមាស និងប្រចាំឆ្នាំ">
+                ${semPeriods.map(p => `<option value="${esc(p.v)}" ${p.v === curPeriod ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
+              </optgroup>
+            </select>
+          </div>
+          <div class="report-field" style="min-width:210px; flex:1;">
+            <label for="classStudyResultExamSessionInput" style="font-weight:700; font-size:0.85rem;">សម័យប្រឡង (ចំណងជើងរង)</label>
+            <input type="text" id="classStudyResultExamSessionInput" value="${esc(curSession)}"
+              placeholder="ឧ. សម័យប្រឡង ១០ ធ្នូ ២០២៥"
+              style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+          </div>
+          <div class="report-field" style="min-width:190px; flex:1;">
+            <label for="classStudyResultTeacherInput" style="font-weight:700; font-size:0.85rem;">គ្រូបន្ទុកថ្នាក់</label>
+            <input type="text" id="classStudyResultTeacherInput" value="${esc(defaultTeacher)}"
+              placeholder="ឈ្មោះគ្រូបន្ទុកថ្នាក់..."
+              style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+          </div>
+          <div class="report-field" style="min-width:180px;">
+            <label for="classStudyResultSortSelect" style="font-weight:700; font-size:0.85rem;">តម្រៀបបញ្ជីតាម</label>
+            <select id="classStudyResultSortSelect" style="width:100%; padding:7px 10px; border:1px solid #cbd5e1; border-radius:6px; font-family:inherit;">
+              <option value="rank" ${curSort === 'rank' ? 'selected' : ''}>ចំណាត់ថ្នាក់ (ខ្ពស់ ➔ ទាប)</option>
+              <option value="name" ${curSort === 'name' ? 'selected' : ''}>អក្ខរក្រមឈ្មោះ (ក ➔ អ)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+          <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.85rem; color:#334155; cursor:pointer; user-select:none;">
+            <input type="checkbox" id="classStudyResultShowAllSubjectsChk" ${showAllSubjects ? 'checked' : ''} style="width:15px; height:15px;">
+            <span>បង្ហាញមុខវិជ្ជាទាំងអស់ក្នុងកម្មវិធីសិក្សា (រួមទាំងមុខវិជ្ជាមិនទាន់មានពិន្ទុ)</span>
+          </label>
+          <div id="classStudyResultStatsBadge" style="padding:6px 12px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; color:#1e40af; font-size:0.84rem; font-weight:700;">
+            ថ្នាក់ទី ${esc(clsName)}៖ សិស្សរៀនជាក់ស្ដែង ${actualStudents.length} នាក់ (ស្រី ${femCount} នាក់) • មានពិន្ទុ ${scoredCount} នាក់
+          </div>
+        </div>
+      </div>`;
+
+    const perSel = block.querySelector('#classStudyResultPeriodSelect');
+    const sessIn = block.querySelector('#classStudyResultExamSessionInput');
+    const tIn = block.querySelector('#classStudyResultTeacherInput');
+    const sortSel = block.querySelector('#classStudyResultSortSelect');
+    const showAllChk = block.querySelector('#classStudyResultShowAllSubjectsChk');
+    const badgeEl = block.querySelector('#classStudyResultStatsBadge');
+
+    if (perSel) {
+      perSel.addEventListener('change', () => {
+        const newPeriod = perSel.value;
+        if (this.classStudyResultUiState) this.classStudyResultUiState.period = newPeriod;
+        if (sessIn) {
+          const newSession = this.getExamSessionForClassPlan(newPeriod, gradeKey, signDateVal);
+          sessIn.value = newSession;
+          if (this.classStudyResultUiState) {
+            this.classStudyResultUiState.examSession = newSession;
+            this.classStudyResultUiState.examSessionManual = false;
+          }
+        }
+        if (badgeEl) {
+          const sc = countScoredForPeriod(newPeriod);
+          badgeEl.textContent = `ថ្នាក់ទី ${clsName}៖ សិស្សរៀនជាក់ស្ដែង ${actualStudents.length} នាក់ (ស្រី ${femCount} នាក់) • មានពិន្ទុ ${sc} នាក់`;
+        }
+        this.hideReportPreview();
+      });
+    }
+    if (sessIn) {
+      sessIn.addEventListener('input', () => {
+        if (this.classStudyResultUiState) {
+          this.classStudyResultUiState.examSession = sessIn.value.trim();
+          this.classStudyResultUiState.examSessionManual = true;
+        }
+      });
+      sessIn.addEventListener('change', () => this.hideReportPreview());
+    }
+    if (tIn) {
+      tIn.addEventListener('input', () => {
+        if (this.classStudyResultUiState) {
+          this.classStudyResultUiState.teacherName = tIn.value.trim();
+          this.classStudyResultUiState.teacherManual = true;
+          this.classStudyResultUiState.teacherClass = clsName;
+        }
+      });
+      tIn.addEventListener('change', () => this.hideReportPreview());
+    }
+    if (sortSel) {
+      sortSel.addEventListener('change', () => {
+        if (this.classStudyResultUiState) this.classStudyResultUiState.sortBy = sortSel.value;
+        this.hideReportPreview();
+      });
+    }
+    if (showAllChk) {
+      showAllChk.addEventListener('change', () => {
+        if (this.classStudyResultUiState) this.classStudyResultUiState.showAllSubjects = Boolean(showAllChk.checked);
+        this.hideReportPreview();
+      });
+    }
+  }
+
+  buildClassStudyResultReportData(f) {
+    let clsName = (f && f.classVal && f.classVal !== 'ALL') ? String(f.classVal).trim() : '';
+    if (!clsName) {
+      const classSel = document.getElementById('reportClassSelect');
+      if (classSel && classSel.options.length > 1) clsName = classSel.options[1].value;
+    }
+
+    const ui = this.classStudyResultUiState || {};
+    const perEl = document.getElementById('classStudyResultPeriodSelect');
+    const sessEl = document.getElementById('classStudyResultExamSessionInput');
+    const tEl = document.getElementById('classStudyResultTeacherInput');
+    const sortEl = document.getElementById('classStudyResultSortSelect');
+    const showAllEl = document.getElementById('classStudyResultShowAllSubjectsChk');
+
+    const period = (perEl ? perEl.value : '') || ui.period || (f && f.period) || 'test_early';
+    const isSemester = ['sem1_exam', 'sem2_exam', 'sem1_overall', 'sem2_overall', 'yearly'].includes(period);
+    const sortBy = (sortEl ? sortEl.value : '') || ui.sortBy || 'rank';
+    const showAllSubjects = showAllEl ? Boolean(showAllEl.checked) : Boolean(ui.showAllSubjects);
+
+    const actualStudents = this.getClassStudentPlanActualStudents(clsName);
+    const fallbackGradeKey = (f && f.gradeKey && f.gradeKey !== 'ALL')
+      ? f.gradeKey
+      : (this.getGradeKeyFromClassName ? this.getGradeKeyFromClassName(clsName) : 'grade_7');
+    const resolvedGradeKey = (f && f.gradeKey && f.gradeKey !== 'ALL')
+      ? f.gradeKey
+      : (actualStudents[0] ? this.getStudentGradeKeyForReport(actualStudents[0]) : fallbackGradeKey);
+    const matchedGradeKey = this.getStandardGradeKey ? this.getStandardGradeKey(resolvedGradeKey) : resolvedGradeKey;
+    const isGrade789 = ['grade_7', 'grade_8', 'grade_9'].includes(matchedGradeKey) || /^grade_[789]/.test(matchedGradeKey);
+
+    const defaultSession = this.getExamSessionForClassPlan(period, matchedGradeKey, (f && f.signDate) || '');
+    const examSession = (sessEl ? sessEl.value.trim() : '') || (ui.examSessionManual ? ui.examSession : '') || defaultSession;
+    const teacherName = (tEl ? tEl.value.trim() : '') || ui.teacherName || this.getAssignedHomeroomTeacherName(clsName) || '';
+
+    const allSubjects = (typeof this.getActiveSubjectsForGrade === 'function'
+      ? this.getActiveSubjectsForGrade(matchedGradeKey, isSemester)
+      : ((GRADE_PRESETS[matchedGradeKey] || GRADE_PRESETS.grade_7).subjects || []))
+      .filter(s => s && s.enabled !== false && s.scoreType !== 'none');
+
+    const getStuScoresObj = (stu) => {
+      let sObj = (this.scores && this.scores[stu.id] && this.scores[stu.id][period]) || {};
+      if ((!sObj || Object.keys(sObj).length === 0) && (period === 'sem1_exam' || period === 'sem1_overall')) {
+        sObj = (this.scores && this.scores[stu.id] && (this.scores[stu.id]['sem1_overall'] || this.scores[stu.id]['sem1_exam'])) || {};
+      }
+      if ((!sObj || Object.keys(sObj).length === 0) && (period === 'sem2_exam' || period === 'sem2_overall')) {
+        sObj = (this.scores && this.scores[stu.id] && (this.scores[stu.id]['sem2_overall'] || this.scores[stu.id]['sem2_exam'])) || {};
+      }
+      if ((!sObj || Object.keys(sObj).length === 0) && (period === 'test_early' || period === 'year_start_test')) {
+        sObj = (this.scores && this.scores[stu.id] && (this.scores[stu.id]['test_early'] || this.scores[stu.id]['year_start_test'])) || {};
+      }
+      return sObj;
+    };
+
+    const getStuSubVal = (stu, sub) => {
+      const sObj = getStuScoresObj(stu);
+      let raw = this.getSubjectScore(sObj, sub.code);
+      if (isGrade789 && sub.code === 'kh') {
+        const dictRaw = this.getSubjectScore(sObj, 'kh_dict');
+        const essayRaw = this.getSubjectScore(sObj, 'kh_essay');
+        if (dictRaw !== undefined || essayRaw !== undefined) {
+          raw = Math.round(((parseFloat(dictRaw) || 0) + (parseFloat(essayRaw) || 0)) * 100) / 100;
+        }
+      }
+      if (raw === undefined || raw === null || raw === '') return null;
+      const num = parseFloat(raw);
+      return isNaN(num) ? null : num;
+    };
+
+    const testedSubjects = allSubjects.filter(sub =>
+      actualStudents.some(stu => getStuSubVal(stu, sub) !== null)
+    );
+    const subjects = showAllSubjects
+      ? allSubjects
+      : (testedSubjects.length > 0 ? testedSubjects : allSubjects);
+
+    const results = this.calculatePeriodResults(period, matchedGradeKey, { customStudents: actualStudents });
+    const orderedResults = sortBy === 'name'
+      ? [...results].sort((a, b) => String(a.student.khmerName || '').localeCompare(String(b.student.khmerName || ''), 'km'))
+      : results;
+
+    const formatScoreCell = (num) => {
+      if (num === null || num === undefined || isNaN(num)) return '';
+      return Number.isInteger(num) ? String(num) : String(Math.round(num * 100) / 100);
+    };
+
+    const isFemale = (stu) => {
+      const g = String((stu && stu.gender) || '').trim();
+      return g === 'ស្រី' || g === 'ស' || g.toUpperCase() === 'F';
+    };
+
+    const mentions = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const mentionStats = {};
+    mentions.forEach(m => { mentionStats[m] = { total: 0, female: 0 }; });
+
+    let totalStudents = 0;
+    let femaleStudents = 0;
+    let passedTotal = 0;
+    let passedFemale = 0;
+    let failedTotal = 0;
+    let failedFemale = 0;
+
+    const studentRows = orderedResults.map((r, idx) => {
+      const stu = r.student;
+      const fem = isFemale(stu);
+      totalStudents++;
+      if (fem) femaleStudents++;
+      if (r.isPassed) {
+        passedTotal++;
+        if (fem) passedFemale++;
+      } else {
+        failedTotal++;
+        if (fem) failedFemale++;
+      }
+      const mKey = String(r.mention || 'F').toUpperCase();
+      if (mentionStats[mKey]) {
+        mentionStats[mKey].total++;
+        if (fem) mentionStats[mKey].female++;
+      }
+
+      const subValues = subjects.map(sub => getStuSubVal(stu, sub));
+      const subDisplay = subValues.map(formatScoreCell);
+
+      return {
+        no: idx + 1,
+        id: stu.id,
+        name: stu.khmerName || '',
+        gender: stu.gender || '',
+        clsName: stu.class || clsName || '',
+        subValues,
+        subDisplay,
+        total: r.total || 0,
+        totalDisplay: formatScoreCell(r.total || 0),
+        average: r.average || 0,
+        averageDisplay: Number(r.average || 0).toFixed(2),
+        rank: r.rank || (idx + 1),
+        rankDisplay: String(r.rank || (idx + 1)).padStart(2, '0'),
+        mention: mKey,
+        isPassed: Boolean(r.isPassed)
+      };
+    });
+
+    const periodMeta = this.getClassStudyResultPeriodMeta(period);
+    const title = `${periodMeta.docTitlePrefix} ថ្នាក់ទី ${clsName}`;
+
+    return {
+      title,
+      isClassStudyResult: true,
+      classStudyResultMeta: {
+        clsName,
+        gradeKey: matchedGradeKey,
+        period,
+        periodLabel: periodMeta.label,
+        examSession,
+        teacherName,
+        sortBy,
+        subjects,
+        studentRows,
+        totalStudents,
+        femaleStudents,
+        passedTotal,
+        passedFemale,
+        failedTotal,
+        failedFemale,
+        mentionStats
+      },
+      columns: ['ល.រ', 'គោត្តនាម និង នាម', 'ភេទ', 'ថ្នាក់ទី', ...subjects.map(s => s.name), 'ពិន្ទុសរុប', 'មធ្យមភាគ', 'ចំណាត់ថ្នាក់', 'និទ្ទេស'],
+      rows: studentRows.map(sr => [sr.no, sr.name, sr.gender, sr.clsName, ...sr.subDisplay, sr.totalDisplay, sr.averageDisplay, sr.rankDisplay, sr.mention]),
+      footer: null,
+      cards: null,
+      filters: f,
+      summary: `ថ្នាក់ទី ${clsName} | សិស្សសរុប៖ ${totalStudents} នាក់ (ស្រី ${femaleStudents} នាក់) | ជាប់៖ ${passedTotal} នាក់ | ធ្លាក់៖ ${failedTotal} នាក់`
+    };
+  }
+
+  buildClassStudyResultHtml(data) {
+    const esc = v => this.escapeReportHtml(v);
+    const meta = data.classStudyResultMeta || {};
+    const f = data.filters || {};
+    const dividerUri = this.getKhmerHeaderDivider();
+    const subjects = meta.subjects || [];
+    const studentRows = meta.studentRows || [];
+    const pad2 = (n) => String(Number(n) || 0).padStart(2, '0');
+
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const showDate = f.showDate !== false;
+    const subCount = subjects.length;
+    const tblFontPt = subCount >= 17 ? '7.8pt' : (subCount >= 14 ? '8.4pt' : '9pt');
+    const hdrFontPt = subCount >= 17 ? '7.6pt' : (subCount >= 14 ? '8.2pt' : '8.8pt');
+    const hdrHeightPx = subCount >= 17 ? 96 : 92;
+    const nameColPx = subCount >= 17 ? 108 : (subCount >= 14 ? 120 : 134);
+
+    const headHtml = `
+      <div style="margin-bottom: 6px; color:#000;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div style="text-align:left; font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.5pt; line-height:1.55; padding-top:26px;">
+            <div>ខេត្តសៀមរាប</div>
+            <div>មន្ទីរអប់រំយុវជន និង កីឡា</div>
+            <div>វិទ្យាល័យ ២៨ មករា</div>
+          </div>
+          <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:10pt; line-height:1.55;">
+            <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            ${dividerUri ? `<div style="margin:2px auto 0;"><img src="${dividerUri}" style="height:10px;" alt=""></div>` : ''}
+          </div>
+        </div>
+        <div style="text-align:center; font-family:'Khmer OS Muol Light','Moul',serif; font-size:10.5pt; line-height:1.55; margin-top:2px;">
+          <div>${esc(data.title)}</div>
+          ${meta.examSession ? `<div style="font-size:9.8pt;">${esc(meta.examSession)}</div>` : ''}
+        </div>
+      </div>`;
+
+    const rotTh = (txt, extraStyle = '') => `
+      <th style="padding:3px 1px; vertical-align:bottom; text-align:center; height:${hdrHeightPx}px; background:#f8fafc; color:#000; border:1px solid #000; font-weight:700; ${extraStyle}">
+        <div style="writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; font-size:${hdrFontPt}; line-height:1.1; margin:0 auto;">${esc(txt)}</div>
+      </th>`;
+
+    const colGroupHtml = `
+      <colgroup>
+        <col style="width:22px;">
+        <col style="width:${nameColPx}px;">
+        <col style="width:27px;">
+        <col style="width:29px;">
+        ${Array(subjects.length).fill('<col>').join('')}
+        <col style="width:30px;">
+        <col style="width:35px;">
+        <col style="width:26px;">
+        <col style="width:22px;">
+      </colgroup>`;
+
+    const theadHtml = `
+      <thead style="display:table-header-group;">
+        <tr style="background:#f8fafc; color:#000;">
+          <th style="text-align:center; vertical-align:middle; padding:2px 1px; border:1px solid #000; font-size:${hdrFontPt}; white-space:nowrap;">ល.រ</th>
+          <th style="text-align:center; vertical-align:middle; padding:2px 3px; border:1px solid #000; font-size:${hdrFontPt}; white-space:nowrap;">គោត្តនាម និង នាម</th>
+          <th style="text-align:center; vertical-align:middle; padding:2px 1px; border:1px solid #000; font-size:${hdrFontPt}; white-space:nowrap;">ភេទ</th>
+          <th style="text-align:center; vertical-align:middle; padding:2px 1px; border:1px solid #000; font-size:${hdrFontPt}; white-space:nowrap;">ថ្នាក់ទី</th>
+          ${subjects.map(s => rotTh(s.name)).join('')}
+          ${rotTh('ពិន្ទុសរុប')}
+          ${rotTh('មធ្យមភាគ')}
+          ${rotTh('ចំណាត់ថ្នាក់')}
+          ${rotTh('និទ្ទេស')}
+        </tr>
+      </thead>`;
+
+    const buildRowsHtml = (rowsSlice) => rowsSlice.map(sr => `
+        <tr style="page-break-inside:avoid; break-inside:avoid; background:#ffffff;">
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap;">${sr.no}</td>
+          <td style="text-align:left; padding:1.5px 3px; border:1px solid #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sr.name)}</td>
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap;">${esc(sr.gender)}</td>
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap;">${esc(sr.clsName)}</td>
+          ${sr.subDisplay.map(v => `<td style="text-align:center; padding:1.5px 0.5px; border:1px solid #000; white-space:nowrap;">${esc(v)}</td>`).join('')}
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap; font-weight:600;">${esc(sr.totalDisplay)}</td>
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap; font-weight:600;">${esc(sr.averageDisplay)}</td>
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap;">${esc(sr.rankDisplay)}</td>
+          <td style="text-align:center; padding:1.5px 1px; border:1px solid #000; white-space:nowrap; font-weight:700; ${sr.mention === 'F' ? 'color:#dc2626;' : ''}">${esc(sr.mention)}</td>
+        </tr>
+      `).join('');
+
+    const buildTableForSlice = (rowsSlice) => `
+      <table class="doc-table" style="width:100%; table-layout:fixed; border-collapse:collapse; font-family:'Khmer OS Siemreap','Siemreap',sans-serif; font-size:${tblFontPt}; color:#000; line-height:1.25;">
+        ${colGroupHtml}
+        ${theadHtml}
+        <tbody>
+          ${rowsSlice.length > 0 ? buildRowsHtml(rowsSlice) : `<tr><td colspan="${8 + subjects.length}" style="text-align:center; padding:14px; border:1px solid #000; color:#64748b;">មិនមានទិន្នន័យសិស្សក្នុងថ្នាក់ទី ${esc(meta.clsName || '')} ទេ</td></tr>`}
+        </tbody>
+      </table>`;
+
+    const ms = meta.mentionStats || {
+      A: { total: 0, female: 0 }, B: { total: 0, female: 0 },
+      C: { total: 0, female: 0 }, D: { total: 0, female: 0 },
+      E: { total: 0, female: 0 }, F: { total: 0, female: 0 }
+    };
+
+    const summaryStatsHtml = `
+      <div style="margin-top:6px; page-break-inside:avoid; break-inside:avoid; font-family:'Khmer OS Siemreap','Siemreap',sans-serif; font-size:9pt; color:#000;">
+        <table style="width:100%; border-collapse:collapse; border:none;">
+          <tr>
+            <td style="border:none; padding:1.5px 4px 1.5px 0; white-space:nowrap; width:24%;">ចំនួនបេក្ខជនក្នុងបញ្ជី៖</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 0; white-space:nowrap; text-align:right; width:7%; font-weight:700;">${pad2(meta.totalStudents)} នាក់</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; white-space:nowrap; width:12%;">ស្រី <span style="font-weight:700;">${pad2(meta.femaleStudents)}</span> នាក់</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 8px; white-space:nowrap; font-weight:700; width:9%;">និទ្ទេស៖</td>
+            <td style="border:none; padding:1.5px 10px 1.5px 2px; white-space:nowrap; width:24%;">A &nbsp; <strong>${pad2(ms.A.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.A.female)}</strong> នាក់</td>
+            <td style="border:none; padding:1.5px 0 1.5px 6px; white-space:nowrap; width:24%;">B &nbsp; <strong>${pad2(ms.B.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.B.female)}</strong> នាក់</td>
+          </tr>
+          <tr>
+            <td style="border:none; padding:1.5px 4px 1.5px 0; white-space:nowrap;">ជាប់មធ្យមភាគចំនួន៖</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 0; white-space:nowrap; text-align:right; font-weight:700;">${pad2(meta.passedTotal)} នាក់</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; white-space:nowrap;">ស្រី <span style="font-weight:700;">${pad2(meta.passedFemale)}</span> នាក់</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 8px;"></td>
+            <td style="border:none; padding:1.5px 10px 1.5px 2px; white-space:nowrap;">C &nbsp; <strong>${pad2(ms.C.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.C.female)}</strong> នាក់</td>
+            <td style="border:none; padding:1.5px 0 1.5px 6px; white-space:nowrap;">D &nbsp; <strong>${pad2(ms.D.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.D.female)}</strong> នាក់</td>
+          </tr>
+          <tr>
+            <td style="border:none; padding:1.5px 4px 1.5px 0; white-space:nowrap;">ធ្លាក់មធ្យមភាគចំនួន៖</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 0; white-space:nowrap; text-align:right; font-weight:700;">${pad2(meta.failedTotal)} នាក់</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; white-space:nowrap;">ស្រី <span style="font-weight:700;">${pad2(meta.failedFemale)}</span> នាក់</td>
+            <td style="border:none; padding:1.5px 6px 1.5px 8px;"></td>
+            <td style="border:none; padding:1.5px 10px 1.5px 2px; white-space:nowrap;">E &nbsp; <strong>${pad2(ms.E.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.E.female)}</strong> នាក់</td>
+            <td style="border:none; padding:1.5px 0 1.5px 6px; white-space:nowrap;">F &nbsp; <strong>${pad2(ms.F.total)}</strong> នាក់ &nbsp; ស្រី <strong>${pad2(ms.F.female)}</strong> នាក់</td>
+          </tr>
+        </table>
+      </div>`;
+
+    const footerHtml = `
+      <div style="margin-top: 10px; page-break-inside: avoid; break-inside: avoid; font-family: 'Khmer OS Siemreap', 'Siemreap', sans-serif; font-size: 9.5pt; color:#000;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; padding:0 10px;">
+          <div style="text-align:center; min-width:220px; line-height:1.6; padding-top:46px;">
+            ${showDate ? `<div>${esc(solarLine)}</div>` : ''}
+            <div style="font-weight:700;">បានឃើញ និង ឯកភាព</div>
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.8pt;">នាយកសាលា</div>
+            <div style="height:40px;"></div>
+          </div>
+          <div style="text-align:center; min-width:240px; line-height:1.6;">
+            ${showDate ? `<div>${esc(lunarLine)}</div><div>${esc(solarLine)}</div>` : ''}
+            <div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.8pt;">គ្រូបន្ទុកថ្នាក់</div>
+            <div style="height:42px;"></div>
+            ${meta.teacherName ? `<div style="font-family:'Khmer OS Muol Light','Moul',serif; font-size:9.8pt;">${esc(meta.teacherName)}</div>` : ''}
+          </div>
+        </div>
+      </div>`;
+
+    // Paginate cleanly for A4 portrait (Page 1 with header: 36 rows; next pages: 44 rows; single page fits up to 28 rows + summary/signatures)
+    const FIRST_PAGE_SINGLE_MAX = 28;
+    const FIRST_PAGE_MULTI_ROWS = 36;
+    const NEXT_PAGE_ROWS = 44;
+    const LAST_PAGE_WITH_FOOTER_MAX = 32;
+
+    const pagesHtml = [];
+    if (studentRows.length <= FIRST_PAGE_SINGLE_MAX) {
+      pagesHtml.push(
+        `<div class="csr-page-sheet" data-page-label="ថ្នាក់ទី ${esc(meta.clsName || '')}" data-page-title="${esc(data.title)}">${headHtml}${buildTableForSlice(studentRows)}${summaryStatsHtml}${footerHtml}</div>`
+      );
+    } else {
+      const slices = [];
+      slices.push(studentRows.slice(0, FIRST_PAGE_MULTI_ROWS));
+      let offset = FIRST_PAGE_MULTI_ROWS;
+      while (offset < studentRows.length) {
+        slices.push(studentRows.slice(offset, offset + NEXT_PAGE_ROWS));
+        offset += NEXT_PAGE_ROWS;
+      }
+      const needExtraFooterPage = slices[slices.length - 1].length > LAST_PAGE_WITH_FOOTER_MAX;
+      slices.forEach((sl, idx) => {
+        const isFirst = idx === 0;
+        const isLast = idx === slices.length - 1 && !needExtraFooterPage;
+        const pageNum = idx + 1;
+        pagesHtml.push(
+          `<div class="csr-page-sheet" data-page-label="ថ្នាក់ទី ${esc(meta.clsName || '')} • ទំព័រ ${pageNum}" data-page-title="${esc(data.title)}">${isFirst ? headHtml : ''}${buildTableForSlice(sl)}${isLast ? (summaryStatsHtml + footerHtml) : ''}</div>`
+        );
+      });
+      if (needExtraFooterPage) {
+        const pageNum = slices.length + 1;
+        pagesHtml.push(
+          `<div class="csr-page-sheet" data-page-label="ថ្នាក់ទី ${esc(meta.clsName || '')} • ទំព័រ ${pageNum}" data-page-title="${esc(data.title)}">${summaryStatsHtml}${footerHtml}</div>`
+        );
+      }
+    }
+
+    return pagesHtml.join('');
+  }
+
+  async exportClassStudyResultExcel(data) {
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនមានបណ្ណាល័យ ExcelJS ឡើយ!', 'error');
+      return;
+    }
+    const meta = data.classStudyResultMeta || {};
+    const f = data.filters || {};
+    const subjects = meta.subjects || [];
+    const studentRows = meta.studentRows || [];
+    const totalCols = 4 + subjects.length + 4;
+    const pad2 = (n) => String(Number(n) || 0).padStart(2, '0');
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'SMS-V.01';
+    const sheetSafeName = `លទ្ធផល_${meta.clsName || 'Class'}`.replace(/[\\/?*[\]:]/g, '_').slice(0, 31);
+    const ws = wb.addWorksheet(sheetSafeName, {
+      views: [{ showGridLines: true }],
+      pageSetup: {
+        paperSize: 9,
+        orientation: 'portrait',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.15, footer: 0.15 }
+      }
+    });
+
+    const FONT_MUOL = 'Khmer OS Muol Light';
+    const FONT_SIEMREAP = 'Khmer OS Siemreap';
+    const TEXT_BLACK = { argb: 'FF000000' };
+    const THIN_BORDER = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const HDR_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+
+    const styleBox = (r1, c1, r2, c2, { font, alignment, fill, border } = {}) => {
+      for (let r = r1; r <= r2; r++) {
+        for (let c = c1; c <= c2; c++) {
+          const cell = ws.getCell(r, c);
+          if (font) cell.font = font;
+          if (alignment) cell.alignment = alignment;
+          if (fill) cell.fill = fill;
+          if (border) cell.border = border;
+        }
+      }
+    };
+
+    const subWidth = subjects.length >= 16 ? 3.8 : 4.5;
+    ws.columns = [
+      { width: 4.5 },
+      { width: 20 },
+      { width: 5.5 },
+      { width: 6 },
+      ...subjects.map(() => ({ width: subWidth })),
+      { width: 5.5 },
+      { width: 6.5 },
+      { width: 5 },
+      { width: 4.5 }
+    ];
+
+    const halfCol = Math.max(5, Math.floor(totalCols / 2));
+    ws.mergeCells(1, halfCol + 1, 1, totalCols);
+    ws.getCell(1, halfCol + 1).value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    styleBox(1, halfCol + 1, 1, totalCols, { font: { name: FONT_MUOL, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(2, halfCol + 1, 2, totalCols);
+    ws.getCell(2, halfCol + 1).value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    styleBox(2, halfCol + 1, 2, totalCols, { font: { name: FONT_MUOL, size: 10, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(2, 1, 2, 7);
+    ws.getCell(2, 1).value = 'ខេត្តសៀមរាប';
+    styleBox(2, 1, 2, 7, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(3, 1, 3, 7);
+    ws.getCell(3, 1).value = 'មន្ទីរអប់រំយុវជន និង កីឡា';
+    styleBox(3, 1, 3, 7, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(4, 1, 4, 7);
+    ws.getCell(4, 1).value = 'វិទ្យាល័យ ២៨ មករា';
+    styleBox(4, 1, 4, 7, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+    ws.mergeCells(5, 1, 5, totalCols);
+    ws.getCell(5, 1).value = data.title;
+    styleBox(5, 1, 5, totalCols, { font: { name: FONT_MUOL, size: 10.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    ws.mergeCells(6, 1, 6, totalCols);
+    ws.getCell(6, 1).value = meta.examSession || '';
+    styleBox(6, 1, 6, totalCols, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    let curRow = 8;
+    const baseHeaders = ['ល.រ', 'គោត្តនាម និង នាម', 'ភេទ', 'ថ្នាក់ទី'];
+    baseHeaders.forEach((h, idx) => {
+      const cell = ws.getCell(curRow, idx + 1);
+      cell.value = h;
+      cell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.fill = HDR_FILL;
+      cell.border = THIN_BORDER;
+    });
+
+    const rotHeaders = [...subjects.map(s => s.name), 'ពិន្ទុសរុប', 'មធ្យមភាគ', 'ចំណាត់ថ្នាក់', 'និទ្ទេស'];
+    rotHeaders.forEach((h, idx) => {
+      const cell = ws.getCell(curRow, 5 + idx);
+      cell.value = h;
+      cell.font = { name: FONT_SIEMREAP, size: 8.5, bold: true, color: TEXT_BLACK };
+      cell.alignment = { horizontal: 'center', vertical: 'bottom', textRotation: 90, wrapText: true };
+      cell.fill = HDR_FILL;
+      cell.border = THIN_BORDER;
+    });
+    ws.getRow(curRow).height = 88;
+    ws.pageSetup.printTitlesRow = `${curRow}:${curRow}`;
+    curRow++;
+
+    studentRows.forEach(sr => {
+      const vals = [
+        sr.no,
+        sr.name,
+        sr.gender,
+        sr.clsName,
+        ...sr.subValues.map(v => (v === null || v === undefined ? '' : v)),
+        sr.total,
+        sr.average,
+        sr.rankDisplay,
+        sr.mention
+      ];
+      vals.forEach((v, cIdx) => {
+        const cell = ws.getCell(curRow, cIdx + 1);
+        cell.value = v;
+        const isAvgCol = cIdx === 4 + subjects.length + 1;
+        const isTotalCol = cIdx === 4 + subjects.length;
+        const isMentionCol = cIdx === totalCols - 1;
+        cell.font = {
+          name: FONT_SIEMREAP,
+          size: 9,
+          bold: isTotalCol || isAvgCol || isMentionCol,
+          color: { argb: (isMentionCol && sr.mention === 'F') ? 'FFDC2626' : 'FF000000' }
+        };
+        if (isAvgCol) cell.numFmt = '0.00';
+        cell.alignment = { horizontal: cIdx === 1 ? 'left' : 'center', vertical: 'middle' };
+        cell.border = THIN_BORDER;
+      });
+      ws.getRow(curRow).height = 17;
+      curRow++;
+    });
+
+    // Summary block matching PDF Page 6
+    const ms = meta.mentionStats || {
+      A: { total: 0, female: 0 }, B: { total: 0, female: 0 },
+      C: { total: 0, female: 0 }, D: { total: 0, female: 0 },
+      E: { total: 0, female: 0 }, F: { total: 0, female: 0 }
+    };
+    curRow++;
+    const leftEnd = Math.min(6, Math.max(3, Math.floor(totalCols * 0.4)));
+    const midStart = Math.min(totalCols - 1, leftEnd + 1);
+    const midEnd = Math.max(midStart, Math.min(totalCols - 1, leftEnd + Math.floor((totalCols - leftEnd) / 2)));
+    const rightStart = Math.min(totalCols, midEnd + 1);
+
+    const sumLines = [
+      {
+        left: `ចំនួនបេក្ខជនក្នុងបញ្ជី៖ ${pad2(meta.totalStudents)} នាក់   ស្រី ${pad2(meta.femaleStudents)} នាក់`,
+        mid: `និទ្ទេស៖  A  ${pad2(ms.A.total)} នាក់  ស្រី ${pad2(ms.A.female)} នាក់`,
+        right: `B  ${pad2(ms.B.total)} នាក់  ស្រី ${pad2(ms.B.female)} នាក់`
+      },
+      {
+        left: `ជាប់មធ្យមភាគចំនួន៖ ${pad2(meta.passedTotal)} នាក់   ស្រី ${pad2(meta.passedFemale)} នាក់`,
+        mid: `          C  ${pad2(ms.C.total)} នាក់  ស្រី ${pad2(ms.C.female)} នាក់`,
+        right: `D  ${pad2(ms.D.total)} នាក់  ស្រី ${pad2(ms.D.female)} នាក់`
+      },
+      {
+        left: `ធ្លាក់មធ្យមភាគចំនួន៖ ${pad2(meta.failedTotal)} នាក់   ស្រី ${pad2(meta.failedFemale)} នាក់`,
+        mid: `          E  ${pad2(ms.E.total)} នាក់  ស្រី ${pad2(ms.E.female)} នាក់`,
+        right: `F  ${pad2(ms.F.total)} នាក់  ស្រី ${pad2(ms.F.female)} នាក់`
+      }
+    ];
+    sumLines.forEach(line => {
+      ws.mergeCells(curRow, 1, curRow, leftEnd);
+      ws.getCell(curRow, 1).value = line.left;
+      styleBox(curRow, 1, curRow, leftEnd, { font: { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+      ws.mergeCells(curRow, midStart, curRow, midEnd);
+      ws.getCell(curRow, midStart).value = line.mid;
+      styleBox(curRow, midStart, curRow, midEnd, { font: { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+      ws.mergeCells(curRow, rightStart, curRow, totalCols);
+      ws.getCell(curRow, rightStart).value = line.right;
+      styleBox(curRow, rightStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 9, color: TEXT_BLACK }, alignment: { horizontal: 'left', vertical: 'middle' } });
+
+      ws.getRow(curRow).height = 18;
+      curRow++;
+    });
+
+    curRow++;
+    const signDateVal = (f.signDate) || new Date().toISOString().slice(0, 10);
+    let lunarLine = 'ថ្ងៃ................ខែ...............ឆ្នាំមមី អដ្ឋស័ក ពុទ្ធសករាជ ២៥៧០';
+    let solarLine = 'ស្រីស្នំ, ថ្ងៃទី..........ខែ...........ឆ្នាំ ២០២៦';
+    try {
+      const l = this.getKhmerLunarDate(signDateVal);
+      if (l) lunarLine = l;
+    } catch (_) { }
+    try {
+      const sol = this.formatKhmerDocSolarDate(signDateVal, 'ស្រីស្នំ');
+      if (sol) solarLine = sol;
+    } catch (_) { }
+
+    const showDate = f.showDate !== false;
+    const rightColStart = Math.min(totalCols, Math.max(leftEnd + 1, totalCols - 8));
+    if (showDate) {
+      ws.mergeCells(curRow, rightColStart, curRow, totalCols);
+      ws.getCell(curRow, rightColStart).value = lunarLine;
+      styleBox(curRow, rightColStart, curRow, totalCols, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+      ws.mergeCells(curRow + 1, rightColStart, curRow + 1, totalCols);
+      ws.getCell(curRow + 1, rightColStart).value = solarLine;
+      styleBox(curRow + 1, rightColStart, curRow + 1, totalCols, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    const hrTitleRow = showDate ? curRow + 2 : curRow;
+    ws.mergeCells(hrTitleRow, rightColStart, hrTitleRow, totalCols);
+    ws.getCell(hrTitleRow, rightColStart).value = 'គ្រូបន្ទុកថ្នាក់';
+    styleBox(hrTitleRow, rightColStart, hrTitleRow, totalCols, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    if (meta.teacherName) {
+      ws.mergeCells(hrTitleRow + 3, rightColStart, hrTitleRow + 3, totalCols);
+      ws.getCell(hrTitleRow + 3, rightColStart).value = meta.teacherName;
+      styleBox(hrTitleRow + 3, rightColStart, hrTitleRow + 3, totalCols, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+
+    const dirStart = curRow + 3;
+    const dirLeftEnd = Math.max(2, Math.min(rightColStart - 1, leftEnd + 1));
+    if (showDate) {
+      ws.mergeCells(dirStart, 1, dirStart, dirLeftEnd);
+      ws.getCell(dirStart, 1).value = solarLine;
+      styleBox(dirStart, 1, dirStart, dirLeftEnd, { font: { name: FONT_SIEMREAP, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    }
+    const dirApproveRow = showDate ? dirStart + 1 : dirStart;
+    ws.mergeCells(dirApproveRow, 1, dirApproveRow, dirLeftEnd);
+    ws.getCell(dirApproveRow, 1).value = 'បានឃើញ និង ឯកភាព';
+    styleBox(dirApproveRow, 1, dirApproveRow, dirLeftEnd, { font: { name: FONT_SIEMREAP, size: 9.5, bold: true, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+    ws.mergeCells(dirApproveRow + 1, 1, dirApproveRow + 1, dirLeftEnd);
+    ws.getCell(dirApproveRow + 1, 1).value = 'នាយកសាលា';
+    styleBox(dirApproveRow + 1, 1, dirApproveRow + 1, dirLeftEnd, { font: { name: FONT_MUOL, size: 9.5, color: TEXT_BLACK }, alignment: { horizontal: 'center', vertical: 'middle' } });
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `លទ្ធផលការសិក្សា_${meta.periodLabel || meta.period || ''}_ថ្នាក់_${meta.clsName || ''}_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 100);
+    this.showToast(`បាននាំចេញ ${data.title} ជា Excel ជោគជ័យ!`, 'success');
+  }
+
   buildMissingParentsTableHtml(data) {
     const esc = v => this.escapeReportHtml(v);
     const meta = data.missingParentsMeta || {};
@@ -18800,6 +21465,15 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
     if (data.isExamCandidates) {
       return this.buildExamCandidatesTableHtml(data);
+    }
+    if (data.isStudyResultSummary) {
+      return this.buildStudyResultSummaryTableHtml(data);
+    }
+    if (data.isClassStudentPlan) {
+      return this.buildClassStudentPlanHtml(data);
+    }
+    if (data.isClassStudyResult) {
+      return this.buildClassStudyResultHtml(data);
     }
     if (data.isMissingParents) {
       return this.buildMissingParentsTableHtml(data);
@@ -19692,18 +22366,26 @@ class ScoreManagementApp {
     }
     const data = this.buildReportData();
     const card = document.getElementById('reportPreviewCard');
-    const body = document.getElementById('reportPreviewBody');
+    const pagesWrap = document.getElementById('pdfScaleWrap');
     const f = data.filters;
     const esc = v => this.escapeReportHtml(v);
-    if (!card || !body) return;
+    if (!card || !pagesWrap) return;
+
+    this.clearSisPdfFind();
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents)
+    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
       ? true
-      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
+      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult)
         ? false
         : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
-    body.className = 'pdf-a4-sheet' + (isLandscape ? ' landscape' : (data.isMonthlyAttendance ? ' att-portrait-sheet' : (data.isStudentStudyPlan ? ' sp-portrait-sheet' : '')));
+    const sheetCls = 'pdf-a4-sheet' + (isLandscape
+      ? ' landscape'
+      : (data.isMonthlyAttendance
+        ? ' att-portrait-sheet'
+        : (data.isStudentStudyPlan
+          ? ' sp-portrait-sheet'
+          : ((data.isClassStudyResult || data.isClassStudentPlan) ? ' csr-portrait-sheet' : ''))));
 
     // Signatures / Footer
     let signHtml = '';
@@ -19750,18 +22432,102 @@ class ScoreManagementApp {
           ? this.buildReportCardsHtml(data.cards)
           : this.buildReportTableHtml(data)));
 
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : this.buildReportHeaderHtml(data);
 
-    body.innerHTML = `
+    const combinedHtml = `
       ${headerHtml}
       ${tableHtml}
-      ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
-      ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
-      ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : signHtml}
+      ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
+      ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
+      ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : signHtml}
     `;
 
+    // Split multi-page reports (.csr-page-sheet, .sp-page-sheet, .att-page-sep) into individual A4 slots like Student Management
+    const tmpDiv = document.createElement('div');
+    tmpDiv.innerHTML = combinedHtml;
+    const splitNodes = tmpDiv.querySelectorAll(':scope > .csr-page-sheet, :scope > .sp-page-sheet, :scope > .att-page-sep');
+    const pageDescriptors = [];
+
+    if (splitNodes.length > 0) {
+      splitNodes.forEach((node, idx) => {
+        const lbl = node.getAttribute('data-page-label') || (f && f.classVal && f.classVal !== 'ALL' ? `ថ្នាក់ទី ${f.classVal} • ទំព័រ ${idx + 1}` : `ទំព័រទី ${idx + 1}`);
+        const ttl = node.getAttribute('data-page-title') || data.title || 'របាយការណ៍';
+        pageDescriptors.push({ html: node.outerHTML, label: lbl, title: ttl });
+      });
+    } else {
+      const clsLbl = (f && f.classVal && f.classVal !== 'ALL') ? `ថ្នាក់ទី ${f.classVal}` : '';
+      pageDescriptors.push({ html: combinedHtml, label: clsLbl, title: data.title || 'របាយការណ៍' });
+    }
+
+    pagesWrap.innerHTML = pageDescriptors.map((pd, idx) => `
+      <div class="rpt-page-slot" data-page="${idx + 1}">
+        <div class="${sheetCls}" ${idx === 0 ? 'id="reportPreviewBody"' : ''}>${pd.html}</div>
+      </div>
+    `).join('');
+
     card.style.display = 'flex';
-    this.applyPdfZoomMode('page-width');
+
+    // Measure natural untransformed page dimensions once & update SIS viewer state
+    const pageMeta = [];
+    pagesWrap.querySelectorAll('.rpt-page-slot').forEach((slot, idx) => {
+      const sheetEl = slot.querySelector('.pdf-a4-sheet');
+      if (sheetEl) {
+        sheetEl.style.transform = 'none';
+        sheetEl.dataset.natW = String(sheetEl.offsetWidth || (isLandscape ? 1123 : 794));
+        sheetEl.dataset.natH = String(sheetEl.offsetHeight || (isLandscape ? 794 : 1123));
+      }
+      pageMeta.push({
+        page: idx + 1,
+        label: pageDescriptors[idx].label,
+        title: pageDescriptors[idx].title,
+        isLandscape
+      });
+    });
+
+    if (this.sisPdfState) {
+      this.sisPdfState.previewOpen = true;
+      this.sisPdfState.lastData = data;
+      this.sisPdfState.isLandscape = isLandscape;
+      this.sisPdfState.totalPages = pageMeta.length;
+      this.sisPdfState.currentPage = 1;
+      this.sisPdfState.pageMeta = pageMeta;
+      this.sisPdfState.rotation = 0;
+
+      const totalEl = document.getElementById('pdfTotalPages');
+      const inpEl = document.getElementById('pdfCurrentPageInput');
+      if (totalEl) totalEl.textContent = String(pageMeta.length);
+      if (inpEl) {
+        inpEl.max = String(pageMeta.length);
+        inpEl.value = '1';
+      }
+      const sb = document.getElementById('pdfSisSidebar');
+      if (sb) sb.classList.toggle('collapsed', !this.sisPdfState.sidebarOpen);
+      const sbBtn = document.getElementById('pdfBtnSidebar');
+      if (sbBtn) sbBtn.classList.toggle('active', this.sisPdfState.sidebarOpen);
+      const zSel = document.getElementById('pdfZoomSelect');
+      if (zSel && Array.from(zSel.options).some(o => o.value === this.sisPdfState.zoomMode)) {
+        zSel.value = this.sisPdfState.zoomMode;
+      }
+
+      this.syncSisToolsMenuUi();
+      this.renderSisSidebar();
+      this.setActivePdfPageIndicator(1);
+      this.applyPdfViewerLayout();
+
+      if (document.fonts && document.fonts.status !== 'loaded') {
+        document.fonts.ready.then(() => {
+          if (this.sisPdfState && this.sisPdfState.previewOpen) {
+            this.applyPdfViewerLayout();
+          }
+        });
+      }
+    }
+
+    const stage = document.getElementById('pdfScrollport');
+    if (stage) {
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+    }
     if (scroll) {
       card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -19809,9 +22575,9 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents)
+    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
       ? true
-      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance)
+      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult)
         ? false
         : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
 
@@ -19855,7 +22621,7 @@ class ScoreManagementApp {
       : (data.isMonthlyAttendance
         ? this.buildMonthlyAttendanceTableHtml(data)
         : (data.cards ? this.buildReportCardsHtml(data.cards) : this.buildReportTableHtml(data)));
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : this.buildReportHeaderHtml(data);
     const fullHtml = `<!DOCTYPE html>
       <html lang="km"><head><meta charset="UTF-8"><title>${esc(data.title)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&family=Siemreap&display=swap" rel="stylesheet">
@@ -19867,10 +22633,12 @@ class ScoreManagementApp {
         .att-print-table tr { page-break-inside: avoid; break-inside: avoid; }
         .sp-page-sheet { page-break-after: always; page-break-inside: avoid; break-inside: avoid; color: #0f172a; }
         .sp-page-sheet:last-child { page-break-after: auto; }
+        .csr-page-sheet { page-break-after: always; break-after: page; }
+        .csr-page-sheet:last-child { page-break-after: auto; break-after: auto; }
         .sp-matrix-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .sp-matrix-table th, .sp-matrix-table td { border: 1px solid #000000; text-align: center; vertical-align: middle; font-family: 'Siemreap', 'Battambang', 'Khmer OS Siemreap', sans-serif; }
         @media print {
-          .att-page-sep, .sp-page-sheet { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
+          .att-page-sep, .sp-page-sheet, .csr-page-sheet { border-bottom: none !important; margin-bottom: 0 !important; padding-bottom: 0 !important; }
         }
         body { font-family: 'Khmer OS Siemreap', 'Siemreap', 'Kantumruy Pro', sans-serif; color: #000; margin: 0; font-size: 10pt; }
         .moul { font-family: 'Khmer OS Muol Light', 'Moul', serif; }
@@ -19922,9 +22690,9 @@ class ScoreManagementApp {
       </style></head><body>
         ${headerHtml}
         ${content}
-        ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
-        ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates ? `<div class="summary">${esc(data.summary)}</div>` : ''}
-        ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates) ? '' : signHtml}
+        ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
+        ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div class="summary">${esc(data.summary)}</div>` : ''}
+        ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : signHtml}
       </body></html>`;
 
     this.printHtmlDirectly(fullHtml);
@@ -19958,6 +22726,21 @@ class ScoreManagementApp {
 
     if (data.isExamCandidates || itemKey === 'exam_candidates') {
       await this.exportExamCandidatesExcel(data);
+      return;
+    }
+
+    if (data.isStudyResultSummary || itemKey === 'study_result_summary') {
+      await this.exportStudyResultSummaryExcel(data);
+      return;
+    }
+
+    if (data.isClassStudentPlan || itemKey === 'class_student_plan') {
+      await this.exportClassStudentPlanExcel(data);
+      return;
+    }
+
+    if (data.isClassStudyResult || itemKey === 'class_study_result') {
+      await this.exportClassStudyResultExcel(data);
       return;
     }
 
@@ -23362,7 +26145,7 @@ class ScoreManagementApp {
   }
 
   // Score Calculation Formula
-  calculatePeriodResults(period, customGradeKey = null, { guestOnly = false } = {}) {
+  calculatePeriodResults(period, customGradeKey = null, { guestOnly = false, customStudents = null } = {}) {
     const isSemester = (period === 'sem1_exam' || period === 'sem2_exam' || period === 'sem1_overall' || period === 'sem2_overall' || period === 'yearly');
     const gradeToUse = customGradeKey || this.activeClass;
     const matchedGradeKey = this.getStandardGradeKey(gradeToUse);
@@ -23371,8 +26154,10 @@ class ScoreManagementApp {
     const isNationalExamGrade = (matchedGradeKey === 'grade_9' || matchedGradeKey === 'grade_12_sci' || matchedGradeKey === 'grade_12_soc' || /12|9/.test(String(matchedGradeKey)));
     const hasKhmer = activeSubjects.some(s => s.code === 'kh');
 
-    const targetStudents = this.students
-      .filter(stu => this.studentMatchesGrade(stu, gradeToUse) && !this.isIncompleteLateStudent(stu) && (guestOnly ? this.isGuestStudent(stu) : !this.isGuestStudent(stu)));
+    const targetStudents = Array.isArray(customStudents)
+      ? customStudents
+      : this.students
+        .filter(stu => this.studentMatchesGrade(stu, gradeToUse) && !this.isIncompleteLateStudent(stu) && (guestOnly ? this.isGuestStudent(stu) : !this.isGuestStudent(stu)));
 
     // Determine the fixed curriculum divisor (total coefficients) for this grade level:
     // "ការគណនាមធ្យមភាគបើចែក និង ១២ គឺចែក ទាំងអស់គ្នា ព្រោះគិតតាមកម្រិតមិនមែនគិតលើមុខវិជ្ជាមិនប្រឡងទេ"
@@ -23491,14 +26276,14 @@ class ScoreManagementApp {
       // Cambodian MoEYS Mention System (Passing is average >= 25, percentage >= 50%)
       let mention = 'F';
       let mentionKhmer = 'ខ្សោយ';
-      if (percentage >= 85) { mention = 'A'; mentionKhmer = 'ល្អប្រសើរ'; }
-      else if (percentage >= 80) { mention = 'B'; mentionKhmer = 'ល្អណាស់'; }
-      else if (percentage >= 70) { mention = 'C'; mentionKhmer = 'ល្អ'; }
-      else if (percentage >= 60) { mention = 'D'; mentionKhmer = 'ល្អបង្គួរ'; }
-      else if (percentage >= 50) { mention = 'E'; mentionKhmer = 'មធ្យម'; }
+      if (percentage >= 90 - 1e-9) { mention = 'A'; mentionKhmer = 'ល្អប្រសើរ'; }
+      else if (percentage >= 80 - 1e-9) { mention = 'B'; mentionKhmer = 'ល្អណាស់'; }
+      else if (percentage >= 70 - 1e-9) { mention = 'C'; mentionKhmer = 'ល្អ'; }
+      else if (percentage >= 60 - 1e-9) { mention = 'D'; mentionKhmer = 'ល្អបង្គួរ'; }
+      else if (percentage >= 50 - 1e-9) { mention = 'E'; mentionKhmer = 'មធ្យម'; }
       else { mention = 'F'; mentionKhmer = 'ខ្សោយ'; }
 
-      const isPassed = percentage >= 50;
+      const isPassed = percentage >= 50 - 1e-9;
 
       return {
         student: stu,
@@ -26465,7 +29250,7 @@ class ScoreManagementApp {
       gradeEntry.sections.splice(index, 1);
       this.flushSaveState();
       if (typeof this.pushToSupabase === 'function') {
-        this.pushToSupabase({ silent: true }).catch(() => {});
+        this.pushToSupabase({ silent: true }).catch(() => { });
       }
       this.syncClassSectionDependentViews();
       this.showToast(`បានលុបផ្នែកថ្នាក់ "${formattedClassCode}" និងរក្សាទុករួចរាល់!`, 'info');
@@ -26509,7 +29294,7 @@ class ScoreManagementApp {
 
     this.flushSaveState();
     if (typeof this.pushToSupabase === 'function') {
-      this.pushToSupabase({ silent: true }).catch(() => {});
+      this.pushToSupabase({ silent: true }).catch(() => { });
     }
     this.syncClassSectionDependentViews();
     this.showToast('បានរក្សាទុកការកំណត់ផ្នែកថ្នាក់ជោគជ័យ!', 'success');
@@ -28237,8 +31022,8 @@ class ScoreManagementApp {
     curRow++;
 
     const gradeSummaryRows = [
-      { key: 'A', label: 'និទ្ទេស A (ល្អប្រសើរ >= 85%)' },
-      { key: 'B', label: 'និទ្ទេស B (ល្អណាស់ 80-84%)' },
+      { key: 'A', label: 'និទ្ទេស A (ល្អប្រសើរ >= 90%)' },
+      { key: 'B', label: 'និទ្ទេស B (ល្អណាស់ 80-89%)' },
       { key: 'C', label: 'និទ្ទេស C (ល្អ 70-79%)' },
       { key: 'D', label: 'និទ្ទេស D (ល្អបង្គួរ 60-69%)' },
       { key: 'E', label: 'និទ្ទេស E (មធ្យម 50-59%)' },
