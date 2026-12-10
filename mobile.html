@@ -641,6 +641,7 @@
       roomSubjectSecrets: {},
       roomSubjectSecretsByPeriod: {},
       examArrangements: [],
+      examArrangementsByPeriod: {},
       students: [],
       scores: {},
       currentBundle: null, // { foundGrade, foundRoom, foundSubCode, maxLimit, subObj, studentsInRoom }
@@ -745,6 +746,7 @@
               state.roomSubjectSecrets = v.roomSubjectSecrets || {};
               state.roomSubjectSecretsByPeriod = v.roomSubjectSecretsByPeriod || {};
               state.examArrangements = v.examArrangements || [];
+              state.examArrangementsByPeriod = v.examArrangementsByPeriod || {};
               loaded = true;
             }
           }
@@ -797,6 +799,7 @@
             state.roomSubjectSecrets = d.roomSubjectSecrets || {};
             state.roomSubjectSecretsByPeriod = d.roomSubjectSecretsByPeriod || {};
             state.examArrangements = d.examArrangements || [];
+            state.examArrangementsByPeriod = d.examArrangementsByPeriod || {};
             state.students = d.students || [];
             if (d.scores && typeof d.scores === 'object') {
               Object.keys(d.scores).forEach(sid => {
@@ -899,7 +902,10 @@
       const subDef = SUBJECT_DEFS[foundSubCode] || { name: foundSubCode, fullKey: foundSubCode.toLowerCase() };
       const maxLimit = getMaxScoreForGradeSubject(foundGrade, foundSubCode);
 
-      let studentsInRoom = (state.examArrangements || []).filter(item => {
+      const periodArr = (state.examArrangementsByPeriod && Array.isArray(state.examArrangementsByPeriod[activePeriodKey]) && state.examArrangementsByPeriod[activePeriodKey].length > 0)
+        ? state.examArrangementsByPeriod[activePeriodKey]
+        : (state.examArrangements || []);
+      let studentsInRoom = periodArr.filter(item => {
         return parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10) && studentMatchesGrade(item, foundGrade);
       }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
 

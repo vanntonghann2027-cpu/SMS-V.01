@@ -1,0 +1,1357 @@
+/* ==========================================================================
+   SMS SIS-Style Authentication & Role-Based Access Control (RBAC) Module
+   - Supports Admin (full access + user & permission management)
+   - Supports Homeroom Teacher (គ្រូបន្ទុកថ្នាក់) strictly scoped to their
+     assigned class(es) (e.g. 7A) across:
+       1. ព័ត៌មានសិស្ស & ផ្ទាំងស្ថិតិសង្ខេប
+       2. បញ្ចូលពិន្ទុតាមខែ ឆមាស និងប្រចាំឆ្នាំ (+ បញ្ចូលពិន្ទុដោយសម្លេង)
+       3. របាយការណ៍គ្រូបន្ទុកថ្នាក់ (គណៈកម្មាធិការថ្នាក់, ផែនការសិក្សា, វត្តមាន)
+       4. របាយការណ៍សិស្ស & របាយការណ៍សិក្សា
+   - Works Offline (localStorage + IndexedDB + Local SQLite) and Online (Supabase)
+   ========================================================================== */
+
+(function (AppProto) {
+  'use strict';
+
+  const SESSION_STORAGE_KEY = 'sms_current_user_session_v1';
+  const ACCOUNTS_FALLBACK_KEY = 'sms_user_accounts_cache_v1';
+  const DEFAULT_ADMIN_USERNAME = 'admin';
+  const DEFAULT_ADMIN_PASS = 'admin123';
+
+  const ROLE_DEFS = {
+    admin: {
+      key: 'admin',
+      label: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)',
+      shortLabel: 'Admin',
+      badgeBg: '#eef2ff',
+      badgeColor: '#3730a3',
+      badgeBorder: '#c7d2fe',
+      icon: 'ri-shield-user-fill'
+    },
+    homeroom_teacher: {
+      key: 'homeroom_teacher',
+      label: 'គ្រូបន្ទុកថ្នាក់ (Homeroom Teacher)',
+      shortLabel: 'គ្រូបន្ទុកថ្នាក់',
+      badgeBg: '#ecfdf5',
+      badgeColor: '#065f46',
+      badgeBorder: '#a7f3d0',
+      icon: 'ri-user-star-line'
+    }
+  };
+
+  const ALL_GRADE_KEYS = [
+    'grade_7', 'grade_8', 'grade_9', 'grade_10',
+    'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'
+  ];
+
+  // Allowed periods for Homeroom Teacher (4 approved modules, locked to their class)
+  const HOMEROOM_ALLOWED_PERIODS = new Set([
+    'student_info',
+    'overview_stats',
+    'test_early',
+    'm01', 'm02', 'm03', 'm04', 'm05', 'm06',
+    'm07', 'm08', 'm09', 'm10', 'm11', 'm12',
+    'sem1_exam', 'sem1_monthly_avg', 'sem1_overall',
+    'sem2_exam', 'sem2_monthly_avg', 'sem2_overall',
+    'yearly',
+    'report_student',
+    'report_study',
+    'report_homeroom'
+  ]);
+
+  // Pure-JS deterministic SHA-256 (works on HTTP LAN, file://, and HTTPS alike)
+  function sha256Hex(ascii) {
+    const str = unescape(encodeURIComponent(String(ascii || '')));
+    const rightRotate = (value, amount) => (value >>> amount) | (value << (32 - amount));
+    const maxWord = Math.pow(2, 32);
+    const words = [];
+    const strBitLength = str.length * 8;
+    const hash = sha256Hex._h || (sha256Hex._h = []);
+    const k = sha256Hex._k || (sha256Hex._k = []);
+
+    if (hash.length === 0) {
+      let primeCounter = 0;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+    }
+
+    let padded = str + '\x80';
+    while ((padded.length % 64) - 56) padded += '\x00';
+    for (let i = 0; i < padded.length; i++) {
+      const j = padded.charCodeAt(i);
+      words[i >> 2] |= j << ((3 - i) % 4) * 8;
+    }
+    words[words.length] = ((strBitLength / maxWord) | 0);
+    words[words.length] = (strBitLength | 0);
+
+    const h = hash.slice(0, 8);
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, j += 16);
+      const oldH = h.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15];
+        const w2 = w[i - 2];
+        const a = h[0];
+        const e = h[4];
+        const temp1 = h[7]
+          + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+          + ((e & h[5]) ^ ((~e) & h[6]))
+          + k[i]
+          + (w[i] = (i < 16) ? w[i] : (
+            w[i - 16]
+            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+            + w[i - 7]
+            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0);
+        const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+          + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+        h[7] = h[6]; h[6] = h[5]; h[5] = h[4];
+        h[4] = (h[3] + temp1) | 0;
+        h[3] = h[2]; h[2] = h[1]; h[1] = h[0];
+        h[0] = (temp1 + temp2) | 0;
+      }
+      for (let i = 0; i < 8; i++) h[i] = (h[i] + oldH[i]) | 0;
+    }
+    let result = '';
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j >= 0; j--) {
+        const b = (h[i] >> (j * 8)) & 255;
+        result += ((b < 16) ? '0' : '') + b.toString(16);
+      }
+    }
+    return result;
+  }
+
+  function hashUserPassword(username, rawPassword) {
+    const cleanUser = String(username || '').trim().toLowerCase();
+    return 'sha256:' + sha256Hex(`sms_v01::${cleanUser}::${String(rawPassword || '')}`);
+  }
+
+  function escHtml(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function normalizeClassToken(cls) {
+    return String(cls || '').trim().toUpperCase().replace(/\s+/g, '');
+  }
+
+  // ========================================================================
+  // 1. Account Normalization, Default Admin & State Merge
+  // ========================================================================
+
+  AppProto.createDefaultAdminAccount = function () {
+    const now = new Date().toISOString();
+    return {
+      id: 'usr_admin_default',
+      username: DEFAULT_ADMIN_USERNAME,
+      passwordHash: hashUserPassword(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASS),
+      displayName: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)',
+      role: 'admin',
+      teacherId: '',
+      assignedClasses: [],
+      isActive: true,
+      isDefaultPassword: true,
+      createdAt: now,
+      updatedAt: now
+    };
+  };
+
+  AppProto.normalizeUserAccounts = function (rawList) {
+    const list = Array.isArray(rawList) ? rawList : [];
+    const byUsername = new Map();
+    const now = new Date().toISOString();
+
+    list.forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const username = String(item.username || '').trim().toLowerCase();
+      if (!username) return;
+      const role = ROLE_DEFS[item.role] ? item.role : 'homeroom_teacher';
+      const classes = Array.isArray(item.assignedClasses)
+        ? [...new Set(item.assignedClasses.map(c => String(c || '').trim()).filter(Boolean))]
+        : (item.assignedClass ? [String(item.assignedClass).trim()].filter(Boolean) : []);
+
+      let pwHash = String(item.passwordHash || '').trim();
+      if (!pwHash && item.password) {
+        pwHash = hashUserPassword(username, item.password);
+      }
+      if (!pwHash) {
+        pwHash = hashUserPassword(username, DEFAULT_ADMIN_PASS);
+      }
+
+      const normalized = {
+        id: String(item.id || `usr_${idx + 1}_${Date.now()}`),
+        username,
+        passwordHash: pwHash,
+        displayName: String(item.displayName || username).trim(),
+        role,
+        teacherId: String(item.teacherId || '').trim(),
+        assignedClasses: role === 'admin' ? [] : classes,
+        isActive: item.isActive !== false,
+        isDefaultPassword: Boolean(item.isDefaultPassword),
+        createdAt: item.createdAt || now,
+        updatedAt: item.updatedAt || now
+      };
+      byUsername.set(username, normalized);
+    });
+
+    const out = Array.from(byUsername.values());
+    const hasActiveAdmin = out.some(u => u.role === 'admin' && u.isActive !== false);
+    if (!hasActiveAdmin) {
+      const existingAdmin = out.find(u => u.username === DEFAULT_ADMIN_USERNAME);
+      if (existingAdmin) {
+        existingAdmin.role = 'admin';
+        existingAdmin.isActive = true;
+      } else {
+        out.unshift(this.createDefaultAdminAccount());
+      }
+    }
+    return out;
+  };
+
+  AppProto.mergeUserAccountLists = function (localRaw, remoteRaw) {
+    const localList = this.normalizeUserAccounts(localRaw);
+    const remoteList = Array.isArray(remoteRaw) && remoteRaw.length > 0
+      ? this.normalizeUserAccounts(remoteRaw)
+      : [];
+    if (remoteList.length === 0) return localList;
+
+    const map = new Map();
+    remoteList.forEach(u => map.set(u.username, u));
+    localList.forEach(u => {
+      const existing = map.get(u.username);
+      if (!existing) {
+        map.set(u.username, u);
+      } else {
+        // Keep whichever was updated more recently; prefer non-default admin over default placeholder
+        if (existing.isDefaultPassword && !u.isDefaultPassword) {
+          map.set(u.username, u);
+        } else if (u.isDefaultPassword && !existing.isDefaultPassword) {
+          map.set(u.username, existing);
+        } else {
+          const tLocal = Date.parse(u.updatedAt || '') || 0;
+          const tRemote = Date.parse(existing.updatedAt || '') || 0;
+          map.set(u.username, tLocal >= tRemote ? u : existing);
+        }
+      }
+    });
+    return this.normalizeUserAccounts(Array.from(map.values()));
+  };
+
+  AppProto.cacheUserAccountsLocally = function () {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(ACCOUNTS_FALLBACK_KEY, JSON.stringify(this.normalizeUserAccounts(this.userAccounts)));
+      }
+    } catch (_) { }
+  };
+
+  // ========================================================================
+  // 2. Active User Session & Role Helpers
+  // ========================================================================
+
+  AppProto.getCurrentUserAccount = function () {
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    this.userAccounts = accounts;
+    if (this._currentUser && this._currentUser.username) {
+      const fresh = accounts.find(u => u.username === this._currentUser.username && u.isActive !== false);
+      if (fresh) {
+        this._currentUser = fresh;
+        return fresh;
+      }
+      this._currentUser = null;
+      return null;
+    }
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SESSION_STORAGE_KEY) : null;
+      if (!raw) return null;
+      const sess = JSON.parse(raw);
+      if (!sess || !sess.username) return null;
+      const found = accounts.find(u => u.username === String(sess.username).toLowerCase() && u.isActive !== false);
+      if (found) {
+        this._currentUser = found;
+        return found;
+      }
+    } catch (_) { }
+    return null;
+  };
+
+  AppProto.isAdminUser = function () {
+    const u = this.getCurrentUserAccount();
+    return Boolean(u && u.role === 'admin');
+  };
+
+  AppProto.isHomeroomTeacherUser = function () {
+    const u = this.getCurrentUserAccount();
+    return Boolean(u && u.role === 'homeroom_teacher');
+  };
+
+  // Dynamically resolve classes assigned to a teacherId from teacher_homeroom module
+  AppProto.getHomeroomClassesForTeacherId = function (teacherId) {
+    const tid = String(teacherId || '').trim();
+    if (!tid) return [];
+    const hrMap = (this.teacherManagement && this.teacherManagement.homeroomAssignments) || {};
+    const yearKey = this.activeYear || '2026-2027';
+    const found = [];
+
+    const collectFromYear = (byClass) => {
+      if (!byClass || typeof byClass !== 'object') return;
+      Object.entries(byClass).forEach(([clsName, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        if (String(rec.teacherId || '').trim() === tid || String(rec.coTeacherId || '').trim() === tid) {
+          if (clsName) found.push(String(clsName).trim());
+        }
+      });
+    };
+
+    if (hrMap[yearKey]) {
+      collectFromYear(hrMap[yearKey]);
+    }
+    if (found.length === 0) {
+      Object.values(hrMap).forEach(byClass => collectFromYear(byClass));
+    }
+    return [...new Set(found)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  };
+
+  // Returns null for Admin (unrestricted), or array of allowed class names (e.g. ['7A']) for Homeroom Teacher
+  AppProto.getAllowedClassesForCurrentUser = function () {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return null;
+
+    let classes = Array.isArray(u.assignedClasses)
+      ? u.assignedClasses.map(c => String(c || '').trim()).filter(Boolean)
+      : [];
+
+    // Fallback to dynamic Homeroom Assignment if teacherId is linked and explicit classes were left blank
+    if (classes.length === 0 && u.teacherId) {
+      classes = this.getHomeroomClassesForTeacherId(u.teacherId);
+    }
+
+    return [...new Set(classes)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  };
+
+  AppProto.isClassAllowedForCurrentUser = function (className) {
+    const allowed = this.getAllowedClassesForCurrentUser();
+    if (allowed === null) return true;
+    const normTarget = normalizeClassToken(className);
+    if (!normTarget) return false;
+    return allowed.some(c => normalizeClassToken(c) === normTarget);
+  };
+
+  AppProto.getGradeKeyForClassName = function (className) {
+    const cls = String(className || '').trim();
+    if (!cls) return 'grade_7';
+    const normCls = normalizeClassToken(cls);
+
+    // 1. Check configured classSections first
+    for (const gk of ALL_GRADE_KEYS) {
+      const list = this.getClassListForGradeKey ? this.getClassListForGradeKey(gk, true) : [];
+      if (Array.isArray(list) && list.some(c => normalizeClassToken(c) === normCls)) {
+        return gk;
+      }
+    }
+
+    // 2. Check existing students in that class
+    const sampleStu = (this.students || []).find(s => s && !s.isDeleted && normalizeClassToken(s.class || s.newClass) === normCls);
+    if (sampleStu) {
+      const matched = ALL_GRADE_KEYS.find(gk => this.studentMatchesGrade && this.studentMatchesGrade(sampleStu, gk));
+      if (matched) return matched;
+    }
+
+    // 3. Fallback prefix parsing (7A -> grade_7, 11SS1 -> grade_11_soc, etc.)
+    const numMatch = normCls.match(/^(\d{1,2})/);
+    if (numMatch) {
+      const num = numMatch[1];
+      if (num === '7') return 'grade_7';
+      if (num === '8') return 'grade_8';
+      if (num === '9') return 'grade_9';
+      if (num === '10') return 'grade_10';
+      if (num === '11') {
+        if (/SS|SOC|សង្គម|[DEF]$/.test(normCls)) return 'grade_11_soc';
+        return 'grade_11_sci';
+      }
+      if (num === '12') {
+        if (/SS|SOC|សង្គម|[DEF]$/.test(normCls)) return 'grade_12_soc';
+        return 'grade_12_sci';
+      }
+    }
+    return 'grade_7';
+  };
+
+  // Returns null for Admin (unrestricted), or array of allowed grade keys (e.g. ['grade_7'])
+  AppProto.getAllowedGradeKeysForCurrentUser = function () {
+    const allowedClasses = this.getAllowedClassesForCurrentUser();
+    if (allowedClasses === null) return null;
+    if (allowedClasses.length === 0) return [];
+    const grades = allowedClasses.map(c => this.getGradeKeyForClassName(c)).filter(Boolean);
+    return [...new Set(grades)];
+  };
+
+  AppProto.isPeriodAllowedForCurrentUser = function (periodKey) {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return true;
+    if (u.role === 'homeroom_teacher') {
+      return HOMEROOM_ALLOWED_PERIODS.has(String(periodKey || ''));
+    }
+    return false;
+  };
+
+  AppProto.getAllAvailableClassesAcrossSchool = function () {
+    const out = new Set();
+    ALL_GRADE_KEYS.forEach(gk => {
+      if (typeof this.getClassListForGradeKey === 'function') {
+        (this.getClassListForGradeKey(gk, true) || []).forEach(c => {
+          const clean = String(c || '').trim();
+          if (clean && !clean.startsWith('ថ្នាក់ទី')) out.add(clean);
+        });
+      }
+    });
+    (this.students || []).forEach(s => {
+      if (!s || s.isDeleted) return;
+      const c = String(s.class || s.newClass || '').trim();
+      if (c && !c.startsWith('ថ្នាក់ទី')) out.add(c);
+    });
+    const hrMap = (this.teacherManagement && this.teacherManagement.homeroomAssignments) || {};
+    Object.values(hrMap).forEach(byClass => {
+      if (!byClass || typeof byClass !== 'object') return;
+      Object.keys(byClass).forEach(c => {
+        const clean = String(c || '').trim();
+        if (clean) out.add(clean);
+      });
+    });
+    return Array.from(out).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  };
+
+  // ========================================================================
+  // 3. Login / Logout / Change Password Flow
+  // ========================================================================
+
+  AppProto.initAuthRBAC = function () {
+    if (!this.userAccounts || !Array.isArray(this.userAccounts) || this.userAccounts.length === 0) {
+      let cached = null;
+      try {
+        const raw = localStorage.getItem(ACCOUNTS_FALLBACK_KEY);
+        if (raw) cached = JSON.parse(raw);
+      } catch (_) { }
+      this.userAccounts = this.normalizeUserAccounts(cached);
+    } else {
+      this.userAccounts = this.normalizeUserAccounts(this.userAccounts);
+    }
+
+    this.bindAuthRBACEvents();
+    this.syncAuthGateAndPermissions({ initialLoad: true });
+  };
+
+  AppProto.bindAuthRBACEvents = function () {
+    if (this._authEventsBound) return;
+    this._authEventsBound = true;
+
+    // Login Form submit
+    const loginForm = document.getElementById('smsLoginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleLoginSubmit();
+      });
+    }
+
+    // Show/hide login password
+    const toggleLoginPw = document.getElementById('btnToggleLoginPassword');
+    if (toggleLoginPw) {
+      toggleLoginPw.addEventListener('click', () => {
+        const inp = document.getElementById('smsLoginPassword');
+        if (!inp) return;
+        const isPw = inp.type === 'password';
+        inp.type = isPw ? 'text' : 'password';
+        toggleLoginPw.innerHTML = isPw ? '<i class="ri-eye-off-line"></i>' : '<i class="ri-eye-line"></i>';
+      });
+    }
+
+    // Header User Pill Dropdown
+    const userPill = document.getElementById('headerUserPill');
+    const userMenu = document.getElementById('headerUserDropdown');
+    if (userPill && userMenu) {
+      userPill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        userMenu.classList.toggle('open');
+      });
+      document.addEventListener('click', (e) => {
+        if (!userMenu.contains(e.target) && !userPill.contains(e.target)) {
+          userMenu.classList.remove('open');
+        }
+      });
+    }
+
+    // Header trigger for User Accounts Management (Admin only -> switches cleanly to sidebar workspace panel)
+    const openUserMgr = () => {
+      if (userMenu) userMenu.classList.remove('open');
+      this.openUserAccountsModal();
+    };
+    const btnMenuUsers = document.getElementById('btnMenuManageUsers');
+    if (btnMenuUsers) btnMenuUsers.addEventListener('click', openUserMgr);
+
+    // Header Change Password trigger
+    const btnMenuChangePw = document.getElementById('btnMenuChangePassword');
+    if (btnMenuChangePw) {
+      btnMenuChangePw.addEventListener('click', () => {
+        if (userMenu) userMenu.classList.remove('open');
+        this.openChangePasswordModal();
+      });
+    }
+
+    // Header Logout trigger
+    const btnMenuLogout = document.getElementById('btnMenuLogout');
+    if (btnMenuLogout) {
+      btnMenuLogout.addEventListener('click', () => {
+        if (userMenu) userMenu.classList.remove('open');
+        this.logoutCurrentUser();
+      });
+    }
+
+    // Role selector change inside Admin User Form
+    const roleSel = document.getElementById('uaRoleSelect');
+    if (roleSel) {
+      roleSel.addEventListener('change', () => this.updateUserAccountFormRoleFields());
+    }
+
+    // Linked Teacher selector change -> auto-fill name & homeroom class!
+    const teacherSel = document.getElementById('uaTeacherSelect');
+    if (teacherSel) {
+      teacherSel.addEventListener('change', () => this.onUserFormTeacherSelected());
+    }
+
+    // Reset form button
+    const btnResetUaForm = document.getElementById('btnUaResetForm');
+    if (btnResetUaForm) {
+      btnResetUaForm.addEventListener('click', () => this.resetUserAccountForm());
+    }
+
+    // Save User Account Form
+    const uaForm = document.getElementById('userAccountForm');
+    if (uaForm) {
+      uaForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.saveUserAccountFromForm();
+      });
+    }
+
+    // Change Password Modal
+    const cpModal = document.getElementById('changePasswordModal');
+    const btnCloseCp = document.getElementById('btnCloseChangePasswordModal');
+    const btnCancelCp = document.getElementById('btnCancelChangePassword');
+    const cpForm = document.getElementById('changePasswordForm');
+    if (btnCloseCp && cpModal) btnCloseCp.addEventListener('click', () => cpModal.classList.remove('open'));
+    if (btnCancelCp && cpModal) btnCancelCp.addEventListener('click', () => cpModal.classList.remove('open'));
+    if (cpModal) {
+      cpModal.addEventListener('click', (e) => {
+        if (e.target === cpModal) cpModal.classList.remove('open');
+      });
+    }
+    if (cpForm) {
+      cpForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        this.handleChangeOwnPassword();
+      });
+    }
+  };
+
+  AppProto.handleLoginSubmit = function () {
+    const userEl = document.getElementById('smsLoginUsername');
+    const passEl = document.getElementById('smsLoginPassword');
+    const errEl = document.getElementById('smsLoginError');
+
+    const username = String(userEl ? userEl.value : '').trim().toLowerCase();
+    const password = String(passEl ? passEl.value : '');
+
+    const showErr = (msg) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+      }
+    };
+
+    if (!username || !password) {
+      showErr('សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username) និងពាក្យសម្ងាត់!');
+      return;
+    }
+
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const acc = accounts.find(u => u.username === username);
+    if (!acc) {
+      showErr('មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! សូមពិនិត្យ Username ម្តងទៀត។');
+      return;
+    }
+    if (acc.isActive === false) {
+      showErr('គណនីនេះត្រូវបានបិទដំណើរការដោយ Admin ហើយ។');
+      return;
+    }
+
+    const expectedHash = hashUserPassword(username, password);
+    if (acc.passwordHash !== expectedHash) {
+      showErr('ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ! សូមព្យាយាមម្តងទៀត។');
+      return;
+    }
+
+    // Check if homeroom teacher actually has at least 1 class assigned
+    if (acc.role === 'homeroom_teacher') {
+      const explicitClasses = Array.isArray(acc.assignedClasses) ? acc.assignedClasses.filter(Boolean) : [];
+      const linkedClasses = acc.teacherId ? this.getHomeroomClassesForTeacherId(acc.teacherId) : [];
+      if (explicitClasses.length === 0 && linkedClasses.length === 0) {
+        showErr('គណនីគ្រូបន្ទុកថ្នាក់នេះមិនទាន់ត្រូវបាន Admin កំណត់ថ្នាក់បន្ទុកនៅឡើយទេ!');
+        return;
+      }
+    }
+
+    if (errEl) errEl.style.display = 'none';
+    this._currentUser = acc;
+    try {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+        userId: acc.id,
+        username: acc.username,
+        role: acc.role,
+        loginAt: new Date().toISOString()
+      }));
+    } catch (_) { }
+
+    if (passEl) passEl.value = '';
+    this.syncAuthGateAndPermissions({ justLoggedIn: true });
+
+    const roleMeta = ROLE_DEFS[acc.role] || ROLE_DEFS.homeroom_teacher;
+    const allowed = this.getAllowedClassesForCurrentUser();
+    const scopeTxt = allowed && allowed.length > 0 ? ` — ថ្នាក់ ${allowed.join(', ')}` : '';
+    this.showToast(`សូមស្វាគមន៍ ${acc.displayName} (${roleMeta.shortLabel}${scopeTxt})!`, 'success');
+  };
+
+  AppProto.logoutCurrentUser = function () {
+    this._currentUser = null;
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch (_) { }
+    this.showLoginOverlay();
+    this.showToast('បានចាកចេញពីគណនីជោគជ័យ!', 'info');
+  };
+
+  AppProto.showLoginOverlay = function () {
+    const overlay = document.getElementById('smsLoginOverlay');
+    if (!overlay) return;
+
+    // Show default admin hint ONLY when default admin still uses default password & no other accounts exist
+    const hintBox = document.getElementById('smsLoginDefaultHint');
+    if (hintBox) {
+      const accounts = this.normalizeUserAccounts(this.userAccounts);
+      const onlyDefaultAdmin = accounts.length === 1
+        && accounts[0].username === DEFAULT_ADMIN_USERNAME
+        && accounts[0].passwordHash === hashUserPassword(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASS);
+      hintBox.style.display = onlyDefaultAdmin ? 'flex' : 'none';
+    }
+
+    const errEl = document.getElementById('smsLoginError');
+    if (errEl) errEl.style.display = 'none';
+
+    overlay.classList.add('open');
+    document.body.classList.add('sms-auth-locked');
+    const userEl = document.getElementById('smsLoginUsername');
+    if (userEl) {
+      setTimeout(() => userEl.focus(), 60);
+    }
+  };
+
+  AppProto.hideLoginOverlay = function () {
+    const overlay = document.getElementById('smsLoginOverlay');
+    if (overlay) overlay.classList.remove('open');
+    document.body.classList.remove('sms-auth-locked');
+  };
+
+  // ========================================================================
+  // 4. Permission Enforcement (Sidebar, Header, Views, Reports, Modals)
+  // ========================================================================
+
+  AppProto.syncAuthGateAndPermissions = function ({ initialLoad = false, justLoggedIn = false } = {}) {
+    const user = this.getCurrentUserAccount();
+    if (!user) {
+      this.showLoginOverlay();
+      return;
+    }
+
+    this.hideLoginOverlay();
+    this.updateHeaderUserPillUI(user);
+    this.applySidebarPermissions(user);
+    this.applyHeaderGradeAndClassLock(user);
+
+    // Ensure Homeroom Teacher is strictly on an allowed grade, class, and period
+    if (user.role === 'homeroom_teacher') {
+      const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
+      const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+
+      const targetGrade = allowedGrades.includes(this.activeClass) ? this.activeClass : (allowedGrades[0] || 'grade_7');
+      const targetClass = allowedClasses.includes(this.sectionFilter) ? this.sectionFilter : (allowedClasses[0] || 'ALL');
+
+      this.setActiveClass(targetGrade, true);
+      this.sectionFilter = targetClass;
+      this.populateClassSectionToolbarFilter();
+
+      // Redirect to student_info (or report_homeroom) if current view isn't allowed
+      if (!this.isPeriodAllowedForCurrentUser(this.currentPeriod) || justLoggedIn) {
+        this.switchPeriod('student_info');
+      } else {
+        this.renderNavigation();
+        this.renderCurrentView();
+        this.updateKPIOverview();
+      }
+    } else if (justLoggedIn) {
+      // Admin just logged in -> unlock controls & re-render full options
+      this.restoreAdminControls();
+      this.populateClassSectionToolbarFilter();
+      this.renderNavigation();
+      this.renderCurrentView();
+      this.updateKPIOverview();
+    } else if (!initialLoad) {
+      this.renderNavigation();
+      this.renderCurrentView();
+      this.updateKPIOverview();
+    }
+  };
+
+  AppProto.updateHeaderUserPillUI = function (user) {
+    const pill = document.getElementById('headerUserPill');
+    const nameEl = document.getElementById('headerUserName');
+    const roleEl = document.getElementById('headerUserRoleBadge');
+    const menuManageBtn = document.getElementById('btnMenuManageUsers');
+    const menuInfoEl = document.getElementById('headerUserMenuSummary');
+
+    if (!pill || !user) return;
+    pill.style.display = 'inline-flex';
+
+    const roleMeta = ROLE_DEFS[user.role] || ROLE_DEFS.homeroom_teacher;
+    const allowedClasses = this.getAllowedClassesForCurrentUser();
+    const classBadgeTxt = (user.role === 'homeroom_teacher' && allowedClasses && allowedClasses.length > 0)
+      ? `ថ្នាក់ ${allowedClasses.join(', ')}`
+      : roleMeta.shortLabel;
+
+    if (nameEl) nameEl.textContent = user.displayName || user.username;
+    if (roleEl) {
+      roleEl.textContent = classBadgeTxt;
+      roleEl.style.background = roleMeta.badgeBg;
+      roleEl.style.color = roleMeta.badgeColor;
+      roleEl.style.borderColor = roleMeta.badgeBorder;
+    }
+    if (menuManageBtn) {
+      menuManageBtn.style.display = user.role === 'admin' ? 'flex' : 'none';
+    }
+    if (menuInfoEl) {
+      const scopeDesc = user.role === 'admin'
+        ? 'សិទ្ធិពេញលេញ (គ្រប់មុខងារ និងគ្រប់ថ្នាក់)'
+        : `គ្រូបន្ទុកថ្នាក់ • ប្រើបានតែថ្នាក់ ${allowedClasses && allowedClasses.length ? allowedClasses.join(', ') : '—'}`;
+      menuInfoEl.innerHTML = `
+        <div style="font-weight:700; color:var(--text-primary); font-size:0.88rem;">${escHtml(user.displayName)}</div>
+        <div style="font-size:0.76rem; color:var(--text-muted);">@${escHtml(user.username)} • ${escHtml(scopeDesc)}</div>
+      `;
+    }
+  };
+
+  AppProto.applySidebarPermissions = function (user) {
+    const isAdmin = user && user.role === 'admin';
+    document.body.classList.toggle('role-homeroom-teacher', !isAdmin);
+    document.body.classList.toggle('role-admin', isAdmin);
+
+    const setDisplay = (el, show) => {
+      if (!el) return;
+      el.style.display = show ? '' : 'none';
+    };
+
+    // 1. All sidebar nav items with data-period
+    document.querySelectorAll('.app-sidebar .nav-item[data-period]').forEach(btn => {
+      const p = btn.getAttribute('data-period');
+      const allowed = isAdmin || HOMEROOM_ALLOWED_PERIODS.has(p);
+      const li = btn.closest('li');
+      setDisplay(li || btn, allowed);
+    });
+
+    // 2. Teacher Management group -> Admin only
+    const teacherGroup = document.getElementById('navTeacherGroup');
+    if (teacherGroup) {
+      setDisplay(teacherGroup.closest('.nav-section') || teacherGroup, isAdmin);
+    }
+
+    // 3. Curriculum Setting section -> Admin only
+    const currBtn = document.getElementById('navCurriculumSettingBtn');
+    if (currBtn) {
+      setDisplay(currBtn.closest('.nav-section') || currBtn, isAdmin);
+    }
+
+    // 4. Exam Preparation section -> Admin only
+    const examBtn = document.getElementById('navExamDateConfigBtn');
+    if (examBtn) {
+      setDisplay(examBtn.closest('.nav-section'), isAdmin);
+    }
+
+    // 5. Data & Backup section -> Admin only
+    const backupBtn = document.getElementById('btnOpenBackupModal');
+    if (backupBtn) {
+      setDisplay(backupBtn.closest('.nav-section'), isAdmin);
+    }
+
+    // 6. System Settings section -> Admin only
+    const subjectSettingsBtn = document.getElementById('btnOpenSubjectSettings');
+    if (subjectSettingsBtn) {
+      setDisplay(subjectSettingsBtn.closest('.nav-section'), isAdmin);
+    }
+
+    // 7. Admin User Management sidebar section
+    const userAccountsSec = document.getElementById('navUserAccountsSection');
+    setDisplay(userAccountsSec, isAdmin);
+    this.updateUserAccountsSidebarBadge();
+
+    // 8. Sidebar footer cloud/SQLite config buttons -> Admin only (keep Sync Now visible)
+    const miniRow = document.querySelector('.sms-sidebar-mini-row');
+    setDisplay(miniRow, isAdmin);
+
+    // 9. Global / Bulk toolbar buttons inside Student Info view that cross classes
+    const autoAssignBtn = document.getElementById('btnOpenAutoClassAssignModal');
+    setDisplay(autoAssignBtn, isAdmin);
+    const importStuBtn = document.getElementById('btnOpenImportStudentModal');
+    setDisplay(importStuBtn, isAdmin);
+
+    // 10. Top header Mobile App link & Cloud pill (keep Cloud pill non-clickable to DB modal for non-admin)
+    const headerCloudPill = document.getElementById('headerSupabasePill');
+    if (headerCloudPill) {
+      headerCloudPill.style.pointerEvents = isAdmin ? '' : 'none';
+    }
+  };
+
+  AppProto.restoreAdminControls = function () {
+    const classSel = this.classSelect || document.getElementById('classSelect');
+    if (classSel) {
+      Array.from(classSel.options).forEach(opt => {
+        opt.hidden = false;
+        opt.disabled = false;
+      });
+      classSel.disabled = false;
+      classSel.title = '';
+    }
+    const headerSec = this.headerSectionSelect || document.getElementById('headerSectionSelect');
+    if (headerSec) {
+      headerSec.disabled = false;
+      headerSec.title = '';
+    }
+    if (this.classSectionFilterEl) {
+      this.classSectionFilterEl.disabled = false;
+      this.classSectionFilterEl.title = '';
+    }
+    const repGrade = document.getElementById('reportGradeSelect');
+    if (repGrade) {
+      Array.from(repGrade.options).forEach(opt => {
+        opt.hidden = false;
+        opt.disabled = false;
+      });
+      repGrade.disabled = false;
+    }
+    const repClass = document.getElementById('reportClassSelect');
+    if (repClass) repClass.disabled = false;
+    const repLevel = document.getElementById('reportSchoolLevelSelect');
+    if (repLevel) repLevel.disabled = false;
+    const repProg = document.getElementById('reportProgramSelect');
+    if (repProg) repProg.disabled = false;
+  };
+
+  AppProto.applyHeaderGradeAndClassLock = function (user) {
+    const isHomeroom = user && user.role === 'homeroom_teacher';
+    if (!isHomeroom) {
+      this.restoreAdminControls();
+      return;
+    }
+
+    const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
+    const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+    const lockTitle = `សិទ្ធិគ្រូបន្ទុកថ្នាក់៖ ប្រើបានតែថ្នាក់ ${allowedClasses.join(', ')}`;
+
+    const lockGradeSelect = (sel) => {
+      if (!sel) return;
+      Array.from(sel.options).forEach(opt => {
+        const ok = allowedGrades.includes(opt.value);
+        opt.hidden = !ok;
+        opt.disabled = !ok;
+      });
+      if (allowedGrades.length > 0 && !allowedGrades.includes(sel.value)) {
+        sel.value = allowedGrades[0];
+      }
+      sel.disabled = allowedGrades.length <= 1;
+      sel.title = lockTitle;
+    };
+
+    lockGradeSelect(this.classSelect || document.getElementById('classSelect'));
+    lockGradeSelect(this.voiceScoreGradeSelect || document.getElementById('voiceScoreGradeSelect'));
+    lockGradeSelect(document.getElementById('reportGradeSelect'));
+
+    // Also lock reportSchoolLevelSelect / reportProgramSelect / studyGrouping for homeroom teacher
+    const repLevel = document.getElementById('reportSchoolLevelSelect');
+    if (repLevel) {
+      repLevel.value = 'ALL';
+      repLevel.disabled = true;
+    }
+    const repProg = document.getElementById('reportProgramSelect');
+    if (repProg) {
+      repProg.value = 'ALL';
+      repProg.disabled = true;
+    }
+    const studyGroupClassRadio = document.querySelector('input[name="studyGrouping"][value="class"]');
+    const studyGroupGradeRadio = document.querySelector('input[name="studyGrouping"][value="grade"]');
+    if (studyGroupClassRadio) studyGroupClassRadio.checked = true;
+    if (studyGroupGradeRadio) {
+      studyGroupGradeRadio.checked = false;
+      studyGroupGradeRadio.disabled = true;
+    }
+  };
+
+  // Enforce lock on report filters (called from renderReportsView & populateReportClassSelect)
+  AppProto.enforceHomeroomReportFilters = function () {
+    if (!this.isHomeroomTeacherUser()) {
+      const studyGroupGradeRadio = document.querySelector('input[name="studyGrouping"][value="grade"]');
+      if (studyGroupGradeRadio) studyGroupGradeRadio.disabled = false;
+      return;
+    }
+
+    const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
+    const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+    const gradeSel = document.getElementById('reportGradeSelect');
+    const classSel = document.getElementById('reportClassSelect');
+
+    if (gradeSel) {
+      Array.from(gradeSel.options).forEach(opt => {
+        const ok = allowedGrades.includes(opt.value);
+        opt.hidden = !ok;
+        opt.disabled = !ok;
+      });
+      if (allowedGrades.length > 0 && !allowedGrades.includes(gradeSel.value)) {
+        gradeSel.value = allowedGrades[0];
+      }
+      gradeSel.disabled = allowedGrades.length <= 1;
+    }
+
+    if (classSel) {
+      const selectedGrade = gradeSel ? gradeSel.value : (allowedGrades[0] || '');
+      const matchingAllowed = allowedClasses.filter(c => this.getGradeKeyForClassName(c) === selectedGrade);
+      const finalClasses = matchingAllowed.length > 0 ? matchingAllowed : allowedClasses;
+      const prev = classSel.value;
+      classSel.innerHTML = finalClasses.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+      classSel.value = finalClasses.includes(prev) ? prev : (finalClasses[0] || '');
+      classSel.disabled = finalClasses.length <= 1;
+    }
+
+    const repLevel = document.getElementById('reportSchoolLevelSelect');
+    if (repLevel) { repLevel.value = 'ALL'; repLevel.disabled = true; }
+    const repProg = document.getElementById('reportProgramSelect');
+    if (repProg) { repProg.value = 'ALL'; repProg.disabled = true; }
+
+    const studyGroupClassRadio = document.querySelector('input[name="studyGrouping"][value="class"]');
+    const studyGroupGradeRadio = document.querySelector('input[name="studyGrouping"][value="grade"]');
+    if (studyGroupClassRadio) studyGroupClassRadio.checked = true;
+    if (studyGroupGradeRadio) {
+      studyGroupGradeRadio.checked = false;
+      studyGroupGradeRadio.disabled = true;
+    }
+  };
+
+  // ========================================================================
+  // 5. Admin User & Role Management Modal UI
+  // ========================================================================
+
+  AppProto.updateUserAccountsSidebarBadge = function () {
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const sideBadge = document.getElementById('sidebarUserCount');
+    if (sideBadge) sideBadge.textContent = String(accounts.length);
+  };
+
+  AppProto.renderUserAccountsView = function () {
+    if (!this.isAdminUser()) {
+      this.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
+      this.switchPeriod('student_info');
+      return;
+    }
+    this.populateUserAccountFormSelectors();
+    if (!String((document.getElementById('uaEditId') || {}).value || '').trim()) {
+      this.resetUserAccountForm();
+    }
+    this.renderUserAccountsTable();
+    this.updateUserAccountsSidebarBadge();
+  };
+
+  AppProto.openUserAccountsModal = function () {
+    if (!this.isAdminUser()) {
+      this.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
+      return;
+    }
+    this.switchPeriod('user_accounts');
+  };
+
+  AppProto.populateUserAccountFormSelectors = function () {
+    // 1. Teachers dropdown from Teacher Management module
+    const teacherSel = document.getElementById('uaTeacherSelect');
+    if (teacherSel) {
+      const teachers = (this.teacherManagement && Array.isArray(this.teacherManagement.teachers))
+        ? this.teacherManagement.teachers
+        : [];
+      const sorted = [...teachers].sort((a, b) => String(a.khmerName || '').localeCompare(String(b.khmerName || ''), 'km'));
+      teacherSel.innerHTML = '<option value="">-- មិនភ្ជាប់ / វាយឈ្មោះដោយដៃ --</option>' +
+        sorted.map(t => {
+          const hrs = this.getHomeroomClassesForTeacherId(t.id);
+          const hrHint = hrs.length ? ` (បន្ទុកថ្នាក់ ${hrs.join(', ')})` : '';
+          return `<option value="${escHtml(t.id)}">${escHtml(t.khmerName || t.latinName || t.id)}${escHtml(hrHint)}</option>`;
+        }).join('');
+    }
+
+    // 2. Class checkboxes / chips grid
+    const classGrid = document.getElementById('uaAssignedClassesGrid');
+    if (classGrid) {
+      const allClasses = this.getAllAvailableClassesAcrossSchool();
+      if (allClasses.length === 0) {
+        classGrid.innerHTML = '<span style="font-size:0.8rem; color:#64748b;">មិនទាន់មានថ្នាក់រៀននៅឡើយទេ</span>';
+      } else {
+        classGrid.innerHTML = allClasses.map(cls => `
+          <label class="ua-class-chip">
+            <input type="checkbox" name="uaClassOption" value="${escHtml(cls)}">
+            <span>${escHtml(cls)}</span>
+          </label>
+        `).join('');
+      }
+    }
+  };
+
+  AppProto.updateUserAccountFormRoleFields = function () {
+    const roleSel = document.getElementById('uaRoleSelect');
+    const hrBlock = document.getElementById('uaHomeroomScopeBlock');
+    if (!roleSel || !hrBlock) return;
+    hrBlock.style.display = roleSel.value === 'homeroom_teacher' ? 'block' : 'none';
+  };
+
+  AppProto.onUserFormTeacherSelected = function () {
+    const teacherSel = document.getElementById('uaTeacherSelect');
+    const nameEl = document.getElementById('uaDisplayNameInput');
+    if (!teacherSel) return;
+    const tid = teacherSel.value;
+    if (!tid) return;
+
+    const teachers = (this.teacherManagement && Array.isArray(this.teacherManagement.teachers))
+      ? this.teacherManagement.teachers
+      : [];
+    const t = teachers.find(x => String(x.id) === String(tid));
+    if (t && nameEl) {
+      nameEl.value = t.khmerName || t.latinName || '';
+    }
+
+    // Auto-check classes already assigned to this teacher in ការចាត់តាំងគ្រូបន្ទុកថ្នាក់
+    const hrClasses = this.getHomeroomClassesForTeacherId(tid);
+    if (hrClasses.length > 0) {
+      document.querySelectorAll('input[name="uaClassOption"]').forEach(chk => {
+        chk.checked = hrClasses.some(c => normalizeClassToken(c) === normalizeClassToken(chk.value));
+      });
+    }
+  };
+
+  AppProto.resetUserAccountForm = function () {
+    const editIdEl = document.getElementById('uaEditId');
+    const userEl = document.getElementById('uaUsernameInput');
+    const passEl = document.getElementById('uaPasswordInput');
+    const nameEl = document.getElementById('uaDisplayNameInput');
+    const roleEl = document.getElementById('uaRoleSelect');
+    const teacherEl = document.getElementById('uaTeacherSelect');
+    const activeChk = document.getElementById('uaIsActiveChk');
+    const formTitle = document.getElementById('uaFormTitle');
+    const submitBtn = document.getElementById('btnUaSaveAccount');
+
+    if (editIdEl) editIdEl.value = '';
+    if (userEl) { userEl.value = ''; userEl.disabled = false; }
+    if (passEl) { passEl.value = ''; passEl.placeholder = 'បញ្ចូលពាក្យសម្ងាត់ (យ៉ាងតិច ៤ តួអក្សរ)'; }
+    if (nameEl) nameEl.value = '';
+    if (roleEl) roleEl.value = 'homeroom_teacher';
+    if (teacherEl) teacherEl.value = '';
+    if (activeChk) activeChk.checked = true;
+    document.querySelectorAll('input[name="uaClassOption"]').forEach(chk => { chk.checked = false; });
+
+    if (formTitle) formTitle.innerHTML = '<i class="ri-user-add-line"></i> បង្កើតគណនីអ្នកប្រើប្រាស់ថ្មី';
+    if (submitBtn) submitBtn.innerHTML = '<i class="ri-save-line"></i> រក្សាទុកគណនី';
+    this.updateUserAccountFormRoleFields();
+  };
+
+  AppProto.editUserAccountInForm = function (accountId) {
+    const acc = (this.userAccounts || []).find(u => u.id === accountId);
+    if (!acc) return;
+
+    this.populateUserAccountFormSelectors();
+    const editIdEl = document.getElementById('uaEditId');
+    const userEl = document.getElementById('uaUsernameInput');
+    const passEl = document.getElementById('uaPasswordInput');
+    const nameEl = document.getElementById('uaDisplayNameInput');
+    const roleEl = document.getElementById('uaRoleSelect');
+    const teacherEl = document.getElementById('uaTeacherSelect');
+    const activeChk = document.getElementById('uaIsActiveChk');
+    const formTitle = document.getElementById('uaFormTitle');
+    const submitBtn = document.getElementById('btnUaSaveAccount');
+
+    if (editIdEl) editIdEl.value = acc.id;
+    if (userEl) { userEl.value = acc.username; userEl.disabled = true; }
+    if (passEl) { passEl.value = ''; passEl.placeholder = 'ទុកទទេ ប្រសិនបើមិនប្តូរពាក្យសម្ងាត់'; }
+    if (nameEl) nameEl.value = acc.displayName || '';
+    if (roleEl) roleEl.value = acc.role || 'homeroom_teacher';
+    if (teacherEl) teacherEl.value = acc.teacherId || '';
+    if (activeChk) activeChk.checked = acc.isActive !== false;
+
+    const assigned = Array.isArray(acc.assignedClasses) ? acc.assignedClasses : [];
+    document.querySelectorAll('input[name="uaClassOption"]').forEach(chk => {
+      chk.checked = assigned.some(c => normalizeClassToken(c) === normalizeClassToken(chk.value));
+    });
+
+    if (formTitle) formTitle.innerHTML = `<i class="ri-edit-line"></i> កែប្រែគណនី «${escHtml(acc.username)}»`;
+    if (submitBtn) submitBtn.innerHTML = '<i class="ri-check-line"></i> ធ្វើបច្ចុប្បន្នភាពគណនី';
+    this.updateUserAccountFormRoleFields();
+  };
+
+  AppProto.saveUserAccountFromForm = function () {
+    if (!this.isAdminUser()) return;
+
+    const editId = String((document.getElementById('uaEditId') || {}).value || '').trim();
+    const username = String((document.getElementById('uaUsernameInput') || {}).value || '').trim().toLowerCase();
+    const rawPass = String((document.getElementById('uaPasswordInput') || {}).value || '');
+    const displayName = String((document.getElementById('uaDisplayNameInput') || {}).value || '').trim();
+    const role = String((document.getElementById('uaRoleSelect') || {}).value || 'homeroom_teacher');
+    const teacherId = String((document.getElementById('uaTeacherSelect') || {}).value || '').trim();
+    const isActive = Boolean((document.getElementById('uaIsActiveChk') || {}).checked);
+    const assignedClasses = Array.from(document.querySelectorAll('input[name="uaClassOption"]:checked'))
+      .map(chk => String(chk.value || '').trim())
+      .filter(Boolean);
+
+    if (!username || !/^[a-z0-9._-]{3,32}$/.test(username)) {
+      this.showToast('Username ត្រូវមាន ៣-៣២ តួអក្សរ (អក្សរឡាតាំង លេខ . _ - ដោយគ្មានដកឃ្លា)!', 'error');
+      return;
+    }
+    if (!displayName) {
+      this.showToast('សូមបញ្ចូលឈ្មោះបង្ហាញ (ឧ. គ្រូ សុក្រ)!', 'error');
+      return;
+    }
+    if (!editId && rawPass.length < 4) {
+      this.showToast('សូមបញ្ចូលពាក្យសម្ងាត់យ៉ាងតិច ៤ តួអក្សរ!', 'error');
+      return;
+    }
+    if (editId && rawPass.length > 0 && rawPass.length < 4) {
+      this.showToast('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៤ តួអក្សរ!', 'error');
+      return;
+    }
+
+    let finalClasses = role === 'admin' ? [] : assignedClasses;
+    if (role === 'homeroom_teacher' && finalClasses.length === 0 && teacherId) {
+      finalClasses = this.getHomeroomClassesForTeacherId(teacherId);
+    }
+    if (role === 'homeroom_teacher' && finalClasses.length === 0) {
+      this.showToast('សូមជ្រើសរើសយ៉ាងតិច ១ ថ្នាក់ សម្រាប់គ្រូបន្ទុកថ្នាក់ (ឧ. 7A)!', 'error');
+      return;
+    }
+
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const now = new Date().toISOString();
+
+    if (editId) {
+      const idx = accounts.findIndex(u => u.id === editId);
+      if (idx === -1) return;
+      const target = accounts[idx];
+
+      // Prevent disabling or demoting the last active admin
+      const otherActiveAdmins = accounts.filter(u => u.id !== target.id && u.role === 'admin' && u.isActive !== false);
+      if (target.role === 'admin' && (role !== 'admin' || !isActive) && otherActiveAdmins.length === 0) {
+        this.showToast('មិនអាចដកសិទ្ធិ ឬបិទគណនី Admin ចុងក្រោយបានទេ!', 'error');
+        return;
+      }
+
+      target.displayName = displayName;
+      target.role = role;
+      target.teacherId = role === 'homeroom_teacher' ? teacherId : '';
+      target.assignedClasses = finalClasses;
+      target.isActive = isActive;
+      target.updatedAt = now;
+      if (rawPass.length >= 4) {
+        target.passwordHash = hashUserPassword(target.username, rawPass);
+        target.isDefaultPassword = false;
+      }
+      this.showToast(`បានធ្វើបច្ចុប្បន្នភាពគណនី «${target.displayName}» ជោគជ័យ!`, 'success');
+    } else {
+      if (accounts.some(u => u.username === username)) {
+        this.showToast(`Username «${username}» មានរួចហើយ! សូមប្រើឈ្មោះផ្សេង។`, 'error');
+        return;
+      }
+      accounts.push({
+        id: 'usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        username,
+        passwordHash: hashUserPassword(username, rawPass),
+        displayName,
+        role,
+        teacherId: role === 'homeroom_teacher' ? teacherId : '',
+        assignedClasses: finalClasses,
+        isActive,
+        isDefaultPassword: false,
+        createdAt: now,
+        updatedAt: now
+      });
+      this.showToast(`បានបង្កើតគណនី «${displayName}» (${role === 'admin' ? 'Admin' : 'ថ្នាក់ ' + finalClasses.join(', ')}) ជោគជ័យ!`, 'success');
+    }
+
+    this.userAccounts = this.normalizeUserAccounts(accounts);
+    this.cacheUserAccountsLocally();
+    this.saveState(true);
+    this.renderUserAccountsTable();
+    this.resetUserAccountForm();
+
+    // Update header badge if Admin edited their own display name
+    const cur = this.getCurrentUserAccount();
+    if (cur) this.updateHeaderUserPillUI(cur);
+  };
+
+  AppProto.deleteUserAccountById = function (accountId) {
+    if (!this.isAdminUser()) return;
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const target = accounts.find(u => u.id === accountId);
+    if (!target) return;
+
+    const cur = this.getCurrentUserAccount();
+    if (cur && cur.id === target.id) {
+      this.showToast('មិនអាចលុបគណនីដែលកំពុង Login ផ្ទាល់បានទេ!', 'error');
+      return;
+    }
+    const otherActiveAdmins = accounts.filter(u => u.id !== target.id && u.role === 'admin' && u.isActive !== false);
+    if (target.role === 'admin' && otherActiveAdmins.length === 0) {
+      this.showToast('មិនអាចលុបគណនី Admin ចុងក្រោយបានទេ!', 'error');
+      return;
+    }
+    if (!confirm(`តើអ្នកពិតជាចង់លុបគណនី «${target.displayName} (@${target.username})» មែនទេ?`)) {
+      return;
+    }
+
+    this.userAccounts = this.normalizeUserAccounts(accounts.filter(u => u.id !== accountId));
+    this.cacheUserAccountsLocally();
+    this.saveState(true);
+    this.renderUserAccountsTable();
+    this.showToast(`បានលុបគណនី «${target.username}» រួចរាល់!`, 'info');
+  };
+
+  AppProto.renderUserAccountsTable = function () {
+    const tbody = document.getElementById('userAccountsTableBody');
+    const countBadge = document.getElementById('uaTotalCountBadge');
+    if (!tbody) return;
+
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const cur = this.getCurrentUserAccount();
+    if (countBadge) countBadge.textContent = `${accounts.length} គណនី`;
+    this.updateUserAccountsSidebarBadge();
+
+    tbody.innerHTML = accounts.map(acc => {
+      const roleMeta = ROLE_DEFS[acc.role] || ROLE_DEFS.homeroom_teacher;
+      const isMe = cur && cur.id === acc.id;
+      const resolvedClasses = acc.role === 'admin'
+        ? []
+        : ((acc.assignedClasses && acc.assignedClasses.length > 0)
+          ? acc.assignedClasses
+          : (acc.teacherId ? this.getHomeroomClassesForTeacherId(acc.teacherId) : []));
+
+      const scopeHtml = acc.role === 'admin'
+        ? '<span style="font-size:0.78rem; color:#4f46e5; font-weight:600;">គ្រប់ថ្នាក់ &amp; គ្រប់មុខងារ</span>'
+        : (resolvedClasses.length > 0
+          ? resolvedClasses.map(c => `<span class="ua-scope-pill">${escHtml(c)}</span>`).join(' ')
+          : '<span style="font-size:0.78rem; color:#dc2626;">មិនទាន់កំណត់ថ្នាក់</span>');
+
+      const statusHtml = acc.isActive !== false
+        ? '<span style="color:#15803d; font-weight:700; font-size:0.78rem;">● សកម្ម</span>'
+        : '<span style="color:#dc2626; font-weight:700; font-size:0.78rem;">● បិទ</span>';
+
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:700; color:#0f172a;">${escHtml(acc.displayName)}${isMe ? ' <span style="font-size:0.7rem; background:#dbeafe; color:#1d4ed8; padding:1px 6px; border-radius:999px;">ខ្ញុំ</span>' : ''}</div>
+            <div style="font-size:0.76rem; color:#64748b;">@${escHtml(acc.username)}</div>
+          </td>
+          <td>
+            <span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:0.76rem; font-weight:700; background:${roleMeta.badgeBg}; color:${roleMeta.badgeColor}; border:1px solid ${roleMeta.badgeBorder};">
+              <i class="${roleMeta.icon}"></i> ${escHtml(roleMeta.shortLabel)}
+            </span>
+          </td>
+          <td>${scopeHtml}</td>
+          <td>${statusHtml}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button type="button" class="btn btn-outline btn-sm ua-edit-btn" data-id="${escHtml(acc.id)}" style="padding:3px 8px; font-size:0.76rem;" title="កែប្រែ">
+              <i class="ri-edit-line"></i> កែ
+            </button>
+            ${!isMe ? `<button type="button" class="btn btn-outline btn-sm ua-del-btn" data-id="${escHtml(acc.id)}" style="padding:3px 8px; font-size:0.76rem; color:#dc2626; border-color:#fecaca;" title="លុប">
+              <i class="ri-delete-bin-line"></i>
+            </button>` : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('.ua-edit-btn').forEach(btn => {
+      btn.addEventListener('click', () => this.editUserAccountInForm(btn.getAttribute('data-id')));
+    });
+    tbody.querySelectorAll('.ua-del-btn').forEach(btn => {
+      btn.addEventListener('click', () => this.deleteUserAccountById(btn.getAttribute('data-id')));
+    });
+  };
+
+  AppProto.openChangePasswordModal = function () {
+    const cur = this.getCurrentUserAccount();
+    if (!cur) return;
+    const modal = document.getElementById('changePasswordModal');
+    if (!modal) return;
+    const curEl = document.getElementById('cpCurrentPassword');
+    const newEl = document.getElementById('cpNewPassword');
+    const confEl = document.getElementById('cpConfirmPassword');
+    if (curEl) curEl.value = '';
+    if (newEl) newEl.value = '';
+    if (confEl) confEl.value = '';
+    modal.classList.add('open');
+  };
+
+  AppProto.handleChangeOwnPassword = function () {
+    const cur = this.getCurrentUserAccount();
+    if (!cur) return;
+    const curPw = String((document.getElementById('cpCurrentPassword') || {}).value || '');
+    const newPw = String((document.getElementById('cpNewPassword') || {}).value || '');
+    const confPw = String((document.getElementById('cpConfirmPassword') || {}).value || '');
+
+    if (hashUserPassword(cur.username, curPw) !== cur.passwordHash) {
+      this.showToast('ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ!', 'error');
+      return;
+    }
+    if (newPw.length < 4) {
+      this.showToast('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៤ តួអក្សរ!', 'error');
+      return;
+    }
+    if (newPw !== confPw) {
+      this.showToast('ការបញ្ជាក់ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ!', 'error');
+      return;
+    }
+
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const target = accounts.find(u => u.id === cur.id);
+    if (!target) return;
+    target.passwordHash = hashUserPassword(target.username, newPw);
+    target.isDefaultPassword = false;
+    target.updatedAt = new Date().toISOString();
+
+    this.userAccounts = accounts;
+    this._currentUser = target;
+    this.cacheUserAccountsLocally();
+    this.saveState(true);
+
+    const modal = document.getElementById('changePasswordModal');
+    if (modal) modal.classList.remove('open');
+    this.showToast('បានប្តូរពាក្យសម្ងាត់ថ្មីជោគជ័យ!', 'success');
+  };
+
+})(ScoreManagementApp.prototype);

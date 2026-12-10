@@ -27,7 +27,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261206_1">
+  <link rel="stylesheet" href="css/style.css?v=20261210_1">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_3">
 </head>
@@ -103,6 +103,29 @@
         <button id="themeToggleBtn" class="btn-icon" title="ប្ដូរពន្លឺ / ងងឹត">
           <i class="ri-moon-line"></i>
         </button>
+        <!-- Active User Account Pill & Role Dropdown (SIS Auth) -->
+        <div class="header-user-wrap">
+          <button type="button" id="headerUserPill" class="header-user-pill" style="display: none;"
+            title="ព័ត៌មានគណនី និងការកំណត់សិទ្ធិ">
+            <i class="ri-shield-user-line"></i>
+            <span id="headerUserName" class="header-user-name">Admin</span>
+            <span id="headerUserRoleBadge" class="header-user-role-badge">Admin</span>
+            <i class="ri-arrow-down-s-line"></i>
+          </button>
+          <div id="headerUserDropdown" class="header-user-dropdown">
+            <div id="headerUserMenuSummary" class="header-user-menu-summary"></div>
+            <button type="button" id="btnMenuManageUsers" class="header-user-menu-item">
+              <i class="ri-user-settings-line"></i> <span>គ្រប់គ្រងគណនី និងសិទ្ធិ (Admin)</span>
+            </button>
+            <button type="button" id="btnMenuChangePassword" class="header-user-menu-item">
+              <i class="ri-key-2-line"></i> <span>ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន</span>
+            </button>
+            <div class="header-user-menu-divider"></div>
+            <button type="button" id="btnMenuLogout" class="header-user-menu-item danger">
+              <i class="ri-logout-box-r-line"></i> <span>ចាកចេញ / ប្តូរគណនី</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -341,6 +364,12 @@
           <div class="nav-section">
             <span class="nav-section-title"><i class="ri-settings-4-line"></i> ការកំណត់ប្រព័ន្ធ</span>
             <ul class="nav-menu">
+              <li>
+                <button class="nav-item" id="btnOpenUserAccountsModal" style="color: #4338ca; font-weight: 700;">
+                  <i class="ri-shield-user-line" style="color: #4f46e5;"></i>
+                  <span>គ្រប់គ្រងគណនី និងសិទ្ធិ</span>
+                </button>
+              </li>
               <li>
                 <button class="nav-item" id="btnOpenSubjectSettings">
                   <i class="ri-book-open-line"></i>
@@ -1032,6 +1061,18 @@
                   </div>
                 </div>
 
+                <!-- Custom S5, S6 Opening-of-School-Year Reports Block (របាយការណ៍ S5, S6 នាបវេសនកាល) -->
+                <div id="s5s6ReportOptionsBlock" class="s5s6-options-block"
+                  style="display: none; flex-direction: column; gap: 14px; margin-top: 10px;">
+                  <!-- Dynamic content rendered by js/s5_s6_reports.js -->
+                </div>
+
+                <!-- Custom Teacher Teaching Plan Options Block (ផែនការគ្រូបង្រៀន — គ.ក.អ.ច) -->
+                <div id="teacherPlanOptionsBlock" class="teacher-plan-options-block"
+                  style="display: none; flex-direction: column; gap: 12px; margin-top: 10px;">
+                  <!-- Dynamic content rendered by js/teacher_plan_report.js -->
+                </div>
+
                 <!-- Signature & Seal Settings -->
                 <div class="report-section-head">ចុះហត្ថលេខា និងត្រាកំណត់ទម្រង់</div>
                 <div class="report-sign-block">
@@ -1080,29 +1121,51 @@
                 <div class="sis-toolbar no-print">
                   <div class="sis-tb-group sis-tb-left">
                     <button type="button" class="sis-tb-btn active" id="pdfBtnSidebar" title="បើក/បិទផ្ទាំងខាងឆ្វេង">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <rect x="3" y="4" width="18" height="16" rx="2" />
+                        <line x1="9" y1="4" x2="9" y2="20" />
+                      </svg>
                     </button>
                     <button type="button" class="sis-tb-btn" id="pdfBtnSearch" title="ស្វែងរកក្នុងរបាយការណ៍">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <circle cx="11" cy="11" r="7" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                      </svg>
                     </button>
                     <span class="sis-tb-sep"></span>
                     <button type="button" class="sis-tb-btn" id="pdfBtnPrev" title="ទំព័រមុន">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="18 15 12 9 6 15"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4">
+                        <polyline points="18 15 12 9 6 15" />
+                      </svg>
                     </button>
                     <button type="button" class="sis-tb-btn" id="pdfBtnNext" title="ទំព័របន្ទាប់">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="6 9 12 15 18 9"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4">
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
                     </button>
-                    <input type="number" class="sis-page-input" id="pdfCurrentPageInput" value="1" min="1" max="1" aria-label="លេខទំព័រ">
+                    <input type="number" class="sis-page-input" id="pdfCurrentPageInput" value="1" min="1" max="1"
+                      aria-label="លេខទំព័រ">
                     <span class="sis-page-of">នៃ <span id="pdfTotalPages">1</span></span>
                   </div>
 
                   <div class="sis-tb-group sis-tb-center">
                     <button type="button" class="sis-tb-btn" id="pdfBtnZoomOut" title="បង្រួម">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
                     </button>
                     <span class="sis-tb-sep"></span>
                     <button type="button" class="sis-tb-btn" id="pdfBtnZoomIn" title="ពង្រីក">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
                     </button>
                     <select id="pdfZoomSelect" class="sis-zoom-select" aria-label="កម្រិតពង្រីក">
                       <option value="auto" selected>ពង្រីកស្វ័យប្រវត្តិ</option>
@@ -1119,27 +1182,52 @@
 
                   <div class="sis-tb-group sis-tb-right">
                     <button type="button" class="sis-tb-btn" id="pdfBtnFullscreen" title="បង្ហាញពេញអេក្រង់">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.1">
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
                     </button>
                     <button type="button" class="sis-tb-btn" id="pdfBtnPrint" title="បោះពុម្ព">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <polyline points="6 9 6 2 18 2 18 9" />
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                        <rect x="6" y="14" width="12" height="8" />
+                      </svg>
                     </button>
                     <button type="button" class="sis-tb-btn" id="pdfBtnDownload" title="ទាញយក PDF">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.1">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                      </svg>
                     </button>
                     <button type="button" class="sis-tb-btn" id="pdfBtnClose" title="បិទផ្ទាំងមើលជាមុន">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.3">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
                     </button>
                     <span class="sis-tb-sep"></span>
                     <button type="button" class="sis-tb-btn sis-tb-more" id="pdfBtnTools" title="ឧបករណ៍បន្ថែម">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.4">
+                        <polyline points="13 17 18 12 13 7" />
+                        <polyline points="6 17 11 12 6 7" />
+                      </svg>
                     </button>
                   </div>
                 </div>
 
                 <!-- Floating Find Bar -->
                 <div class="sis-find-bar no-print" id="pdfSisFindBar" style="display: none;">
-                  <input type="text" class="sis-find-input" id="pdfSisFindInput" placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្ថបទ...">
+                  <input type="text" class="sis-find-input" id="pdfSisFindInput"
+                    placeholder="ស្វែងរកឈ្មោះសិស្ស ឬអត្ថបទ...">
                   <button type="button" class="sis-tb-btn" id="pdfSisFindPrev" title="លទ្ធផលមុន">▲</button>
                   <button type="button" class="sis-tb-btn" id="pdfSisFindNext" title="លទ្ធផលបន្ទាប់">▼</button>
                   <span class="sis-find-count" id="pdfSisFindCount"></span>
@@ -1151,8 +1239,10 @@
                   <button type="button" class="sis-menu-item" data-sis-action="first">ទៅកាន់ទំព័រដំបូង</button>
                   <button type="button" class="sis-menu-item" data-sis-action="last">ទៅកាន់ទំព័រចុងក្រោយ</button>
                   <div class="sis-menu-sep"></div>
-                  <button type="button" class="sis-menu-item" data-sis-action="rotate-cw">បង្វិលស្របទ្រនិចនាឡិកា</button>
-                  <button type="button" class="sis-menu-item" data-sis-action="rotate-ccw">បង្វិលច្រាសទ្រនិចនាឡិកា</button>
+                  <button type="button" class="sis-menu-item"
+                    data-sis-action="rotate-cw">បង្វិលស្របទ្រនិចនាឡិកា</button>
+                  <button type="button" class="sis-menu-item"
+                    data-sis-action="rotate-ccw">បង្វិលច្រាសទ្រនិចនាឡិកា</button>
                   <div class="sis-menu-sep"></div>
                   <button type="button" class="sis-menu-item active" data-sis-tool="text">ឧបករណ៍ជ្រើសអត្ថបទ</button>
                   <button type="button" class="sis-menu-item" data-sis-tool="hand">ឧបករណ៍ដៃ</button>
@@ -1173,13 +1263,30 @@
                   <aside class="sis-sidebar no-print" id="pdfSisSidebar">
                     <div class="sis-sidebar-hdr">
                       <button type="button" class="sis-side-tab active" data-sis-tab="thumbs" title="រូបភាពតូចទំព័រ">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                          <rect x="3" y="3" width="8" height="8" rx="1" />
+                          <rect x="13" y="3" width="8" height="8" rx="1" />
+                          <rect x="3" y="13" width="8" height="8" rx="1" />
+                          <rect x="13" y="13" width="8" height="8" rx="1" />
+                        </svg>
                       </button>
                       <button type="button" class="sis-side-tab" data-sis-tab="outline" title="មាតិកាថ្នាក់ / ទំព័រ">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.2">
+                          <line x1="8" y1="6" x2="21" y2="6" />
+                          <line x1="8" y1="12" x2="21" y2="12" />
+                          <line x1="8" y1="18" x2="21" y2="18" />
+                          <circle cx="4" cy="6" r="1.2" fill="currentColor" />
+                          <circle cx="4" cy="12" r="1.2" fill="currentColor" />
+                          <circle cx="4" cy="18" r="1.2" fill="currentColor" />
+                        </svg>
                       </button>
                       <button type="button" class="sis-side-tab" data-sis-tab="info" title="ព័ត៌មានសង្ខេបឯកសារ">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2.1">
+                          <path
+                            d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                        </svg>
                       </button>
                     </div>
                     <div class="sis-sidebar-body" id="pdfSisSidebarBody"></div>
@@ -1382,6 +1489,79 @@
 
         <!-- VIEW 4: Exam Arrangement Panel (រៀបចំការប្រឡង) -->
         <section class="view-panel" id="examPrepPanel" style="display: none;">
+          <!-- Monthly Exam Period Selector & Saved Archive Bar (រក្សាទុកបញ្ជីឈ្មោះសិស្សប្រឡងតាមខែ) -->
+          <div id="examPrepPeriodBar"
+            style="background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 0.85rem 1.15rem; margin-bottom: 1rem; box-shadow: 0 2px 10px rgba(37, 99, 235, 0.06);">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;">
+              <div style="display: flex; align-items: center; gap: 0.55rem;">
+                <div
+                  style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                  <i class="ri-calendar-check-line" style="font-size: 1.15rem;"></i>
+                </div>
+                <label for="examPrepPeriodSelect"
+                  style="font-size: 0.88rem; font-weight: 800; color: #1e3a8a; white-space: nowrap;">ខែ/ឆមាសប្រឡង៖</label>
+                <select id="examPrepPeriodSelect"
+                  style="height: 38px; min-width: 240px; border: 2px solid #3b82f6; border-radius: 9px; padding: 0 0.75rem; font-size: 0.88rem; font-weight: 700; color: #1e3a8a; background: #fff; cursor: pointer; outline: none;">
+                  <optgroup label="ការប្រឡងដើមឆ្នាំ">
+                    <option value="test_early">🌱 តេស្តដើមឆ្នាំ</option>
+                  </optgroup>
+                  <optgroup label="ការប្រឡងប្រចាំខែ">
+                    <option value="m01">📅 ប្រឡងខែមករា</option>
+                    <option value="m02">📅 ប្រឡងខែកុម្ភៈ</option>
+                    <option value="m03">📅 ប្រឡងខែមីនា</option>
+                    <option value="m04">📅 ប្រឡងខែមេសា</option>
+                    <option value="m05">📅 ប្រឡងខែឧសភា</option>
+                    <option value="m06">📅 ប្រឡងខែមិថុនា</option>
+                    <option value="m07">📅 ប្រឡងខែកក្កដា</option>
+                    <option value="m08">📅 ប្រឡងខែសីហា</option>
+                    <option value="m09">📅 ប្រឡងខែកញ្ញា</option>
+                    <option value="m10">📅 ប្រឡងខែតុលា</option>
+                    <option value="m11">📅 ប្រឡងខែវិច្ឆិកា</option>
+                    <option value="m12">📅 ប្រឡងខែធ្នូ</option>
+                  </optgroup>
+                  <optgroup label="ការប្រឡងឆមាស">
+                    <option value="sem1_exam">📘 ប្រឡងឆមាសទី១</option>
+                    <option value="sem2_exam">📗 ប្រឡងឆមាសទី២</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div id="examPrepPeriodDateBadge"
+                style="display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0.35rem 0.75rem; font-size: 0.82rem; font-weight: 600; color: #334155;">
+                <i class="ri-calendar-event-line" style="color: #2563eb;"></i>
+                <span>កាលបរិច្ឆេទ៖ មិនទាន់កំណត់</span>
+              </div>
+
+              <div style="display: flex; align-items: center; gap: 0.5rem; margin-left: auto; flex-wrap: wrap;">
+                <button type="button" id="btnExamPrepSetActivePeriod"
+                  style="height: 36px; padding: 0 0.85rem; background: #ecfdf5; color: #047857; border: 1.5px solid #6ee7b7; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;"
+                  title="កំណត់ខែប្រឡងនេះជាខែ Active សម្រាប់ការបញ្ចូលពិន្ទុ និងកម្មវិធីទូរស័ព្ទ">
+                  <i class="ri-checkbox-circle-line"></i>
+                  <span id="btnExamPrepSetActiveText">កំណត់ជាខែ Active</span>
+                </button>
+                <button type="button" id="btnCopyExamListFromMonth"
+                  style="height: 36px; padding: 0 0.85rem; background: #fff; color: #4f46e5; border: 1.5px solid #c7d2fe; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;"
+                  title="ចម្លងបញ្ជីឈ្មោះសិស្សប្រឡងពីខែដែលបានរក្សាទុកមកខែបច្ចុប្បន្ន">
+                  <i class="ri-file-copy-2-line"></i> ចម្លងពីខែផ្សេង
+                </button>
+                <button type="button" id="btnOpenExamDateConfigFromPrep"
+                  style="height: 36px; padding: 0 0.85rem; background: #fff; color: #0369a1; border: 1.5px solid #bae6fd; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;"
+                  title="ទៅកាន់ផ្ទាំងកំណត់កាលបរិច្ឆេទប្រឡង">
+                  <i class="ri-calendar-2-line"></i> កំណត់កាលបរិច្ឆេទ
+                </button>
+              </div>
+            </div>
+
+            <!-- Saved Monthly Exam Lists Archive Strip -->
+            <div id="examSavedPeriodsStrip"
+              style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.65rem; padding-top: 0.6rem; border-top: 1px dashed #bfdbfe;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-right: 0.2rem;">
+                <i class="ri-archive-drawer-line" style="color: #2563eb;"></i> បញ្ជីតាមខែដែលបានរក្សាទុក៖
+              </span>
+              <span style="font-size: 0.78rem; color: #64748b;">មិនទាន់មានបញ្ជីរក្សាទុកទេ</span>
+            </div>
+          </div>
+
           <!-- Top Tabs Navigation matching uploaded screenshot -->
           <div class="exam-tab-bar">
             <button type="button" class="exam-tab-btn active" id="tabExamListBtn" data-tab="examList">
@@ -1458,6 +1638,11 @@
                       <i class="ri-refresh-line"></i>
                     </button>
                   </div>
+                </div>
+
+                <!-- Per-Month Saved/Preview Status Banner -->
+                <div id="examListPeriodStatusBanner"
+                  style="display: none; margin: 0.65rem 0 0.75rem; padding: 0.6rem 0.9rem; border-radius: 10px; font-size: 0.84rem; font-weight: 600; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;">
                 </div>
 
                 <!-- Table matching the screenshot -->
@@ -6029,6 +6214,180 @@
     <!-- Master class sheet dynamically built for printing -->
   </div>
 
+  <!-- SIS Login Gate Overlay -->
+  <div id="smsLoginOverlay" class="sms-login-overlay" role="dialog" aria-modal="true" aria-labelledby="smsLoginTitle">
+    <div class="sms-login-card">
+      <div class="sms-login-brand">
+        <div class="sms-login-logo"><i class="ri-graduation-cap-fill"></i></div>
+        <h2 id="smsLoginTitle">ចូលប្រើប្រព័ន្ធគ្រប់គ្រងសិស្ស (SMS)</h2>
+        <p>សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងពាក្យសម្ងាត់ដែល Admin បានផ្តល់ជូន</p>
+      </div>
+
+      <div id="smsLoginDefaultHint" class="sms-login-hint" style="display: none;">
+        <i class="ri-information-line"></i>
+        <span>គណនី Admin ដំបូង៖ Username <strong>admin</strong> / Password <strong>admin123</strong>
+          (សូមប្តូរពាក្យសម្ងាត់ក្រោយចូលប្រព័ន្ធ)</span>
+      </div>
+
+      <div id="smsLoginError" class="sms-login-error" style="display: none;"></div>
+
+      <form id="smsLoginForm" class="sms-login-form" autocomplete="on">
+        <div class="sms-login-field">
+          <label for="smsLoginUsername"><i class="ri-user-line"></i> ឈ្មោះអ្នកប្រើប្រាស់ (Username)</label>
+          <input type="text" id="smsLoginUsername" name="username" placeholder="ឧ. admin ឬ sok" required
+            autocomplete="username">
+        </div>
+        <div class="sms-login-field">
+          <label for="smsLoginPassword"><i class="ri-lock-password-line"></i> ពាក្យសម្ងាត់ (Password)</label>
+          <div class="sms-login-pw-wrap">
+            <input type="password" id="smsLoginPassword" name="password" placeholder="បញ្ចូលពាក្យសម្ងាត់" required
+              autocomplete="current-password">
+            <button type="button" id="btnToggleLoginPassword" class="sms-login-pw-toggle"
+              title="បង្ហាញ / លាក់ពាក្យសម្ងាត់">
+              <i class="ri-eye-line"></i>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary sms-login-submit">
+          <i class="ri-login-box-line"></i> ចូលប្រព័ន្ធ (Login)
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin User Accounts & Permissions Modal (SIS Role Management) -->
+  <div class="modal-overlay" id="userAccountsModal">
+    <div class="modal-card ua-modal-card">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:0.6rem;">
+          <h3 style="margin:0; display:flex; align-items:center; gap:0.45rem;">
+            <i class="ri-shield-user-line" style="color:#4f46e5;"></i> គ្រប់គ្រងគណនី និងកំណត់សិទ្ធិអ្នកប្រើប្រាស់ (SIS)
+          </h3>
+          <span id="uaTotalCountBadge" class="student-count-badge" style="background:#eef2ff; color:#4338ca;">0
+            គណនី</span>
+        </div>
+        <button type="button" class="btn-icon" id="btnCloseUserAccountsModal" title="បិទ">
+          <i class="ri-close-line"></i>
+        </button>
+      </div>
+      <div class="modal-body ua-modal-body">
+        <!-- Left: Add / Edit Account Form -->
+        <form id="userAccountForm" class="ua-form-panel">
+          <input type="hidden" id="uaEditId" value="">
+          <h4 id="uaFormTitle" class="ua-form-title"><i class="ri-user-add-line"></i> បង្កើតគណនីអ្នកប្រើប្រាស់ថ្មី</h4>
+
+          <div class="ua-field">
+            <label for="uaRoleSelect">តួនាទី និងកម្រិតសិទ្ធិ (Role)</label>
+            <select id="uaRoleSelect" class="form-input">
+              <option value="homeroom_teacher" selected>គ្រូបន្ទុកថ្នាក់ (ប្រើបានតែថ្នាក់របស់គាត់)</option>
+              <option value="admin">អ្នកគ្រប់គ្រងប្រព័ន្ធ - Admin (សិទ្ធិពេញលេញ)</option>
+            </select>
+          </div>
+
+          <!-- Homeroom Scope Block (Teacher Link + Class Selection) -->
+          <div id="uaHomeroomScopeBlock" class="ua-homeroom-scope">
+            <div class="ua-field">
+              <label for="uaTeacherSelect">ភ្ជាប់ឈ្មោះគ្រូពីបញ្ជីគ្រូ (ទាញថ្នាក់បន្ទុកស្វ័យប្រវត្តិ)</label>
+              <select id="uaTeacherSelect" class="form-input">
+                <option value="">-- មិនភ្ជាប់ / វាយឈ្មោះដោយដៃ --</option>
+              </select>
+            </div>
+            <div class="ua-field">
+              <label>ជ្រើសរើសថ្នាក់ដែលអនុញ្ញាតឲ្យប្រើប្រាស់ (ឧ. 7A) <span style="color:#dc2626;">*</span></label>
+              <div id="uaAssignedClassesGrid" class="ua-classes-grid"></div>
+              <div class="ua-hint">គ្រូបន្ទុកថ្នាក់អាចប្រើបានតែ៖ ព័ត៌មានសិស្ស, បញ្ចូលពិន្ទុ, របាយការណ៍គ្រូបន្ទុកថ្នាក់
+                និងរបាយការណ៍សិស្ស/សិក្សា ក្នុងថ្នាក់ដែលបានជ្រើសប៉ុណ្ណោះ។</div>
+            </div>
+          </div>
+
+          <div class="ua-field">
+            <label for="uaDisplayNameInput">ឈ្មោះបង្ហាញ (ឧ. គ្រូ សុក្រ) <span style="color:#dc2626;">*</span></label>
+            <input type="text" id="uaDisplayNameInput" class="form-input" placeholder="ឧ. គ្រូ សុក្រ" required>
+          </div>
+
+          <div class="ua-field-row">
+            <div class="ua-field">
+              <label for="uaUsernameInput">Username (សម្រាប់ Login) <span style="color:#dc2626;">*</span></label>
+              <input type="text" id="uaUsernameInput" class="form-input" placeholder="ឧ. sok ឬ sok_7a" required
+                autocomplete="off">
+            </div>
+            <div class="ua-field">
+              <label for="uaPasswordInput">ពាក្យសម្ងាត់ (Password)</label>
+              <input type="password" id="uaPasswordInput" class="form-input" placeholder="យ៉ាងតិច ៤ តួអក្សរ"
+                autocomplete="new-password">
+            </div>
+          </div>
+
+          <label class="ua-active-toggle">
+            <input type="checkbox" id="uaIsActiveChk" checked>
+            <span>បើកដំណើរការគណនីនេះ (អាច Login ចូលប្រព័ន្ធបាន)</span>
+          </label>
+
+          <div class="ua-form-actions">
+            <button type="button" id="btnUaResetForm" class="btn btn-outline btn-sm">សម្អាត / បង្កើតថ្មី</button>
+            <button type="submit" id="btnUaSaveAccount" class="btn btn-primary btn-sm">
+              <i class="ri-save-line"></i> រក្សាទុកគណនី
+            </button>
+          </div>
+        </form>
+
+        <!-- Right: Existing User Accounts List -->
+        <div class="ua-list-panel">
+          <div class="ua-list-header">
+            <i class="ri-group-line"></i> បញ្ជីគណនីអ្នកប្រើប្រាស់ក្នុងប្រព័ន្ធ
+          </div>
+          <div class="ua-table-wrap">
+            <table class="ua-table">
+              <thead>
+                <tr>
+                  <th>អ្នកប្រើប្រាស់</th>
+                  <th>តួនាទី</th>
+                  <th>សិទ្ធិ / ថ្នាក់</th>
+                  <th>ស្ថានភាព</th>
+                  <th style="text-align:right;">សកម្មភាព</th>
+                </tr>
+              </thead>
+              <tbody id="userAccountsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Own Password Modal -->
+  <div class="modal-overlay" id="changePasswordModal">
+    <div class="modal-card" style="max-width: 430px;">
+      <div class="modal-header">
+        <h3 style="margin:0; display:flex; align-items:center; gap:0.45rem;">
+          <i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន
+        </h3>
+        <button type="button" class="btn-icon" id="btnCloseChangePasswordModal" title="បិទ">
+          <i class="ri-close-line"></i>
+        </button>
+      </div>
+      <form id="changePasswordForm" class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="ua-field">
+          <label for="cpCurrentPassword">ពាក្យសម្ងាត់បច្ចុប្បន្ន</label>
+          <input type="password" id="cpCurrentPassword" class="form-input" required autocomplete="current-password">
+        </div>
+        <div class="ua-field">
+          <label for="cpNewPassword">ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៤ តួអក្សរ)</label>
+          <input type="password" id="cpNewPassword" class="form-input" required autocomplete="new-password">
+        </div>
+        <div class="ua-field">
+          <label for="cpConfirmPassword">បញ្ជាក់ពាក្យសម្ងាត់ថ្មីម្តងទៀត</label>
+          <input type="password" id="cpConfirmPassword" class="form-input" required autocomplete="new-password">
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="button" id="btnCancelChangePassword" class="btn btn-outline btn-sm">បោះបង់</button>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="ri-check-line"></i>
+            រក្សាទុកពាក្យសម្ងាត់ថ្មី</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Notification Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -6039,10 +6398,18 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261206_1"></script>
+  <script src="js/app.js?v=20261210_6"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
+
+  <script src="js/teacher_plan_report.js?v=20261210_6"></script>
+
+  <!-- MoEYS S5 & S6 Reports Module (របាយការណ៍ S5, S6 នាបវេសនកាល) -->
+  <script src="js/s5_s6_reports.js?v=20261207_1"></script>
+
+  <!-- SIS Authentication & Role-Based Access Control Module -->
+  <script src="js/auth_rbac.js?v=20261210_1"></script>
 </body>
 
 </html>

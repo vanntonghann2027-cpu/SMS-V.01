@@ -45,6 +45,37 @@ KHMER_SPEECH_PHRASES = [
 
 _AI_STT_CONFIG_CACHE = None
 _LOCAL_WHISPER_MODEL = None
+_DATA_FILE_LOCK = threading.Lock()
+
+
+def _atomic_write_bytes(target_path, data_bytes):
+    """Write bytes atomically with fsync so data survives sudden crashes/restarts and Windows/iCloud locks."""
+    tmp_file = f"{target_path}.{uuid.uuid4().hex}.tmp"
+    try:
+        with open(tmp_file, 'wb') as f:
+            f.write(data_bytes)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except OSError:
+                pass
+        last_err = None
+        for attempt in range(6):
+            try:
+                os.replace(tmp_file, target_path)
+                last_err = None
+                break
+            except PermissionError as e:
+                last_err = e
+                time.sleep(0.05 * (attempt + 1))
+        if last_err is not None:
+            raise last_err
+    finally:
+        if os.path.exists(tmp_file):
+            try:
+                os.remove(tmp_file)
+            except OSError:
+                pass
 
 def load_ai_stt_config():
     global _AI_STT_CONFIG_CACHE
@@ -56,7 +87,8 @@ def load_ai_stt_config():
         "whisperModel": "whisper-large-v3",
         "openaiApiKey": os.environ.get("OPENAI_API_KEY", ""),
         "groqApiKey": os.environ.get("GROQ_API_KEY", ""),
-        "googleApiKey": os.environ.get("GOOGLE_SPEECH_API_KEY", "")
+        "googleApiKey": os.environ.get("GOOGLE_SPEECH_API_KEY", ""),
+        "geminiApiKey": os.environ.get("GEMINI_API_KEY", "")
     }
     if os.path.exists(AI_STT_CONFIG_FILE):
         try:
@@ -541,7 +573,11 @@ def export_to_sqlite(data_dict, db_path):
             province_code TEXT,
             district_code TEXT,
             commune_code TEXT,
-            village_code TEXT
+            village_code TEXT,
+            pob_province_code TEXT,
+            pob_district_code TEXT,
+            pob_commune_code TEXT,
+            pob_village_code TEXT
         );
         CREATE TABLE IF NOT EXISTS subjects (
             code TEXT PRIMARY KEY,
@@ -715,6 +751,17 @@ def export_to_sqlite(data_dict, db_path):
             status TEXT,
             PRIMARY KEY (record_key, teacher_id, day)
         );
+        CREATE TABLE IF NOT EXISTS user_accounts (
+            id TEXT PRIMARY KEY,
+            username TEXT UNIQUE,
+            password_hash TEXT,
+            display_name TEXT,
+            role TEXT,
+            teacher_id TEXT,
+            assigned_classes_json TEXT,
+            is_active INTEGER,
+            updated_at TEXT
+        );
         CREATE TABLE IF NOT EXISTS app_state (
             key TEXT PRIMARY KEY,
             value TEXT
@@ -737,12 +784,19 @@ def export_to_sqlite(data_dict, db_path):
             str(s.get('provinceCode', '')),
             str(s.get('districtCode', '')),
             str(s.get('communeCode', '')),
-            str(s.get('villageCode', ''))
+            str(s.get('villageCode', '')),
+            str(s.get('pobProvinceCode', '')),
+            str(s.get('pobDistrictCode', '')),
+            str(s.get('pobCommuneCode', '')),
+            str(s.get('pobVillageCode', ''))
         )
         for s in students if s and s.get('id')
     ]
     if stu_rows:
-        c.executemany('INSERT OR REPLACE INTO students VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', stu_rows)
+        c.executemany(
+            'INSERT OR REPLACE INTO students (id, khmer_name, latin_name, gender, dob, class, class_type, phone, guardian, address, province_code, district_code, commune_code, village_code, pob_province_code, pob_district_code, pob_commune_code, pob_village_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            stu_rows
+        )
 
     subjects = data_dict.get('subjects', [])
     sub_rows = [
@@ -1104,12 +1158,33 @@ def export_to_sqlite(data_dict, db_path):
     if ta_rows:
         c.executemany('INSERT OR REPLACE INTO teacher_attendance VALUES (?,?,?,?)', ta_rows)
 
+    ua_list = data_dict.get('userAccounts') if isinstance(data_dict.get('userAccounts'), list) else []
+    c.execute('DELETE FROM user_accounts')
+    ua_rows = []
+    for ua in ua_list:
+        if not isinstance(ua, dict) or not ua.get('username'):
+            continue
+        ua_rows.append((
+            str(ua.get('id', '')),
+            str(ua.get('username', '')).strip().lower(),
+            str(ua.get('passwordHash', '')),
+            str(ua.get('displayName', '')),
+            str(ua.get('role', 'homeroom_teacher')),
+            str(ua.get('teacherId', '')),
+            json.dumps(ua.get('assignedClasses', []), ensure_ascii=False),
+            1 if ua.get('isActive', True) else 0,
+            str(ua.get('updatedAt', '')),
+        ))
+    if ua_rows:
+        c.executemany('INSERT OR REPLACE INTO user_accounts VALUES (?,?,?,?,?,?,?,?,?)', ua_rows)
+
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('full_state', json.dumps(data_dict, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('room_subject_secrets', json.dumps(rss, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('class_mgmt_committees', json.dumps(mgmt_map if isinstance(mgmt_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_study_plans', json.dumps(sp_map if isinstance(sp_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('teacher_management', json.dumps(tm_map, ensure_ascii=False)))
+    c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('user_accounts', json.dumps(ua_list, ensure_ascii=False)))
     conn.commit()
     conn.close()
 
@@ -1230,34 +1305,35 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 body = self.rfile.read(length)
                 payload = json.loads(body.decode('utf-8'))
                 updated_count = 0
-                if os.path.exists(DATA_FILE):
-                    with open(DATA_FILE, 'r', encoding='utf-8') as f:
-                        curr_data = json.load(f)
-                    if 'scores' not in curr_data or not isinstance(curr_data['scores'], dict):
-                        curr_data['scores'] = {}
+                with _DATA_FILE_LOCK:
+                    if os.path.exists(DATA_FILE):
+                        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                            curr_data = json.load(f)
+                        if 'scores' not in curr_data or not isinstance(curr_data['scores'], dict):
+                            curr_data['scores'] = {}
 
-                    scores_list = payload.get('scores', [])
-                    p_key = payload.get('periodKey')
-                    sub_code = payload.get('subjectCode')
+                        scores_list = payload.get('scores', [])
+                        p_key = payload.get('periodKey')
+                        sub_code = payload.get('subjectCode')
 
-                    for item in scores_list:
-                        s_id = str(item.get('student_id') or item.get('studentId') or '')
-                        score_val = item.get('score')
-                        item_sub = item.get('subject_code') or item.get('subjectCode') or sub_code
-                        item_p = item.get('period_key') or item.get('periodKey') or p_key
-                        if not s_id or not item_p or not item_sub or score_val is None:
-                            continue
-                        if s_id not in curr_data['scores']:
-                            curr_data['scores'][s_id] = {}
-                        if item_p not in curr_data['scores'][s_id]:
-                            curr_data['scores'][s_id][item_p] = {}
-                        curr_data['scores'][s_id][item_p][item_sub] = score_val
-                        updated_count += 1
+                        for item in scores_list:
+                            s_id = str(item.get('student_id') or item.get('studentId') or '')
+                            score_val = item.get('score')
+                            item_sub = item.get('subject_code') or item.get('subjectCode') or sub_code
+                            item_p = item.get('period_key') or item.get('periodKey') or p_key
+                            if not s_id or not item_p or not item_sub or score_val is None:
+                                continue
+                            if s_id not in curr_data['scores']:
+                                curr_data['scores'][s_id] = {}
+                            if item_p not in curr_data['scores'][s_id]:
+                                curr_data['scores'][s_id][item_p] = {}
+                            curr_data['scores'][s_id][item_p][item_sub] = score_val
+                            updated_count += 1
 
-                    tmp_file = DATA_FILE + '.tmp'
-                    with open(tmp_file, 'w', encoding='utf-8') as f:
-                        json.dump(curr_data, f, ensure_ascii=False, indent=2)
-                    os.replace(tmp_file, DATA_FILE)
+                        _atomic_write_bytes(
+                            DATA_FILE,
+                            json.dumps(curr_data, ensure_ascii=False, indent=2).encode('utf-8')
+                        )
                 self.end_cors_headers(200)
                 self.wfile.write(json.dumps({"status": "ok", "updatedCount": updated_count}).encode('utf-8'))
             except Exception as e:
@@ -1292,8 +1368,10 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         pass
 
                 # Protect restored original roomSubjectSecrets against stale unrefreshed browser tabs
+                force_backup = False
                 restored_secrets_path = os.path.join(BACKUP_DIR, 'sms_restored_original_secrets.json')
                 if isinstance(parsed_json, dict):
+                    force_backup = bool(parsed_json.pop('_forceBackup', False))
                     if parsed_json.pop('_explicitSecretMatrixSave', False):
                         if parsed_json.get('roomSubjectSecrets'):
                             with open(restored_secrets_path, 'w', encoding='utf-8') as rf:
@@ -1317,23 +1395,19 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             parsed_json['examSubjectOrders'][gk] = list(g10_order)
                     body = json.dumps(parsed_json, ensure_ascii=False).encode('utf-8')
 
-                # Write atomically to data/sms_data.json
-                tmp_file = DATA_FILE + '.tmp'
-                with open(tmp_file, 'wb') as f:
-                    f.write(body)
-                os.replace(tmp_file, DATA_FILE)
+                # Write atomically with thread lock + fsync to data/sms_data.json
+                with _DATA_FILE_LOCK:
+                    _atomic_write_bytes(DATA_FILE, body)
 
                 # Periodic automatic disk backup (throttled to at most once every 90s to keep score entry instant)
                 now_ts = time.time()
-                force_backup = isinstance(parsed_json, dict) and bool(parsed_json.pop('_forceBackup', False))
                 last_backup_ts = getattr(ProxyHTTPRequestHandler, '_last_auto_backup_ts', 0.0)
                 if isinstance(parsed_json, dict) and (parsed_json.get('students') or parsed_json.get('classMgmtCommittees') or parsed_json.get('studentStudyPlans')) and (force_backup or (now_ts - last_backup_ts >= 90.0)):
                     ProxyHTTPRequestHandler._last_auto_backup_ts = now_ts
                     ts = time.strftime('%Y%m%d_%H%M%S')
                     backup_file = os.path.join(BACKUP_DIR, f"backup_{ts}.json")
                     if not os.path.exists(backup_file):
-                        with open(backup_file, 'wb') as f:
-                            f.write(body)
+                        _atomic_write_bytes(backup_file, body)
                         backups = sorted([os.path.join(BACKUP_DIR, f) for f in os.listdir(BACKUP_DIR) if f.startswith('backup_')])
                         if len(backups) > 25:
                             for old_b in backups[:-25]:
@@ -1475,10 +1549,108 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     "whisperModel": cfg.get("whisperModel", "whisper-large-v3"),
                     "hasGroqKey": bool(cfg.get("groqApiKey")),
                     "hasOpenaiKey": bool(cfg.get("openaiApiKey")),
-                    "hasGoogleKey": bool(cfg.get("googleApiKey"))
+                    "hasGoogleKey": bool(cfg.get("googleApiKey")),
+                    "hasGeminiKey": bool(cfg.get("geminiApiKey"))
                 }).encode('utf-8'))
             except Exception as e:
                 self.send_error(500, f"AI STT config error: {e}")
+            return
+
+        if parsed.path == '/api/ai-teacher-plan':
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                body = self.rfile.read(length) if length > 0 else b'{}'
+                payload = json.loads(body.decode('utf-8'))
+                cfg = load_ai_stt_config()
+                api_key = (payload.get('geminiApiKey') or cfg.get('geminiApiKey') or os.environ.get('GEMINI_API_KEY', '')).strip()
+                if not api_key:
+                    self.end_cors_headers(200)
+                    self.wfile.write(json.dumps({
+                        "status": "fallback",
+                        "reason": "no_gemini_api_key"
+                    }).encode('utf-8'))
+                    return
+
+                clean_input = {
+                    "teacherName": payload.get("teacherName", ""),
+                    "academicYear": payload.get("academicYear", "2026-2027"),
+                    "strategy": payload.get("strategy", "smart_balanced"),
+                    "horizon": payload.get("horizon", "12_months"),
+                    "fullTrajectoryLen": payload.get("fullTrajectoryLen", 12),
+                    "activeMonths": payload.get("activeMonths", []),
+                    "classes": payload.get("classes", [])
+                }
+
+                prompt_text = (
+                    "You are an expert Cambodian MoEYS GEIP Pedagogical Planner.\n"
+                    "Generate realistic monthly planned student mention counts ('គ្រោង') for each class across the requested activeMonths.\n"
+                    "STRICT MATHEMATICAL RULES FOR EVERY CLASS AND EVERY MONTH:\n"
+                    "1. Each month must have non-negative integer counts for keys A, B, C, D, E, F.\n"
+                    "2. A + B + C + D + E + F MUST EQUAL totalStudents EXACTLY.\n"
+                    "3. Progression from baseline (early) to end-of-year target must be smooth, monotonic, and realistic for Cambodia "
+                    "(April 'apr' has Khmer New Year so progress is slightly lighter; F decreases steadily toward target F; ABC increases steadily toward target ABC).\n"
+                    "4. Never plan for ABC to decrease below baseline ABC.\n"
+                    "5. Follow the requested strategy: 'smart_balanced' (steady calendar-weighted), 'early_boost' (faster F/E reduction in Q1-Q2), "
+                    "'s_curve' (gentle start, steeper mid-year gains), or 'adaptive' (continue smoothly from latest monthlyActuals if provided).\n"
+                    "6. If activeMonths covers the full trajectory length, the final month should match the target distribution (or better if baseline already exceeded target).\n"
+                    "7. Return ONLY valid JSON with exact structure:\n"
+                    "{\"classes\":[{\"blockKey\":\"...\",\"aiSummary\":\"short Khmer 1-line summary\",\"months\":{\"dec\":{\"A\":0,\"B\":0,\"C\":0,\"D\":0,\"E\":0,\"F\":0}}}],\"teacherNote\":\"1 concise Khmer pedagogical recommendation sentence\"}\n"
+                    "INPUT DATA:\n" + json.dumps(clean_input, ensure_ascii=False)
+                )
+
+                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={urllib.parse.quote(api_key)}"
+                req_body = json.dumps({
+                    "contents": [{"parts": [{"text": prompt_text}]}],
+                    "generationConfig": {
+                        "temperature": 0.2,
+                        "responseMimeType": "application/json"
+                    }
+                }).encode('utf-8')
+                req = urllib.request.Request(
+                    gemini_url,
+                    data=req_body,
+                    method='POST',
+                    headers={
+                        'Content-Type': 'application/json',
+                        'User-Agent': 'SMS-Cambodia-AIPlanner/1.0'
+                    }
+                )
+                with urllib.request.urlopen(req, timeout=28) as resp:
+                    gdata = json.loads(resp.read().decode('utf-8'))
+
+                raw_text = ""
+                cands = gdata.get("candidates") or []
+                if cands:
+                    parts = (cands[0].get("content") or {}).get("parts") or []
+                    if parts:
+                        raw_text = str(parts[0].get("text") or "").strip()
+
+                if raw_text.startswith("```"):
+                    raw_text = raw_text.strip("`").strip()
+                    if raw_text.lower().startswith("json"):
+                        raw_text = raw_text[4:].strip()
+
+                plan_obj = json.loads(raw_text) if raw_text else None
+                if not isinstance(plan_obj, dict) or not isinstance(plan_obj.get("classes"), list):
+                    self.end_cors_headers(200)
+                    self.wfile.write(json.dumps({
+                        "status": "fallback",
+                        "reason": "invalid_gemini_json"
+                    }).encode('utf-8'))
+                    return
+
+                self.end_cors_headers(200)
+                self.wfile.write(json.dumps({
+                    "status": "ok",
+                    "engine": "gemini-2.5-flash",
+                    "plan": plan_obj
+                }, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.end_cors_headers(200)
+                self.wfile.write(json.dumps({
+                    "status": "fallback",
+                    "reason": str(e)[:160]
+                }, ensure_ascii=False).encode('utf-8'))
             return
 
         if parsed.path == '/api/ai-stt':

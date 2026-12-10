@@ -563,6 +563,13 @@ const PERIOD_DEFINITIONS = {
     icon: 'ri-calendar-check-line',
     type: 'teacher_management',
     subView: 'attendance'
+  },
+  user_accounts: {
+    id: 'user_accounts',
+    title: 'ការគ្រប់គ្រងគណនី',
+    desc: 'បង្កើតគណនីអ្នកប្រើប្រាស់ កំណត់តួនាទី (Admin / គ្រូបន្ទុកថ្នាក់) និងសិទ្ធិថ្នាក់រៀនតាមប្រព័ន្ធ SIS',
+    icon: 'ri-shield-user-line',
+    type: 'user_accounts'
   }
 };
 
@@ -769,10 +776,20 @@ class ScoreManagementApp {
     // Temporary placeholders until async storage resolves
     this.students = [];
     this.deletedStudents = [];
+    this.restoredStudentLog = {};
+    this.s5s6Config = null;
     this.subjects = [...DEFAULT_SUBJECTS];
     this.scores = {};
     this.examArrangements = [];
+    this.examArrangementsByPeriod = {};
+    this.examLateStudentCounts = {};
+    this.examLateStudentCountsByPeriod = {};
+    this.examGradeSettings = {};
+    this.examGradeSettingsByPeriod = {};
+    this.selectedExamPrepPeriod = null;
+    this.examMetaUpdatedAt = null;
     this.roomSubjectSecrets = {};
+    this.roomSubjectSecretsByPeriod = {};
     this.examConfigs = this.getDefaultExamConfigs();
     this.activeScoreSubTab = 'bySecret';
     this.activeScorePeriod = null; // When set, only this period accepts score entry!
@@ -781,12 +798,15 @@ class ScoreManagementApp {
     this.homeroomCommittees = {};
     this.classMgmtCommittees = {};
     this.studentStudyPlans = {};
+    this.teacherTeachingPlans = {};
     this.homeroomYouthTeacherName = '';
     this.studentAttendance = {};
     this.currentAttendanceMonth = 11;
     this.currentAttendanceYear = null;
     this.attendanceShowSundays = true;
     this.teacherManagement = this.createDefaultTeacherManagementState();
+    this.userAccounts = [];
+    this._currentUser = null;
     this.sqliteDb = null;
     this._voiceSecretListeningActive = true;
     this._currentVoiceSecretActiveInput = null;
@@ -926,9 +946,15 @@ class ScoreManagementApp {
             students: this.students,
             scores: this.scores,
             examArrangements: this.examArrangements,
+            examArrangementsByPeriod: this.examArrangementsByPeriod,
+            examLateStudentCounts: this.examLateStudentCounts,
+            examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod,
+            examGradeSettings: this.examGradeSettings,
+            examGradeSettingsByPeriod: this.examGradeSettingsByPeriod,
             roomSubjectSecrets: this.roomSubjectSecrets,
             roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod,
-            activeScorePeriod: this.activeScorePeriod
+            activeScorePeriod: this.activeScorePeriod,
+            examMetaUpdatedAt: this.examMetaUpdatedAt
           };
           console.info(`Auto-pulled ${this.students.length} students & ${cloudScores} scores from Supabase Cloud on initial startup!`);
         }
@@ -970,6 +996,11 @@ class ScoreManagementApp {
     this.renderCurrentView();
     this.updateKPIOverview();
     this.updateActivePeriodUI();
+
+    // Initialize SIS Authentication & Role-Based Access Control (Admin / Homeroom Teacher)
+    if (typeof this.initAuthRBAC === 'function') {
+      this.initAuthRBAC();
+    }
 
     // Initialize Auto-Backup timer, SQLite, and live Supabase Cloud Auto-Sync
     this.initAutoBackupTimer();
@@ -1108,6 +1139,55 @@ class ScoreManagementApp {
     return this.students.findIndex(s => this.isSameStudent(s, candidate));
   }
 
+  reconcileDeletedAndRestored() {
+    if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
+      this.restoredStudentLog = {};
+    }
+    const normalizedLog = {};
+    for (const [k, v] of Object.entries(this.restoredStudentLog)) {
+      const idKey = String(k || '').trim().toLowerCase();
+      if (!idKey || !v) continue;
+      const ts = Date.parse(v);
+      const prevTs = normalizedLog[idKey] ? Date.parse(normalizedLog[idKey]) : -1;
+      if (!isNaN(ts) && ts >= prevTs) {
+        normalizedLog[idKey] = String(v);
+      }
+    }
+    if (Array.isArray(this.students)) {
+      for (const s of this.students) {
+        if (!s || !s.id || !s.restoredAt) continue;
+        const idKey = String(s.id).trim().toLowerCase();
+        const ts = Date.parse(s.restoredAt);
+        const prevTs = normalizedLog[idKey] ? Date.parse(normalizedLog[idKey]) : -1;
+        if (!isNaN(ts) && ts >= prevTs) {
+          normalizedLog[idKey] = String(s.restoredAt);
+        }
+      }
+    }
+    this.restoredStudentLog = normalizedLog;
+
+    let pruned = false;
+    if (Array.isArray(this.deletedStudents) && this.deletedStudents.length > 0) {
+      const kept = [];
+      for (const d of this.deletedStudents) {
+        if (!d || !d.id) continue;
+        const idKey = String(d.id).trim().toLowerCase();
+        const restoredIso = this.restoredStudentLog[idKey];
+        if (restoredIso) {
+          const restoredTs = Date.parse(restoredIso);
+          const deletedTs = d.deletedAt ? Date.parse(d.deletedAt) : 0;
+          if (!isNaN(restoredTs) && restoredTs >= (isNaN(deletedTs) ? 0 : deletedTs)) {
+            pruned = true;
+            continue;
+          }
+        }
+        kept.push(d);
+      }
+      this.deletedStudents = kept;
+    }
+    return pruned;
+  }
+
   applyParsedState(parsed) {
     let needsSaveAfterClean = false;
     const rawStudents = (parsed.students && parsed.students.length > 0) ? parsed.students : INITIAL_DEMO_STUDENTS;
@@ -1147,10 +1227,12 @@ class ScoreManagementApp {
         section: s.section || ''
       };
     });
+    this.restoredStudentLog = (parsed.restoredStudentLog && typeof parsed.restoredStudentLog === 'object') ? { ...parsed.restoredStudentLog } : {};
     this.deletedStudents = Array.isArray(parsed.deletedStudents) ? parsed.deletedStudents : [];
+    this.reconcileDeletedAndRestored();
     if (this.deletedStudents.length > 0) {
-      const delIds = new Set(this.deletedStudents.map(s => String(s.id).toLowerCase()));
-      this.students = this.students.filter(s => !delIds.has(String(s.id).toLowerCase()));
+      const delIds = new Set(this.deletedStudents.map(s => String(s.id).trim().toLowerCase()));
+      this.students = this.students.filter(s => !delIds.has(String(s.id).trim().toLowerCase()));
     }
     this.subjects = parsed.subjects || DEFAULT_SUBJECTS;
     this.scores = parsed.scores || {};
@@ -1167,6 +1249,20 @@ class ScoreManagementApp {
         khmerName: cleanedItemName
       };
     });
+    this.examArrangementsByPeriod = {};
+    if (parsed.examArrangementsByPeriod && typeof parsed.examArrangementsByPeriod === 'object') {
+      Object.keys(parsed.examArrangementsByPeriod).forEach(pk => {
+        const normPk = pk === 'year_start_test' ? 'test_early' : pk;
+        const arrList = parsed.examArrangementsByPeriod[pk];
+        if (Array.isArray(arrList)) {
+          this.examArrangementsByPeriod[normPk] = arrList.map(item => {
+            const cleanedItemName = this.cleanStudentName(item.khmerName);
+            if (item.khmerName && item.khmerName !== cleanedItemName) needsSaveAfterClean = true;
+            return { ...item, khmerName: cleanedItemName };
+          });
+        }
+      });
+    }
     if (needsSaveAfterClean) {
       setTimeout(() => this.saveState(false), 100);
     }
@@ -1193,7 +1289,21 @@ class ScoreManagementApp {
     this.examConfigs = parsed.examConfigs || this.getDefaultExamConfigs();
     this.examDateConfigs = parsed.examDateConfigs || {};
     this.activeScorePeriod = parsed.activeScorePeriod || null;
-    const initPeriodKey = this.activeScorePeriod || 'test_early';
+    if (this.activeScorePeriod && !this.isExamArrangementPeriod(this.activeScorePeriod)) {
+      // Repair accidental summary period stored as activeScorePeriod (e.g. 'yearly')
+      const configuredPeriods = Object.keys(this.examDateConfigs || {}).filter(
+        pk => this.isExamArrangementPeriod(pk) && this.hasConfiguredExamDateForPeriod(pk)
+      );
+      this.activeScorePeriod = configuredPeriods[0] || null;
+    }
+    this.examMetaUpdatedAt = parsed.examMetaUpdatedAt || parsed.updatedAt || null;
+    this.selectedExamPrepPeriod = (parsed.selectedExamPrepPeriod && this.isExamArrangementPeriod(parsed.selectedExamPrepPeriod))
+      ? this.normalizeExamPeriodKey(parsed.selectedExamPrepPeriod)
+      : (this.isExamArrangementPeriod(this.activeScorePeriod) ? this.normalizeExamPeriodKey(this.activeScorePeriod) : null);
+
+    const initPeriodKey = this.isExamArrangementPeriod(this.activeScorePeriod)
+      ? this.normalizeExamPeriodKey(this.activeScorePeriod)
+      : 'test_early';
     if (this.roomSubjectSecrets && Object.keys(this.roomSubjectSecrets).length > 0 && !this.roomSubjectSecretsByPeriod[initPeriodKey]) {
       this.roomSubjectSecretsByPeriod[initPeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
     }
@@ -1212,6 +1322,37 @@ class ScoreManagementApp {
     });
     this.examLateStudentCounts = parsed.examLateStudentCounts || {};
     this.examGradeSettings = parsed.examGradeSettings || {};
+    this.examLateStudentCountsByPeriod = (parsed.examLateStudentCountsByPeriod && typeof parsed.examLateStudentCountsByPeriod === 'object')
+      ? JSON.parse(JSON.stringify(parsed.examLateStudentCountsByPeriod))
+      : {};
+    this.examGradeSettingsByPeriod = (parsed.examGradeSettingsByPeriod && typeof parsed.examGradeSettingsByPeriod === 'object')
+      ? JSON.parse(JSON.stringify(parsed.examGradeSettingsByPeriod))
+      : {};
+
+    // Migrate legacy single examArrangements into examArrangementsByPeriod cleanly (preserving all existing data!)
+    const seedExamPeriod = this.selectedExamPrepPeriod || initPeriodKey;
+    if (Object.keys(this.examArrangementsByPeriod).length === 0 && Array.isArray(this.examArrangements) && this.examArrangements.length > 0) {
+      this.examArrangementsByPeriod[seedExamPeriod] = JSON.parse(JSON.stringify(this.examArrangements));
+    }
+    if (Object.keys(this.examLateStudentCountsByPeriod).length === 0 && Object.keys(this.examLateStudentCounts || {}).length > 0) {
+      this.examLateStudentCountsByPeriod[seedExamPeriod] = JSON.parse(JSON.stringify(this.examLateStudentCounts));
+    }
+    if (Object.keys(this.examGradeSettingsByPeriod).length === 0 && Object.keys(this.examGradeSettings || {}).length > 0) {
+      this.examGradeSettingsByPeriod[seedExamPeriod] = JSON.parse(JSON.stringify(this.examGradeSettings));
+    }
+    // Load the active/selected exam prep period into live working fields
+    if (!this.selectedExamPrepPeriod) {
+      this.selectedExamPrepPeriod = seedExamPeriod;
+    }
+    if (Array.isArray(this.examArrangementsByPeriod[this.selectedExamPrepPeriod])) {
+      this.examArrangements = JSON.parse(JSON.stringify(this.examArrangementsByPeriod[this.selectedExamPrepPeriod]));
+    }
+    if (this.examLateStudentCountsByPeriod[this.selectedExamPrepPeriod]) {
+      this.examLateStudentCounts = JSON.parse(JSON.stringify(this.examLateStudentCountsByPeriod[this.selectedExamPrepPeriod]));
+    }
+    if (this.examGradeSettingsByPeriod[this.selectedExamPrepPeriod]) {
+      this.examGradeSettings = JSON.parse(JSON.stringify(this.examGradeSettingsByPeriod[this.selectedExamPrepPeriod]));
+    }
     this.curriculumConfigs = parsed.curriculumConfigs || this.getDefaultCurriculumConfigs();
     if (!this.curriculumConfigs || !this.curriculumConfigs.grade_7 || this.curriculumConfigs.grade_7.length < 15) {
       this.curriculumConfigs = this.getDefaultCurriculumConfigs();
@@ -1220,6 +1361,8 @@ class ScoreManagementApp {
     this.homeroomCommittees = parsed.homeroomCommittees || {};
     this.classMgmtCommittees = parsed.classMgmtCommittees || {};
     this.studentStudyPlans = parsed.studentStudyPlans || {};
+    this.teacherTeachingPlans = parsed.teacherTeachingPlans || {};
+    this.s5s6Config = parsed.s5s6Config || null;
     const restoredYouth = parsed.homeroomYouthTeacherName !== undefined
       ? parsed.homeroomYouthTeacherName
       : (this.homeroomCommittees && this.homeroomCommittees.__global && this.homeroomCommittees.__global.youthTeacherName);
@@ -1231,6 +1374,14 @@ class ScoreManagementApp {
     this.studentAttendance = parsed.studentAttendance || {};
     this.attendanceShowSundays = parsed.attendanceShowSundays !== false;
     this.teacherManagement = this.normalizeTeacherManagementData(parsed.teacherManagement);
+    if (typeof this.normalizeUserAccounts === 'function') {
+      this.userAccounts = this.normalizeUserAccounts(parsed.userAccounts);
+      if (typeof this.cacheUserAccountsLocally === 'function') {
+        this.cacheUserAccountsLocally();
+      }
+    } else if (Array.isArray(parsed.userAccounts)) {
+      this.userAccounts = parsed.userAccounts;
+    }
     if (typeof this.updateTeacherSidebarBadge === 'function') {
       this.updateTeacherSidebarBadge();
     }
@@ -1278,6 +1429,127 @@ class ScoreManagementApp {
       grade_12_sci: [...g10Order],
       grade_12_soc: [...g10Order]
     };
+  }
+
+  isExamArrangementPeriod(p) {
+    if (!p) return false;
+    const norm = (p === 'year_start_test') ? 'test_early' : String(p).trim();
+    return norm === 'test_early' || norm === 'sem1_exam' || norm === 'sem2_exam' || /^m(0[1-9]|1[0-2])$/.test(norm);
+  }
+
+  normalizeExamPeriodKey(p) {
+    if (!p) return 'test_early';
+    const norm = (p === 'year_start_test') ? 'test_early' : String(p).trim();
+    if (this.isExamArrangementPeriod(norm)) return norm;
+    if (this.selectedExamPrepPeriod && this.isExamArrangementPeriod(this.selectedExamPrepPeriod)) {
+      return this.selectedExamPrepPeriod;
+    }
+    if (this.activeScorePeriod && this.isExamArrangementPeriod(this.activeScorePeriod)) {
+      return (this.activeScorePeriod === 'year_start_test') ? 'test_early' : this.activeScorePeriod;
+    }
+    return 'test_early';
+  }
+
+  getCurrentExamPrepPeriod() {
+    if (this.examPrepPeriodSelect && this.isExamArrangementPeriod(this.examPrepPeriodSelect.value)) {
+      return this.normalizeExamPeriodKey(this.examPrepPeriodSelect.value);
+    }
+    if (this.selectedExamPrepPeriod && this.isExamArrangementPeriod(this.selectedExamPrepPeriod)) {
+      return this.normalizeExamPeriodKey(this.selectedExamPrepPeriod);
+    }
+    if (this.activeScorePeriod && this.isExamArrangementPeriod(this.activeScorePeriod)) {
+      return this.normalizeExamPeriodKey(this.activeScorePeriod);
+    }
+    return 'test_early';
+  }
+
+  getExamArrangementsForPeriod(periodKey = null) {
+    const targetPeriod = this.normalizeExamPeriodKey(periodKey || this.activeScorePeriod || this.getCurrentExamPrepPeriod());
+    if (this.examArrangementsByPeriod && Array.isArray(this.examArrangementsByPeriod[targetPeriod]) && this.examArrangementsByPeriod[targetPeriod].length > 0) {
+      return this.examArrangementsByPeriod[targetPeriod];
+    }
+    // If the currently loaded examPrepPeriod matches targetPeriod, return this.examArrangements
+    if (this.selectedExamPrepPeriod === targetPeriod && Array.isArray(this.examArrangements)) {
+      return this.examArrangements;
+    }
+    return Array.isArray(this.examArrangements) ? this.examArrangements : [];
+  }
+
+  markExamMetaUpdated() {
+    this.examMetaUpdatedAt = new Date().toISOString();
+  }
+
+  syncCurrentPeriodExamSnapshot(periodKey = null) {
+    const p = this.normalizeExamPeriodKey(periodKey || this.selectedExamPrepPeriod || this.getCurrentExamPrepPeriod());
+    if (!this.examArrangementsByPeriod) this.examArrangementsByPeriod = {};
+    if (!this.examLateStudentCountsByPeriod) this.examLateStudentCountsByPeriod = {};
+    if (!this.examGradeSettingsByPeriod) this.examGradeSettingsByPeriod = {};
+    this.examArrangementsByPeriod[p] = JSON.parse(JSON.stringify(this.examArrangements || []));
+    this.examLateStudentCountsByPeriod[p] = JSON.parse(JSON.stringify(this.examLateStudentCounts || {}));
+    this.examGradeSettingsByPeriod[p] = JSON.parse(JSON.stringify(this.examGradeSettings || {}));
+  }
+
+  switchExamPeriodContext(newPeriodKey, options = {}) {
+    if (!newPeriodKey || !this.isExamArrangementPeriod(newPeriodKey)) return;
+    if (!this.examArrangementsByPeriod) this.examArrangementsByPeriod = {};
+    if (!this.examLateStudentCountsByPeriod) this.examLateStudentCountsByPeriod = {};
+    if (!this.examGradeSettingsByPeriod) this.examGradeSettingsByPeriod = {};
+    if (!this.roomSubjectSecretsByPeriod) this.roomSubjectSecretsByPeriod = {};
+
+    const normNext = this.normalizeExamPeriodKey(newPeriodKey);
+    const prevPeriod = (this.selectedExamPrepPeriod && this.isExamArrangementPeriod(this.selectedExamPrepPeriod))
+      ? this.normalizeExamPeriodKey(this.selectedExamPrepPeriod)
+      : null;
+
+    // 1. Save previous period's working state cleanly before switching
+    if (prevPeriod && prevPeriod !== normNext) {
+      if ((this.examArrangements && this.examArrangements.length > 0) || Array.isArray(this.examArrangementsByPeriod[prevPeriod])) {
+        this.examArrangementsByPeriod[prevPeriod] = JSON.parse(JSON.stringify(this.examArrangements || []));
+      }
+      if (this.examLateStudentCounts && Object.keys(this.examLateStudentCounts).length > 0) {
+        this.examLateStudentCountsByPeriod[prevPeriod] = JSON.parse(JSON.stringify(this.examLateStudentCounts));
+      }
+      if (this.examGradeSettings && Object.keys(this.examGradeSettings).length > 0) {
+        this.examGradeSettingsByPeriod[prevPeriod] = JSON.parse(JSON.stringify(this.examGradeSettings));
+      }
+      if (this.roomSubjectSecrets && Object.keys(this.roomSubjectSecrets).length > 0 && !this.roomSubjectSecretsByPeriod[prevPeriod]) {
+        this.roomSubjectSecretsByPeriod[prevPeriod] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
+      }
+    }
+
+    // 2. Switch selected exam period
+    this.selectedExamPrepPeriod = normNext;
+
+    // 3. Load target period's arrangements, late counts, grade settings, and secret codes
+    if (Array.isArray(this.examArrangementsByPeriod[normNext])) {
+      this.examArrangements = JSON.parse(JSON.stringify(this.examArrangementsByPeriod[normNext]));
+    } else {
+      this.examArrangements = [];
+    }
+    this.examLateStudentCounts = this.examLateStudentCountsByPeriod[normNext]
+      ? JSON.parse(JSON.stringify(this.examLateStudentCountsByPeriod[normNext]))
+      : {};
+    this.examGradeSettings = this.examGradeSettingsByPeriod[normNext]
+      ? JSON.parse(JSON.stringify(this.examGradeSettingsByPeriod[normNext]))
+      : {};
+    if (this.roomSubjectSecretsByPeriod[normNext] && Object.keys(this.roomSubjectSecretsByPeriod[normNext]).length > 0) {
+      this.roomSubjectSecrets = JSON.parse(JSON.stringify(this.roomSubjectSecretsByPeriod[normNext]));
+    } else if (prevPeriod && normNext !== prevPeriod) {
+      this.roomSubjectSecrets = {};
+    }
+
+    try {
+      localStorage.setItem('sms_exam_secret_matrix', JSON.stringify(this.roomSubjectSecrets || {}));
+      localStorage.setItem('sms_exam_grade_settings', JSON.stringify(this.examGradeSettings || {}));
+    } catch (_) { }
+
+    if (this.examPrepPeriodSelect && this.examPrepPeriodSelect.value !== normNext) {
+      this.examPrepPeriodSelect.value = normNext;
+    }
+    if (options.setActive) {
+      this.activeScorePeriod = normNext;
+      this.markExamMetaUpdated();
+    }
   }
 
   switchSecretMatrixForPeriod(newPeriodKey) {
@@ -1371,25 +1643,34 @@ class ScoreManagementApp {
       subjects: this.subjects,
       scores: this.scores,
       examArrangements: this.examArrangements || [],
+      examArrangementsByPeriod: this.examArrangementsByPeriod || {},
       roomSubjectSecrets: this.roomSubjectSecrets || {},
       roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
       examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
       examDateConfigs: this.examDateConfigs || {},
       activeScorePeriod: this.activeScorePeriod || null,
+      selectedExamPrepPeriod: this.selectedExamPrepPeriod || null,
+      examMetaUpdatedAt: this.examMetaUpdatedAt || null,
       classSections: this.classSections || [],
       examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
       examLateStudentCounts: this.examLateStudentCounts || {},
+      examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
       examGradeSettings: this.examGradeSettings || {},
+      examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
       curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
       classMgmtCommittees: this.classMgmtCommittees || {},
       studentStudyPlans: this.studentStudyPlans || {},
+      teacherTeachingPlans: this.teacherTeachingPlans || {},
+      s5s6Config: this.s5s6Config || null,
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       studentAttendance: this.studentAttendance || {},
       attendanceShowSundays: this.attendanceShowSundays !== false,
       teacherManagement: this.normalizeTeacherManagementData(this.teacherManagement),
+      userAccounts: typeof this.normalizeUserAccounts === 'function' ? this.normalizeUserAccounts(this.userAccounts) : (this.userAccounts || []),
       deletedStudents: this.deletedStudents || [],
+      restoredStudentLog: this.restoredStudentLog || {},
       _restoreEpoch: this._restoreEpoch || null,
       updatedAt: new Date().toISOString()
     };
@@ -1460,10 +1741,18 @@ class ScoreManagementApp {
         subjects: this.subjects,
         scores: this.scores,
         examArrangements: this.examArrangements || [],
+        examArrangementsByPeriod: this.examArrangementsByPeriod || {},
+        examLateStudentCounts: this.examLateStudentCounts || {},
+        examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
+        examGradeSettings: this.examGradeSettings || {},
+        examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
         roomSubjectSecrets: this.roomSubjectSecrets || {},
+        roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
         examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
         examDateConfigs: this.examDateConfigs || {},
         activeScorePeriod: this.activeScorePeriod || null,
+        selectedExamPrepPeriod: this.selectedExamPrepPeriod || null,
+        examMetaUpdatedAt: this.examMetaUpdatedAt || null,
         classSections: this.classSections || [],
         examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
         curriculumConfigs: this.curriculumConfigs || {},
@@ -1471,9 +1760,12 @@ class ScoreManagementApp {
         homeroomCommittees: this.homeroomCommittees || {},
         classMgmtCommittees: this.classMgmtCommittees || {},
         studentStudyPlans: this.studentStudyPlans || {},
+        teacherTeachingPlans: this.teacherTeachingPlans || {},
+        s5s6Config: this.s5s6Config || null,
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         teacherManagement: this.normalizeTeacherManagementData(this.teacherManagement),
+        userAccounts: typeof this.normalizeUserAccounts === 'function' ? this.normalizeUserAccounts(this.userAccounts) : (this.userAccounts || []),
         updatedAt: new Date().toISOString()
       }
     };
@@ -1896,6 +2188,7 @@ class ScoreManagementApp {
       this.applyActivePeriod(selectedPeriod);
     }
 
+    this.markExamMetaUpdated();
     this.saveState();
     const periodTitle = this.getExamPeriodTitle(selectedPeriod);
     this.showToast(`បានរក្សាទុកកាលបរិច្ឆេទប្រឡង និងកំណត់ «${periodTitle}» ជាខែ/ឆមាស Active ដោយស្វ័យប្រវត្តិ!`, 'success');
@@ -2017,7 +2310,11 @@ class ScoreManagementApp {
 
   applyActivePeriod(p) {
     if (!p) return;
-    this.switchSecretMatrixForPeriod(p);
+    if (this.isExamArrangementPeriod(p)) {
+      this.switchExamPeriodContext(p);
+    } else {
+      this.switchSecretMatrixForPeriod(p);
+    }
     this.activeScorePeriod = p;
     if (this.currentPeriod && (this.currentPeriod.startsWith('m') || this.currentPeriod.includes('sem') || this.currentPeriod === 'test_early' || this.currentPeriod === 'yearly')) {
       this.currentPeriod = p;
@@ -2027,7 +2324,8 @@ class ScoreManagementApp {
       this.lastMonthlyPeriod = p;
       if (this.navMonthlyBtn) this.navMonthlyBtn.setAttribute('data-period', p);
     }
-    if (this.examDateConfigPeriodSelect) this.examDateConfigPeriodSelect.value = p;
+    if (this.examDateConfigPeriodSelect && this.isExamArrangementPeriod(p)) this.examDateConfigPeriodSelect.value = this.normalizeExamPeriodKey(p);
+    if (this.examPrepPeriodSelect && this.isExamArrangementPeriod(p)) this.examPrepPeriodSelect.value = this.normalizeExamPeriodKey(p);
     if (this.secretScorePeriodSelect) this.secretScorePeriodSelect.value = p;
     if (this.voiceSecretScorePeriodSelect) this.voiceSecretScorePeriodSelect.value = p;
     if (this.examScoreSubjectPeriodSelect) this.examScoreSubjectPeriodSelect.value = p;
@@ -2088,6 +2386,7 @@ class ScoreManagementApp {
       this.showToast(`បានកំណត់ «${title}» ជាខែ Active! រាល់ការបញ្ចូលពិន្ទុគឺបញ្ចូលតែខែនេះប៉ុណ្ណោះ ខែផ្សេងៗគឺត្រូវបានបិទ។`, 'success');
     }
 
+    this.markExamMetaUpdated();
     this.saveState();
     this.updateActivePeriodUI();
     this.renderCurrentView();
@@ -2204,68 +2503,61 @@ class ScoreManagementApp {
   syncExamConfigControls(gradeKey) {
     if (!gradeKey) gradeKey = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
 
-    // 1. Check if arrangements are already saved in this.examArrangements for this grade
+    // 1. Check if arrangements are already saved in this.examArrangements for this grade (for current selected exam period)
     const savedForGrade = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, gradeKey));
 
-    // Load persisted custom grade settings if available
-    if (!this.examGradeSettings) {
-      try {
-        const raw = localStorage.getItem('sms_exam_grade_settings');
-        this.examGradeSettings = raw ? JSON.parse(raw) : {};
-      } catch (e) {
-        this.examGradeSettings = {};
-      }
+    if (!this.examGradeSettings || typeof this.examGradeSettings !== 'object') {
+      this.examGradeSettings = {};
     }
     const gradeSetting = this.examGradeSettings[gradeKey] || {};
 
     let startRoom = 1;
     let studentsPerRoom = 25;
     let sortOrder = 'normal';
-    let lateCount = (this.examLateStudentCounts && this.examLateStudentCounts[gradeKey]) || 0;
-    if (lateCount === 0) {
-      const existingLateInGrade = (this.examArrangements || []).filter(
-        item => this.studentMatchesGrade(item, gradeKey) && this.isIncompleteLateStudent(item)
-      ).length;
-      if (existingLateInGrade > 0) {
-        lateCount = existingLateInGrade;
-        if (!this.examLateStudentCounts) this.examLateStudentCounts = {};
-        this.examLateStudentCounts[gradeKey] = lateCount;
-      }
-    }
+    let lateCount = 0;
 
     if (savedForGrade.length > 0) {
-      // Recover room parameters directly from existing arrangements in the system
+      // Recover room parameters directly from existing saved arrangements for THIS month
       const roomNums = savedForGrade.map(i => parseInt(i.roomNumber, 10)).filter(n => !isNaN(n));
       if (roomNums.length > 0) {
         startRoom = Math.min(...roomNums);
-        // Determine students per room by counting students in the first room
-        const firstRoomCount = savedForGrade.filter(i => parseInt(i.roomNumber, 10) === startRoom).length;
-        if (firstRoomCount > 0) {
-          studentsPerRoom = firstRoomCount;
-        }
+        const countsByRoom = {};
+        savedForGrade.forEach(i => {
+          const rn = parseInt(i.roomNumber, 10);
+          if (!isNaN(rn)) countsByRoom[rn] = (countsByRoom[rn] || 0) + 1;
+        });
+        const maxRoomCount = Math.max(...Object.values(countsByRoom));
+        studentsPerRoom = gradeSetting.studentsPerRoom || maxRoomCount || 25;
       }
       if (gradeSetting.sortOrder) sortOrder = gradeSetting.sortOrder;
+      // Late count strictly reflects actual incomplete late slots saved in THIS month's arrangement
+      lateCount = savedForGrade.filter(item => this.isIncompleteLateStudent(item)).length;
+      if (!this.examLateStudentCounts) this.examLateStudentCounts = {};
+      this.examLateStudentCounts[gradeKey] = lateCount;
     } else if (gradeSetting.startRoom) {
-      // Restore from saved grade settings
+      // Restore from saved grade settings for this month
       startRoom = gradeSetting.startRoom;
       studentsPerRoom = gradeSetting.studentsPerRoom || 25;
       sortOrder = gradeSetting.sortOrder || 'normal';
-      if (gradeSetting.lateCount !== undefined) lateCount = gradeSetting.lateCount;
+      lateCount = (gradeSetting.lateCount !== undefined)
+        ? Math.max(0, parseInt(gradeSetting.lateCount, 10) || 0)
+        : ((this.examLateStudentCounts && this.examLateStudentCounts[gradeKey] !== undefined)
+          ? Math.max(0, parseInt(this.examLateStudentCounts[gradeKey], 10) || 0)
+          : 0);
     } else {
-      // Brand new arrangement for this grade:
-      // Auto-sequence startRoom after the maximum room already used by OTHER grades in the system
+      // Brand new unsaved arrangement for this grade & month:
+      // Auto-sequence startRoom after the maximum room already used by OTHER grades in THIS month
       const otherGradeRooms = (this.examArrangements || [])
         .filter(item => !this.studentMatchesGrade(item, gradeKey))
         .map(item => parseInt(item.roomNumber, 10))
         .filter(n => !isNaN(n) && n > 0);
 
-      if (otherGradeRooms.length > 0) {
-        startRoom = Math.max(...otherGradeRooms) + 1;
-      } else {
-        startRoom = 1;
-      }
+      startRoom = otherGradeRooms.length > 0 ? (Math.max(...otherGradeRooms) + 1) : 1;
       studentsPerRoom = 25;
       sortOrder = 'normal';
+      lateCount = (this.examLateStudentCounts && this.examLateStudentCounts[gradeKey] !== undefined)
+        ? Math.max(0, parseInt(this.examLateStudentCounts[gradeKey], 10) || 0)
+        : 0;
     }
 
     // Apply to UI inputs
@@ -2281,23 +2573,311 @@ class ScoreManagementApp {
     if (this.examLateStudentsInput) {
       this.examLateStudentsInput.value = lateCount;
     }
+    if (this.examGuestModeSelect) {
+      this.examGuestModeSelect.value = gradeSetting.guestMode || 'include_alpha';
+    }
   }
 
   saveCurrentExamGradeSettings() {
     const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
+    const currentPeriod = this.getCurrentExamPrepPeriod();
     if (!this.examGradeSettings) this.examGradeSettings = {};
     const late = Math.max(0, parseInt(this.examLateStudentsInput ? this.examLateStudentsInput.value : 0, 10) || 0);
+    const guestMode = this.examGuestModeSelect ? this.examGuestModeSelect.value : 'include_alpha';
     this.examGradeSettings[selectedGrade] = {
       startRoom: parseInt(this.examStartRoomInput ? this.examStartRoomInput.value : 1, 10) || 1,
       studentsPerRoom: parseInt(this.examStudentsPerRoomInput ? this.examStudentsPerRoomInput.value : 25, 10) || 25,
       sortOrder: this.examSortOrderSelect ? this.examSortOrderSelect.value : 'normal',
-      lateCount: late
+      lateCount: late,
+      guestMode
     };
     if (!this.examLateStudentCounts) this.examLateStudentCounts = {};
     this.examLateStudentCounts[selectedGrade] = late;
+    if (!this.examGradeSettingsByPeriod) this.examGradeSettingsByPeriod = {};
+    if (!this.examLateStudentCountsByPeriod) this.examLateStudentCountsByPeriod = {};
+    this.examGradeSettingsByPeriod[currentPeriod] = JSON.parse(JSON.stringify(this.examGradeSettings));
+    this.examLateStudentCountsByPeriod[currentPeriod] = JSON.parse(JSON.stringify(this.examLateStudentCounts));
     try {
       localStorage.setItem('sms_exam_grade_settings', JSON.stringify(this.examGradeSettings));
     } catch (e) { }
+  }
+
+  renderExamPrepPeriodBar() {
+    const currentPeriod = this.getCurrentExamPrepPeriod();
+    const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : (this.activeClass || 'grade_7');
+    const periodOrder = [
+      { key: 'test_early', icon: '🌱', label: 'តេស្តដើមឆ្នាំ' },
+      { key: 'm01', icon: '📅', label: 'ប្រឡងខែមករា' },
+      { key: 'm02', icon: '📅', label: 'ប្រឡងខែកុម្ភៈ' },
+      { key: 'm03', icon: '📅', label: 'ប្រឡងខែមីនា' },
+      { key: 'm04', icon: '📅', label: 'ប្រឡងខែមេសា' },
+      { key: 'm05', icon: '📅', label: 'ប្រឡងខែឧសភា' },
+      { key: 'm06', icon: '📅', label: 'ប្រឡងខែមិថុនា' },
+      { key: 'm07', icon: '📅', label: 'ប្រឡងខែកក្កដា' },
+      { key: 'm08', icon: '📅', label: 'ប្រឡងខែសីហា' },
+      { key: 'm09', icon: '📅', label: 'ប្រឡងខែកញ្ញា' },
+      { key: 'm10', icon: '📅', label: 'ប្រឡងខែតុលា' },
+      { key: 'm11', icon: '📅', label: 'ប្រឡងខែវិច្ឆិកា' },
+      { key: 'm12', icon: '📅', label: 'ប្រឡងខែធ្នូ' },
+      { key: 'sem1_exam', icon: '📘', label: 'ប្រឡងឆមាសទី១' },
+      { key: 'sem2_exam', icon: '📗', label: 'ប្រឡងឆមាសទី២' }
+    ];
+
+    const byPeriod = this.examArrangementsByPeriod || {};
+
+    // 1. Update dropdown option labels with live saved counts per month
+    if (this.examPrepPeriodSelect) {
+      Array.from(this.examPrepPeriodSelect.options).forEach(opt => {
+        const meta = periodOrder.find(p => p.key === opt.value);
+        if (!meta) return;
+        const arr = (opt.value === currentPeriod)
+          ? (this.examArrangements || [])
+          : (byPeriod[opt.value] || []);
+        const count = Array.isArray(arr) ? arr.length : 0;
+        opt.textContent = count > 0
+          ? `${meta.icon} ${meta.label} (រក្សាទុក ${count} នាក់)`
+          : `${meta.icon} ${meta.label}`;
+      });
+      if (this.examPrepPeriodSelect.value !== currentPeriod) {
+        this.examPrepPeriodSelect.value = currentPeriod;
+      }
+    }
+
+    // 2. Update exam date badge for (currentPeriod, selectedGrade)
+    if (this.examPrepPeriodDateBadge) {
+      const cfg = (this.examDateConfigs && this.examDateConfigs[currentPeriod] && this.examDateConfigs[currentPeriod][selectedGrade])
+        ? this.examDateConfigs[currentPeriod][selectedGrade]
+        : null;
+      const dateStr = cfg && cfg.examDate ? cfg.examDate : '';
+      if (dateStr) {
+        const khDate = (typeof this.formatKhmerExamDate === 'function') ? this.formatKhmerExamDate(dateStr) : dateStr;
+        this.examPrepPeriodDateBadge.innerHTML = `<i class="ri-calendar-event-fill" style="color: #059669;"></i><span>កាលបរិច្ឆេទ៖ <strong style="color:#065f46;">${khDate || dateStr}</strong></span>`;
+        this.examPrepPeriodDateBadge.style.borderColor = '#a7f3d0';
+        this.examPrepPeriodDateBadge.style.background = '#ecfdf5';
+      } else {
+        this.examPrepPeriodDateBadge.innerHTML = `<i class="ri-calendar-event-line" style="color: #d97706;"></i><span style="color:#92400e;">កាលបរិច្ឆេទ៖ មិនទាន់កំណត់</span>`;
+        this.examPrepPeriodDateBadge.style.borderColor = '#fde68a';
+        this.examPrepPeriodDateBadge.style.background = '#fffbeb';
+      }
+    }
+
+    // 3. Update Active period button state
+    const isActive = this.activeScorePeriod && this.normalizeExamPeriodKey(this.activeScorePeriod) === currentPeriod;
+    if (this.btnExamPrepSetActivePeriod && this.btnExamPrepSetActiveText) {
+      if (isActive) {
+        this.btnExamPrepSetActiveText.textContent = '⚡ កំពុង Active';
+        this.btnExamPrepSetActivePeriod.style.background = 'linear-gradient(135deg, #059669, #047857)';
+        this.btnExamPrepSetActivePeriod.style.color = '#fff';
+        this.btnExamPrepSetActivePeriod.style.borderColor = '#059669';
+      } else {
+        this.btnExamPrepSetActiveText.textContent = 'កំណត់ជាខែ Active';
+        this.btnExamPrepSetActivePeriod.style.background = '#ecfdf5';
+        this.btnExamPrepSetActivePeriod.style.color = '#047857';
+        this.btnExamPrepSetActivePeriod.style.borderColor = '#6ee7b7';
+      }
+    }
+
+    // 4. Render Saved Monthly Archive Strip
+    if (this.examSavedPeriodsStrip) {
+      const savedPeriods = periodOrder.filter(meta => {
+        const arr = (meta.key === currentPeriod) ? (this.examArrangements || []) : (byPeriod[meta.key] || []);
+        return Array.isArray(arr) && arr.length > 0;
+      });
+      if (savedPeriods.length === 0) {
+        this.examSavedPeriodsStrip.innerHTML = `
+          <span style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-right: 0.2rem;">
+            <i class="ri-archive-drawer-line" style="color: #2563eb;"></i> បញ្ជីតាមខែដែលបានរក្សាទុក៖
+          </span>
+          <span style="font-size: 0.78rem; color: #64748b;">មិនទាន់មានបញ្ជីរក្សាទុកទេ — សូមជ្រើសខែ ហើយចុច «បញ្ចូលក្នុងប្រព័ន្ធប្រឡង»</span>
+        `;
+      } else {
+        const pillsHtml = savedPeriods.map(meta => {
+          const arr = (meta.key === currentPeriod) ? (this.examArrangements || []) : (byPeriod[meta.key] || []);
+          const count = arr.length;
+          const rooms = new Set(arr.map(i => `${i.gradeLevel || ''}_${i.roomNumber}`)).size;
+          const isSelected = meta.key === currentPeriod;
+          const activeMark = (this.activeScorePeriod && this.normalizeExamPeriodKey(this.activeScorePeriod) === meta.key) ? ' ⚡' : '';
+          const bg = isSelected ? 'linear-gradient(135deg, #2563eb, #1d4ed8)' : '#ffffff';
+          const color = isSelected ? '#ffffff' : '#1e3a8a';
+          const border = isSelected ? '#1d4ed8' : '#bfdbfe';
+          return `<button type="button" class="exam-saved-period-pill" data-period="${meta.key}"
+            style="padding: 0.25rem 0.65rem; border-radius: 999px; border: 1.5px solid ${border}; background: ${bg}; color: ${color}; font-size: 0.78rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; transition: all 0.15s;">
+            <span>✅ ${meta.label}${activeMark}</span>
+            <span style="opacity: 0.85; font-size: 0.73rem;">(${count} នាក់ · ${rooms} បន្ទប់)</span>
+          </button>`;
+        }).join('');
+        this.examSavedPeriodsStrip.innerHTML = `
+          <span style="font-size: 0.78rem; font-weight: 700; color: #475569; margin-right: 0.2rem;">
+            <i class="ri-archive-drawer-line" style="color: #2563eb;"></i> បញ្ជីតាមខែដែលបានរក្សាទុក (${savedPeriods.length})៖
+          </span>
+          ${pillsHtml}
+        `;
+        this.examSavedPeriodsStrip.querySelectorAll('.exam-saved-period-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const targetP = btn.getAttribute('data-period');
+            if (targetP) {
+              this.switchExamPeriodContext(targetP);
+              this.renderExamView();
+              this.showToast(`បានប្តូរទៅមើលបញ្ជីឈ្មោះ «${this.getExamPeriodTitle(targetP)}»!`, 'info');
+            }
+          });
+        });
+      }
+    }
+  }
+
+  renderExamListStatusBanner(selectedGrade, list, isSaved) {
+    const banner = this.examListPeriodStatusBanner || document.getElementById('examListPeriodStatusBanner');
+    if (!banner) return;
+    const currentPeriod = this.getCurrentExamPrepPeriod();
+    const periodTitle = this.getExamPeriodTitle(currentPeriod);
+    const presetEntry = GRADE_PRESETS[selectedGrade];
+    const gradeLabel = presetEntry ? presetEntry.label : 'គ្រប់កម្រិតថ្នាក់';
+
+    if (!list || list.length === 0) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const totalRooms = new Set(list.map(i => i.roomNumber)).size;
+    const latePlaceholders = list.filter(i => this.isIncompleteLateStudent(i)).length;
+    const guestInList = list.filter(i => this.isGuestArrangementItem(i)).length;
+    const liveGuestCount = (this.students || []).filter(
+      s => !this.isIncompleteLateStudent(s) && !s.excludedFromExam && this.isGuestStudent(s) && (selectedGrade === 'ALL' || this.studentMatchesGrade(s, selectedGrade))
+    ).length;
+    const liveRegularCount = (this.students || []).filter(
+      s => !this.isIncompleteLateStudent(s) && !s.excludedFromExam && !this.isGuestStudent(s) && (selectedGrade === 'ALL' || this.studentMatchesGrade(s, selectedGrade))
+    ).length;
+    const guestMode = this.examGuestModeSelect ? this.examGuestModeSelect.value : 'include_alpha';
+    const expectedLiveCount = guestMode === 'exclude' ? liveRegularCount : (liveRegularCount + liveGuestCount);
+    const savedNamedCount = list.filter(i => !this.isIncompleteLateStudent(i)).length;
+    const missingGuestCount = (guestMode !== 'exclude' && liveGuestCount > guestInList) ? (liveGuestCount - guestInList) : 0;
+
+    const guestTagHtml = guestInList > 0
+      ? `<span style="background: #f3e8ff; color: #7e22ce; border: 1px solid #d8b4fe; padding: 0.12rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;">🟣 រួមទាំងសិស្សផ្ញើ ${guestInList} នាក់ (លទ្ធផលបង្ហាញដាច់ដោយឡែក)</span>`
+      : '';
+
+    banner.style.display = 'flex';
+    if (isSaved) {
+      let actionHtml = '';
+      if (missingGuestCount > 0) {
+        actionHtml = `<button type="button" id="btnSyncMissingGuestsToExam"
+          style="padding: 0.25rem 0.7rem; border-radius: 7px; border: 1.5px solid #9333ea; background: #faf5ff; color: #7e22ce; font-size: 0.79rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem;">
+          <i class="ri-user-add-fill"></i> បញ្ចូលសិស្សផ្ញើ (${missingGuestCount} នាក់) ទៅបញ្ជីប្រឡង
+        </button>`;
+      } else if (selectedGrade !== 'ALL' && savedNamedCount !== expectedLiveCount) {
+        actionHtml = `<span style="color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; padding: 0.15rem 0.55rem; border-radius: 6px; font-size: 0.78rem;">⚠️ បញ្ជីសិស្សបច្ចុប្បន្នមាន ${expectedLiveCount} នាក់ (ខុសពីបញ្ជីរក្សាទុក ${savedNamedCount} នាក់) — ចុច «បញ្ចូលក្នុងប្រព័ន្ធប្រឡង» ដើម្បីធ្វើបច្ចុប្បន្នភាព</span>`;
+      }
+      banner.style.background = '#ecfdf5';
+      banner.style.border = '1.5px solid #a7f3d0';
+      banner.style.color = '#065f46';
+      banner.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+          <i class="ri-checkbox-circle-fill" style="color: #059669; font-size: 1.05rem;"></i>
+          <span>បានរក្សាទុកបញ្ជីឈ្មោះ <strong>«${periodTitle}»</strong> · ${gradeLabel}៖ <strong>${list.length} នាក់</strong> (${totalRooms} បន្ទប់${latePlaceholders > 0 ? `, សិស្សចូលក្រោយ ${latePlaceholders} នាក់` : ', សិស្សចូលក្រោយ 0 នាក់'})</span>
+          ${guestTagHtml}
+        </div>
+        ${actionHtml}
+      `;
+      const syncBtn = banner.querySelector('#btnSyncMissingGuestsToExam');
+      if (syncBtn) {
+        syncBtn.addEventListener('click', () => this.handleAssignExamRooms());
+      }
+    } else {
+      banner.style.background = '#fffbeb';
+      banner.style.border = '1.5px solid #fde68a';
+      banner.style.color = '#92400e';
+      banner.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+          <i class="ri-eye-line" style="color: #d97706; font-size: 1.05rem;"></i>
+          <span>កំពុងមើលជាមុនសម្រាប់ <strong>«${periodTitle}»</strong> · ${gradeLabel} (${list.length} នាក់ · ${totalRooms} បន្ទប់ · សិស្សចូលក្រោយ ${latePlaceholders} នាក់) — សូមចុចប៊ូតុងពណ៌បៃតង <strong>«បញ្ចូលក្នុងប្រព័ន្ធប្រឡង»</strong> ដើម្បីរក្សាទុក!</span>
+          ${guestTagHtml}
+        </div>
+      `;
+    }
+  }
+
+  handleCopyExamListFromMonth() {
+    const targetPeriod = this.getCurrentExamPrepPeriod();
+    const targetTitle = this.getExamPeriodTitle(targetPeriod);
+    const byPeriod = this.examArrangementsByPeriod || {};
+    const availableSources = Object.keys(byPeriod).filter(
+      pk => pk !== targetPeriod && Array.isArray(byPeriod[pk]) && byPeriod[pk].length > 0
+    );
+
+    if (availableSources.length === 0) {
+      this.showToast('មិនទាន់មានបញ្ជីឈ្មោះសិស្សប្រឡងពីខែផ្សេងសម្រាប់ចម្លងឡើយ!', 'warning');
+      return;
+    }
+
+    const optionsList = availableSources
+      .map((pk, idx) => `${idx + 1}. ${this.getExamPeriodTitle(pk)} (${byPeriod[pk].length} នាក់)`)
+      .join('\n');
+    const answer = prompt(
+      `ជ្រើសរើសលេខរៀងខែដែលចង់ចម្លងបញ្ជីឈ្មោះសិស្សប្រឡងមក «${targetTitle}»៖\n\n${optionsList}\n\n(វាយលេខ 1 ដល់ ${availableSources.length})`,
+      '1'
+    );
+    if (answer === null) return;
+    const choiceIdx = parseInt(String(answer).trim(), 10) - 1;
+    if (isNaN(choiceIdx) || choiceIdx < 0 || choiceIdx >= availableSources.length) {
+      this.showToast('លេខជ្រើសរើសមិនត្រឹមត្រូវទេ!', 'error');
+      return;
+    }
+
+    const srcPeriod = availableSources[choiceIdx];
+    const srcTitle = this.getExamPeriodTitle(srcPeriod);
+    const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
+    const gradeLabel = (GRADE_PRESETS[selectedGrade] && GRADE_PRESETS[selectedGrade].label) || 'គ្រប់កម្រិតថ្នាក់';
+
+    const copyAllGrades = confirm(
+      `តើអ្នកចង់ចម្លងបញ្ជីឈ្មោះពី «${srcTitle}» មក «${targetTitle}» សម្រាប់៖\n\n• ចុច OK = ចម្លងគ្រប់កម្រិតថ្នាក់ទាំងអស់ (${byPeriod[srcPeriod].length} នាក់)\n• ចុច Cancel = ចម្លងតែ «${gradeLabel}» ប៉ុណ្ណោះ`
+    );
+
+    const srcList = byPeriod[srcPeriod] || [];
+    const itemsToCopy = copyAllGrades
+      ? srcList
+      : srcList.filter(item => this.studentMatchesGrade(item, selectedGrade));
+
+    if (itemsToCopy.length === 0) {
+      this.showToast(`មិនមានទិន្នន័យសិស្សសម្រាប់ ${gradeLabel} ក្នុង «${srcTitle}» ឡើយ!`, 'warning');
+      return;
+    }
+
+    const copiedItems = itemsToCopy.map(item => {
+      const gk = item.gradeLevel || this.getStudentGradeKey(item) || selectedGrade;
+      const cfg = this.getExamConfigForGrade(gk, targetPeriod);
+      return {
+        ...JSON.parse(JSON.stringify(item)),
+        examPeriod: targetPeriod,
+        examDate: (cfg && cfg.date) ? cfg.date : ''
+      };
+    });
+
+    if (copyAllGrades) {
+      this.examArrangements = copiedItems;
+      this.examLateStudentCounts = this.examLateStudentCountsByPeriod && this.examLateStudentCountsByPeriod[srcPeriod]
+        ? JSON.parse(JSON.stringify(this.examLateStudentCountsByPeriod[srcPeriod]))
+        : {};
+      this.examGradeSettings = this.examGradeSettingsByPeriod && this.examGradeSettingsByPeriod[srcPeriod]
+        ? JSON.parse(JSON.stringify(this.examGradeSettingsByPeriod[srcPeriod]))
+        : {};
+    } else {
+      const others = (this.examArrangements || []).filter(item => !this.studentMatchesGrade(item, selectedGrade));
+      this.examArrangements = [...others, ...copiedItems];
+      const copiedLateCount = copiedItems.filter(item => this.isIncompleteLateStudent(item)).length;
+      if (!this.examLateStudentCounts) this.examLateStudentCounts = {};
+      this.examLateStudentCounts[selectedGrade] = copiedLateCount;
+      if (this.examGradeSettingsByPeriod && this.examGradeSettingsByPeriod[srcPeriod] && this.examGradeSettingsByPeriod[srcPeriod][selectedGrade]) {
+        if (!this.examGradeSettings) this.examGradeSettings = {};
+        this.examGradeSettings[selectedGrade] = JSON.parse(JSON.stringify(this.examGradeSettingsByPeriod[srcPeriod][selectedGrade]));
+      }
+    }
+
+    this.syncCurrentPeriodExamSnapshot(targetPeriod);
+    this.markExamMetaUpdated();
+    this.saveState();
+    this.renderExamView();
+    this.showToast(`បានចម្លងបញ្ជីឈ្មោះសិស្ស ${copiedItems.length} នាក់ ពី «${srcTitle}» មក «${targetTitle}» ជោគជ័យ!`, 'success');
   }
 
   updateExamGradeDropdownLabels() {
@@ -2318,17 +2898,22 @@ class ScoreManagementApp {
       Array.from(selectEl.options).forEach(opt => {
         if (opt.value === 'ALL') {
           const totalInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)).length;
-          opt.textContent = `គ្រប់កម្រិតថ្នាក់ (${totalInSystem} នាក់)`;
+          const totalGuest = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.isGuestStudent(s)).length;
+          opt.textContent = totalGuest > 0
+            ? `គ្រប់កម្រិតថ្នាក់ (${totalInSystem} + ផ្ញើ ${totalGuest} នាក់)`
+            : `គ្រប់កម្រិតថ្នាក់ (${totalInSystem} នាក់)`;
           return;
         }
         const g = grades.find(x => x.key === opt.value);
         if (!g) return;
         const countInSystem = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s) && this.studentMatchesGrade(s, g.key)).length;
+        const guestInGrade = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.isGuestStudent(s) && this.studentMatchesGrade(s, g.key)).length;
         const savedCount = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, g.key)).length;
+        const countLabel = guestInGrade > 0 ? `${countInSystem} + ផ្ញើ ${guestInGrade} នាក់` : `${countInSystem} នាក់`;
         if (savedCount > 0) {
-          opt.textContent = `${g.label} (${countInSystem} នាក់ - រៀបរួច ${savedCount} នាក់)`;
-        } else if (countInSystem > 0) {
-          opt.textContent = `${g.label} (${countInSystem} នាក់)`;
+          opt.textContent = `${g.label} (${countLabel} - រៀបរួច ${savedCount} នាក់)`;
+        } else if (countInSystem + guestInGrade > 0) {
+          opt.textContent = `${g.label} (${countLabel})`;
         } else {
           opt.textContent = `${g.label} (0 នាក់)`;
         }
@@ -3007,23 +3592,31 @@ class ScoreManagementApp {
         subjects: this.subjects || [],
         scores: this.scores || {},
         examArrangements: this.examArrangements || [],
+        examArrangementsByPeriod: this.examArrangementsByPeriod || {},
         roomSubjectSecrets: this.roomSubjectSecrets || {},
         roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
         examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
         examDateConfigs: this.examDateConfigs || {},
         activeScorePeriod: this.activeScorePeriod || null,
+        selectedExamPrepPeriod: this.selectedExamPrepPeriod || null,
+        examMetaUpdatedAt: this.examMetaUpdatedAt || null,
         classSections: this.classSections || [],
         examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
         examLateStudentCounts: this.examLateStudentCounts || {},
+        examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
         examGradeSettings: this.examGradeSettings || {},
+        examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
         classMgmtCommittees: this.classMgmtCommittees || {},
         studentStudyPlans: this.studentStudyPlans || {},
+        teacherTeachingPlans: this.teacherTeachingPlans || {},
+        s5s6Config: this.s5s6Config || null,
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
         studentAttendance: this.studentAttendance || {},
         teacherManagement: tmData,
+        userAccounts: typeof this.normalizeUserAccounts === 'function' ? this.normalizeUserAccounts(this.userAccounts) : (this.userAccounts || []),
         updatedAt: new Date().toISOString()
       };
       const insertState = this.sqliteDb.prepare(`INSERT OR REPLACE INTO app_state VALUES (?, ?);`);
@@ -3032,8 +3625,10 @@ class ScoreManagementApp {
       insertState.run(['student_attendance', JSON.stringify(this.studentAttendance || {})]);
       insertState.run(['class_mgmt_committees', JSON.stringify(this.classMgmtCommittees || {})]);
       insertState.run(['student_study_plans', JSON.stringify(this.studentStudyPlans || {})]);
+      insertState.run(['teacher_teaching_plans', JSON.stringify(this.teacherTeachingPlans || {})]);
       insertState.run(['homeroom_youth_teacher_name', this.getHomeroomYouthTeacherName()]);
       insertState.run(['teacher_management', JSON.stringify(tmData)]);
+      insertState.run(['user_accounts', JSON.stringify(fullStatePayload.userAccounts)]);
       insertState.free();
 
       this.sqliteDb.run('COMMIT;');
@@ -3261,16 +3856,26 @@ class ScoreManagementApp {
       subjects: this.subjects || [],
       scores: this.scores || {},
       examArrangements: this.examArrangements || [],
+      examArrangementsByPeriod: this.examArrangementsByPeriod || {},
+      examLateStudentCounts: this.examLateStudentCounts || {},
+      examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
+      examGradeSettings: this.examGradeSettings || {},
+      examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
       roomSubjectSecrets: this.roomSubjectSecrets || {},
+      roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
       examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
       examDateConfigs: this.examDateConfigs || {},
       activeScorePeriod: this.activeScorePeriod || null,
+      selectedExamPrepPeriod: this.selectedExamPrepPeriod || null,
+      examMetaUpdatedAt: this.examMetaUpdatedAt || null,
       classSections: this.classSections || [],
       examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
       curriculumConfigs: this.curriculumConfigs || {},
       homeroomCommittees: this.homeroomCommittees || {},
       classMgmtCommittees: this.classMgmtCommittees || {},
       studentStudyPlans: this.studentStudyPlans || {},
+      teacherTeachingPlans: this.teacherTeachingPlans || {},
+      s5s6Config: this.s5s6Config || null,
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
       bookLending: this.bookLending || {},
       studentAttendance: this.studentAttendance || {},
@@ -3282,6 +3887,7 @@ class ScoreManagementApp {
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_attendance', '${esc(JSON.stringify(this.studentAttendance || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('class_mgmt_committees', '${esc(JSON.stringify(this.classMgmtCommittees || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_study_plans', '${esc(JSON.stringify(this.studentStudyPlans || {}))}');\n`;
+    sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('teacher_teaching_plans', '${esc(JSON.stringify(this.teacherTeachingPlans || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('homeroom_youth_teacher_name', '${esc(this.getHomeroomYouthTeacherName())}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('teacher_management', '${esc(JSON.stringify(tmDump))}');\n`;
 
@@ -3850,8 +4456,32 @@ class ScoreManagementApp {
     if (!this.voiceScoreSectionSelect) return;
     const gradeKey = this.voiceScoreGradeSelect ? this.voiceScoreGradeSelect.value : (this.activeClass || 'grade_7');
     const classList = this.getClassListForGradeKey(gradeKey);
+    const allowedClasses = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
 
     const prevSection = this.voiceScoreSectionSelect.value;
+    if (allowedClasses !== null) {
+      const restricted = classList.length > 0 ? classList : allowedClasses;
+      this.voiceScoreSectionSelect.innerHTML = '';
+      restricted.forEach(clsName => {
+        const opt = document.createElement('option');
+        opt.value = clsName;
+        opt.textContent = `ថ្នាក់ ${clsName}`;
+        if (clsName === prevSection) opt.selected = true;
+        this.voiceScoreSectionSelect.appendChild(opt);
+      });
+      this.voiceScoreSectionSelect.disabled = restricted.length <= 1;
+      if (this.voiceScoreGradeSelect) {
+        const allowedGrades = typeof this.getAllowedGradeKeysForCurrentUser === 'function'
+          ? (this.getAllowedGradeKeysForCurrentUser() || [])
+          : [];
+        this.voiceScoreGradeSelect.disabled = allowedGrades.length <= 1;
+      }
+      return;
+    }
+
+    this.voiceScoreSectionSelect.disabled = false;
     this.voiceScoreSectionSelect.innerHTML = '<option value="ALL">-- គ្រប់ថ្នាក់ --</option>';
     classList.forEach(clsName => {
       const opt = document.createElement('option');
@@ -5924,6 +6554,7 @@ class ScoreManagementApp {
     this.overviewStatsPanel = document.getElementById('overviewStatsPanel');
     this.curriculumConfigPanel = document.getElementById('curriculumConfigPanel');
     this.teacherManagementPanel = document.getElementById('teacherManagementPanel');
+    this.userAccountsPanel = document.getElementById('userAccountsPanel');
     this.navTeacherGroup = document.getElementById('navTeacherGroup');
     this.navTeacherGroupToggle = document.getElementById('navTeacherGroupToggle');
     this.sidebarTeacherCount = document.getElementById('sidebarTeacherCount');
@@ -6047,6 +6678,14 @@ class ScoreManagementApp {
     this.navExamDateConfigBtn = document.getElementById('navExamDateConfigBtn');
 
     this.examPrepPanel = document.getElementById('examPrepPanel');
+    this.examPrepPeriodSelect = document.getElementById('examPrepPeriodSelect');
+    this.examPrepPeriodDateBadge = document.getElementById('examPrepPeriodDateBadge');
+    this.btnExamPrepSetActivePeriod = document.getElementById('btnExamPrepSetActivePeriod');
+    this.btnExamPrepSetActiveText = document.getElementById('btnExamPrepSetActiveText');
+    this.btnCopyExamListFromMonth = document.getElementById('btnCopyExamListFromMonth');
+    this.btnOpenExamDateConfigFromPrep = document.getElementById('btnOpenExamDateConfigFromPrep');
+    this.examSavedPeriodsStrip = document.getElementById('examSavedPeriodsStrip');
+    this.examListPeriodStatusBanner = document.getElementById('examListPeriodStatusBanner');
     this.tabExamListBtn = document.getElementById('tabExamListBtn');
     this.tabExamSecretBtn = document.getElementById('tabExamSecretBtn');
     this.tabExamAttendanceBtn = document.getElementById('tabExamAttendanceBtn');
@@ -6062,6 +6701,8 @@ class ScoreManagementApp {
     this.examStartRoomInput = document.getElementById('examStartRoomInput');
     this.examStudentsPerRoomInput = document.getElementById('examStudentsPerRoomInput');
     this.examLateStudentsInput = document.getElementById('examLateStudentsInput');
+    this.examGuestModeSelect = document.getElementById('examGuestModeSelect');
+    this.btnQuickAddGuestToExam = document.getElementById('btnQuickAddGuestToExam');
     this.btnAssignExamRooms = document.getElementById('btnAssignExamRooms');
     this.btnExportExamListCSV = document.getElementById('btnExportExamListCSV');
     this.btnResetExamArrangement = document.getElementById('btnResetExamArrangement');
@@ -7324,11 +7965,45 @@ class ScoreManagementApp {
       this.tabExamScoreEntryBtn.addEventListener('click', () => this.switchExamTab('examScoreEntry'));
     }
 
+    // Monthly Exam Period Selector Bar Events (រក្សាទុកបញ្ជីឈ្មោះសិស្សប្រឡងតាមខែ)
+    if (this.examPrepPeriodSelect) {
+      this.examPrepPeriodSelect.addEventListener('change', () => {
+        const val = this.examPrepPeriodSelect.value;
+        this.switchExamPeriodContext(val);
+        this.renderExamView();
+      });
+    }
+    if (this.btnExamPrepSetActivePeriod) {
+      this.btnExamPrepSetActivePeriod.addEventListener('click', () => {
+        const targetPeriod = this.getCurrentExamPrepPeriod();
+        this.applyActivePeriod(targetPeriod);
+        this.markExamMetaUpdated();
+        this.saveState();
+        this.renderExamView();
+        this.showToast(`បានកំណត់ «${this.getExamPeriodTitle(targetPeriod)}» ជាខែ Active ជោគជ័យ!`, 'success');
+      });
+    }
+    if (this.btnCopyExamListFromMonth) {
+      this.btnCopyExamListFromMonth.addEventListener('click', () => this.handleCopyExamListFromMonth());
+    }
+    if (this.btnOpenExamDateConfigFromPrep) {
+      this.btnOpenExamDateConfigFromPrep.addEventListener('click', () => {
+        const targetPeriod = this.getCurrentExamPrepPeriod();
+        if (this.examDateConfigPeriodSelect) {
+          this.examDateConfigPeriodSelect.value = targetPeriod;
+        }
+        this.switchToExamDateConfigView();
+        this.renderExamDateConfigTable();
+      });
+    }
+
     // Tab 1 Events
     if (this.examGradeSelect) {
       this.examGradeSelect.addEventListener('change', () => {
         const val = this.examGradeSelect.value;
         this.setActiveClass(val, true);
+        this.syncExamConfigControls(val);
+        this.renderExamPrepPeriodBar();
         this.renderExamArrangementTable(false);
       });
     }
@@ -7354,6 +8029,21 @@ class ScoreManagementApp {
       this.examLateStudentsInput.addEventListener('input', () => {
         this.saveCurrentExamGradeSettings();
         this.renderExamArrangementTable(true);
+      });
+    }
+    if (this.examGuestModeSelect) {
+      this.examGuestModeSelect.addEventListener('change', () => {
+        this.saveCurrentExamGradeSettings();
+        this.renderExamArrangementTable(true);
+      });
+    }
+    if (this.btnQuickAddGuestToExam) {
+      this.btnQuickAddGuestToExam.addEventListener('click', () => {
+        const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : (this.activeClass || 'grade_7');
+        this.openStudentModal(null, {
+          defaultCondition: 'សិស្សផ្ញើ',
+          defaultGradeKey: selectedGrade !== 'ALL' ? selectedGrade : (this.activeClass || 'grade_7')
+        });
       });
     }
     if (this.btnAssignExamRooms) {
@@ -8310,6 +9000,13 @@ class ScoreManagementApp {
               { v: 'sheet5_exam_g12_sci', label: 'Sheet 5៖ ស្ថិតិបេក្ខជនប្រឡងទុតិយភូមិ (វិទ្យាសាស្ត្រ)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រ • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' },
               { v: 'sheet6_exam_g12_soc', label: 'Sheet 6៖ ស្ថិតិបេក្ខជនប្រឡងទុតិយភូមិ (សង្គម)', hint: '(ថ្នាក់៖ វិទ្យាសាស្ត្រសង្គម • សម័យប្រឡង៖ ៩ សីហា ២០២៧)' }
             ]
+          },
+          {
+            key: 's5_s6_opening',
+            label: 'របាយការណ៍ S5, S6 នាបវេសនកាល',
+            options: [
+              { v: 'default', label: 'របាយការណ៍ S5, S6 (ឧបសម្ព័ន្ធ ១-២១ និងបវេសនកាល)', hint: '(ជ្រើសរើសទម្រង់ខាងក្រោម)' }
+            ]
           }
         ]
       },
@@ -8370,6 +9067,11 @@ class ScoreManagementApp {
             key: 'class_summary', label: 'សង្ខេបលទ្ធផលតាមថ្នាក់', options: [
               { v: 'summary', label: 'សម្រាប់គ្រូបន្ទុកថ្នាក់', hint: '(សិស្សសរុប ជាប់ ធ្លាក់ មធ្យមភាគ)' }
             ]
+          },
+          {
+            key: 'teacher_teaching_plan',
+            label: 'ផែនការគ្រូបង្រៀន',
+            desc: 'ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមគ្រូមុខវិជ្ជា (គ.ក.អ.ច) ដោយជ្រើសរើសឆ្នាំគោលដៅដែលសាលាអនុវត្ត'
           }
         ]
       },
@@ -9012,7 +9714,7 @@ class ScoreManagementApp {
         }
       });
     }
-    ['reportProgramSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect'].forEach(id => {
+    ['reportProgramSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect', 'chkReportIncludeGuest'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', () => this.hideReportPreview());
     });
@@ -9071,6 +9773,8 @@ class ScoreManagementApp {
         this.exportHomeroomWord(false);
       } else if (this.reportState && this.reportState.itemKey === 'monthly_attendance') {
         this.exportMonthlyAttendanceWord();
+      } else if (this.reportState && this.reportState.itemKey === 's5_s6_opening' && typeof this.exportS5S6Word === 'function') {
+        this.exportS5S6Word();
       }
     });
 
@@ -9210,7 +9914,7 @@ class ScoreManagementApp {
         const viewer = document.getElementById('reportPreviewCard');
         if (!viewer) return;
         if (document.fullscreenElement === viewer) {
-          document.exitFullscreen && document.exitFullscreen().catch(() => {});
+          document.exitFullscreen && document.exitFullscreen().catch(() => { });
           viewer.classList.remove('sis-fullscreen');
         } else if (viewer.classList.contains('sis-fullscreen')) {
           viewer.classList.remove('sis-fullscreen');
@@ -9658,7 +10362,7 @@ class ScoreManagementApp {
       card.style.display = 'none';
       card.classList.remove('sis-fullscreen');
       if (document.fullscreenElement === card && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
+        document.exitFullscreen().catch(() => { });
       }
     }
     const menu = document.getElementById('pdfSisToolsMenu');
@@ -9695,11 +10399,16 @@ class ScoreManagementApp {
     const isStudyResultSummary = isStudy && this.reportState.itemKey === 'study_result_summary';
     const isLibrary = groupKey === 'report_library';
     const isHomeroom = groupKey === 'report_homeroom';
+    const isStudentList = (groupKey === 'report_student' && this.reportState.itemKey === 'student_list');
     const isAttendance = (groupKey === 'report_student' && this.reportState.itemKey === 'monthly_attendance');
     const isExamCandidates = (groupKey === 'report_student' && this.reportState.itemKey === 'exam_candidates');
+    const isS5S6 = (groupKey === 'report_student' && this.reportState.itemKey === 's5_s6_opening');
+    const isTeacherPlan = (groupKey === 'report_teacher' && this.reportState.itemKey === 'teacher_teaching_plan');
+    const filterGrid = document.querySelector('#view-reports .report-filter-grid');
     const studyBlock = document.getElementById('studyReportOptionsBlock');
     const schoolLevelField = document.getElementById('reportSchoolLevelField');
     const classField = document.getElementById('reportClassField');
+    const includeGuestField = document.getElementById('reportIncludeGuestField');
     const rowGradePct = document.getElementById('studyRowGradePct');
     const rowNameDisplay = document.getElementById('studyRowNameDisplay');
     const rowGrouping = document.getElementById('studyRowGrouping');
@@ -9709,25 +10418,31 @@ class ScoreManagementApp {
     const homeroomBlock = document.getElementById('homeroomReportOptionsBlock');
     const attendanceBlock = document.getElementById('attendanceReportOptionsBlock');
     const examCandidatesBlock = document.getElementById('examCandidatesOptionsBlock');
+    const s5s6Block = document.getElementById('s5s6ReportOptionsBlock');
+    const teacherPlanBlock = document.getElementById('teacherPlanOptionsBlock');
     const optionsHead = document.getElementById('reportOptionsHead');
 
+    if (filterGrid) filterGrid.style.display = isTeacherPlan ? 'none' : '';
     if (studyBlock) studyBlock.style.display = isStudy ? 'flex' : 'none';
     if (schoolLevelField) schoolLevelField.style.display = isStudyResultSummary ? 'flex' : 'none';
     if (classField) classField.style.display = isStudyResultSummary ? 'none' : 'flex';
+    if (includeGuestField) includeGuestField.style.display = isStudentList ? 'flex' : 'none';
     if (rowGradePct) rowGradePct.style.display = isStudyResultSummary ? 'flex' : 'none';
     if (rowNameDisplay) rowNameDisplay.style.display = isStudyResultSummary ? 'none' : 'flex';
     if (rowGrouping) rowGrouping.style.display = isStudyResultSummary ? 'none' : 'flex';
     if (checkboxGrid) checkboxGrid.style.display = isStudyResultSummary ? 'none' : 'grid';
-    if (genericOptsRow) genericOptsRow.style.display = (!isStudy && !isLibrary) ? 'flex' : 'none';
+    if (genericOptsRow) genericOptsRow.style.display = (!isStudy && !isLibrary && !isS5S6 && !isTeacherPlan) ? 'flex' : 'none';
     if (libraryBlock) libraryBlock.style.display = isLibrary ? 'flex' : 'none';
     if (homeroomBlock) homeroomBlock.style.display = isHomeroom ? 'flex' : 'none';
     if (attendanceBlock) attendanceBlock.style.display = isAttendance ? 'flex' : 'none';
     if (examCandidatesBlock) examCandidatesBlock.style.display = isExamCandidates ? 'flex' : 'none';
+    if (s5s6Block) s5s6Block.style.display = isS5S6 ? 'flex' : 'none';
+    if (teacherPlanBlock) teacherPlanBlock.style.display = isTeacherPlan ? 'flex' : 'none';
     const isStudyPlan = (isHomeroom && this.reportState.itemKey === 'student_study_plan');
     const isClassStudentPlan = (isHomeroom && this.reportState.itemKey === 'class_student_plan');
     const isClassStudyResult = (isHomeroom && this.reportState.itemKey === 'class_study_result');
     const btnReportWord = document.getElementById('btnReportWord');
-    if (btnReportWord) btnReportWord.style.display = ((isHomeroom && !isClassStudentPlan && !isClassStudyResult) || isAttendance) ? 'inline-flex' : 'none';
+    if (btnReportWord) btnReportWord.style.display = ((isHomeroom && !isClassStudentPlan && !isClassStudyResult) || isAttendance || isS5S6) ? 'inline-flex' : 'none';
     if (optionsHead) {
       optionsHead.textContent = isStudy
         ? 'កំណត់រចនាសម្ព័ន្ធរបាយការណ៍'
@@ -9740,7 +10455,8 @@ class ScoreManagementApp {
               : (isStudyPlan
                 ? 'កំណត់ផែនការសិក្សា១ឆ្នាំរបស់សិស្សតាមថ្នាក់'
                 : (isHomeroom ? 'កំណត់ទម្រង់ និងសមាសភាពគណៈកម្មាធិការតាមថ្នាក់'
-                  : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ' : 'កំណត់ទម្រង់នៃរបាយការណ៍'))))));
+                  : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ'
+                    : (isTeacherPlan ? 'កំណត់ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមគ្រូមុខវិជ្ជា (គ.ក.អ.ច)' : 'កំណត់ទម្រង់នៃរបាយការណ៍')))))));
     }
 
     if (isStudyPlan) {
@@ -9818,6 +10534,9 @@ class ScoreManagementApp {
       this.reportGradeInitialized = true;
     }
     this.populateReportClassSelect();
+    if (typeof this.enforceHomeroomReportFilters === 'function') {
+      this.enforceHomeroomReportFilters();
+    }
 
     // For library or homeroom, if class is ALL, auto-select first specific class if available
     // (Keep ALL selectable for monthly_attendance so users can print an entire grade level)
@@ -9932,6 +10651,10 @@ class ScoreManagementApp {
       this.renderHomeroomCommitteeView();
     } else if (isAttendance) {
       this.renderAttendanceDataEntryView();
+    } else if (isS5S6 && typeof this.renderS5S6OptionsUI === 'function') {
+      this.renderS5S6OptionsUI();
+    } else if (isTeacherPlan && typeof this.renderTeacherPlanOptionsView === 'function') {
+      this.renderTeacherPlanOptionsView();
     }
   }
 
@@ -11012,6 +11735,7 @@ class ScoreManagementApp {
         projectTitle: defaultProject,
         teacherName: fallbackTeacher.name,
         teacherPhone: fallbackTeacher.phone,
+        parentInfoDisplayMode: 'info',
         periods: defaultPeriods.map(p => ({ ...p })),
         selectedStudentId: '',
         students: {},
@@ -11026,6 +11750,7 @@ class ScoreManagementApp {
       if (existing.projectTitle === undefined) existing.projectTitle = defaultProject;
       if (!existing.teacherName && fallbackTeacher.name) existing.teacherName = fallbackTeacher.name;
       if (!existing.teacherPhone && fallbackTeacher.phone) existing.teacherPhone = fallbackTeacher.phone;
+      if (existing.parentInfoDisplayMode !== 'dots') existing.parentInfoDisplayMode = 'info';
       if (!Array.isArray(existing.periods) || existing.periods.length !== 10) {
         existing.periods = defaultPeriods.map((dp, idx) => {
           const cur = Array.isArray(existing.periods) ? existing.periods[idx] : null;
@@ -11332,6 +12057,7 @@ class ScoreManagementApp {
     const locVal = readVal('#spLocationInput');
     const tName = readVal('#spTeacherNameInput');
     const tPhone = readVal('#spTeacherPhoneInput');
+    const parentModeEl = block.querySelector('input[name="spParentInfoMode"]:checked');
 
     if (provHead !== null) rec.schoolProvinceHeader = provHead;
     if (schName !== null) rec.schoolName = schName;
@@ -11339,6 +12065,7 @@ class ScoreManagementApp {
     if (locVal !== null) rec.location = locVal;
     if (tName !== null) rec.teacherName = tName;
     if (tPhone !== null) rec.teacherPhone = tPhone;
+    if (parentModeEl) rec.parentInfoDisplayMode = parentModeEl.value === 'dots' ? 'dots' : 'info';
 
     block.querySelectorAll('.sp-period-label-input').forEach(inp => {
       const pIdx = parseInt(inp.getAttribute('data-pidx'), 10);
@@ -11432,6 +12159,7 @@ class ScoreManagementApp {
         </div>
       </div>`;
 
+    const parentMode = rec.parentInfoDisplayMode === 'dots' ? 'dots' : 'info';
     const metaCardHtml = `
       <div style="margin-top:10px; padding:12px 14px; background:#fff; border:1px solid #cbd5e1; border-radius:12px;">
         <div style="font-weight:700; color:#1e293b; font-size:0.9rem; margin-bottom:8px;">🏫 ព័ត៌មានសាលារៀន និងគ្រូបន្ទុកថ្នាក់ (ប្រើរួមសម្រាប់ថ្នាក់ទាំងមូល)</div>
@@ -11459,6 +12187,22 @@ class ScoreManagementApp {
           <div>
             <label style="display:block; font-size:0.75rem; font-weight:700; color:#475569; margin-bottom:2px;">លេខទូរស័ព្ទគ្រូ</label>
             <input type="text" class="form-input" id="spTeacherPhoneInput" value="${esc(rec.teacherPhone)}" placeholder="0xx xxx xxx" style="width:100%; font-size:0.84rem;" />
+          </div>
+        </div>
+        <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:#1e293b;">📝 ការបង្ហាញព័ត៌មានគ្រួសារលើសន្លឹករបាយការណ៍</div>
+            <div style="font-size:0.74rem; color:#64748b;">សញ្ញាចុចៗ (.....) កំណត់តែលើ៖ ស្ថានភាពគ្រួសារ, ឈ្មោះឪពុកម្តាយ និងលេខទូរស័ព្ទ/ហ្វេសបុក</div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <label class="sp-parent-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${parentMode === 'info' ? '#2563eb' : '#cbd5e1'}; background:${parentMode === 'info' ? '#eff6ff' : '#f8fafc'}; color:${parentMode === 'info' ? '#1d4ed8' : '#334155'};">
+              <input type="radio" name="spParentInfoMode" value="info"${parentMode === 'info' ? ' checked' : ''} style="margin:0; accent-color:#2563eb;" />
+              <span>បង្ហាញព័ត៌មាន</span>
+            </label>
+            <label class="sp-parent-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${parentMode === 'dots' ? '#2563eb' : '#cbd5e1'}; background:${parentMode === 'dots' ? '#eff6ff' : '#f8fafc'}; color:${parentMode === 'dots' ? '#1d4ed8' : '#334155'};">
+              <input type="radio" name="spParentInfoMode" value="dots"${parentMode === 'dots' ? ' checked' : ''} style="margin:0; accent-color:#2563eb;" />
+              <span>ចេញសញ្ញាចុចៗ (.....) សម្រាប់សិស្សបំពេញ</span>
+            </label>
           </div>
         </div>
       </div>`;
@@ -11617,6 +12361,22 @@ class ScoreManagementApp {
       el.addEventListener('change', () => this.collectStudentStudyPlanInputsFromDom());
     };
     block.querySelectorAll('input[type="text"], .sp-grade-select').forEach(bindInputSave);
+    block.querySelectorAll('input[name="spParentInfoMode"]').forEach(rad => {
+      rad.addEventListener('change', () => {
+        this.collectStudentStudyPlanInputsFromDom();
+        block.querySelectorAll('.sp-parent-mode-opt').forEach(lbl => {
+          const inp = lbl.querySelector('input[name="spParentInfoMode"]');
+          const active = Boolean(inp && inp.checked);
+          lbl.style.borderColor = active ? '#2563eb' : '#cbd5e1';
+          lbl.style.background = active ? '#eff6ff' : '#f8fafc';
+          lbl.style.color = active ? '#1d4ed8' : '#334155';
+        });
+        const pCard = document.getElementById('reportPreviewCard');
+        if (pCard && pCard.style.display !== 'none' && this.reportState && this.reportState.itemKey === 'student_study_plan') {
+          this.previewReport({ scroll: false });
+        }
+      });
+    });
     block.querySelectorAll('.sp-period-key-select').forEach(sel => {
       sel.addEventListener('change', () => {
         this.collectStudentStudyPlanInputsFromDom();
@@ -12745,11 +13505,12 @@ class ScoreManagementApp {
       const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
       const genderDisp = isBlank ? '..........' : (s.gender || '......');
       const classDisp = s.className ? String(s.className) : '..........';
-      const famDisp = isBlank ? '................' : String(s.familyStatus || 'មធ្យម');
-      const fatherNameDisp = isBlank ? '................................' : String(s.fatherName || '');
-      const fatherContactDisp = isBlank ? '............................' : String(s.fatherContact || '');
-      const motherNameDisp = isBlank ? '................................' : String(s.motherName || '');
-      const motherContactDisp = isBlank ? '............................' : String(s.motherContact || '');
+      const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
+      const famDisp = useParentDots ? '................' : String(s.familyStatus || 'មធ្យម');
+      const fatherNameDisp = useParentDots ? '................................' : String(s.fatherName || '');
+      const fatherContactDisp = useParentDots ? '............................' : String(s.fatherContact || '');
+      const motherNameDisp = useParentDots ? '................................' : String(s.motherName || '');
+      const motherContactDisp = useParentDots ? '............................' : String(s.motherContact || '');
       const teacherNameDisp = String(meta.teacherName || (isBlank ? '................................' : ''));
       const teacherPhoneDisp = String(meta.teacherPhone || (isBlank ? '............................' : ''));
       const teacherSignName = meta.teacherName ? String(meta.teacherName) : '';
@@ -14671,11 +15432,26 @@ class ScoreManagementApp {
       ])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       : [...new Set(valid.map(s => String(s.class || s.newClass || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
+    const allowedClassesForAtt = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
+    const allowedGradesForAtt = typeof this.getAllowedGradeKeysForCurrentUser === 'function'
+      ? this.getAllowedGradeKeysForCurrentUser()
+      : null;
+
     const buildGradeOptions = () => {
-      return gradeOptionList.map(g => `<option value="${g.v}" ${g.v === (f.gradeKey || 'ALL') ? 'selected' : ''}>${g.l}</option>`).join('');
+      const pool = (allowedGradesForAtt !== null)
+        ? gradeOptionList.filter(g => allowedGradesForAtt.includes(g.v))
+        : gradeOptionList;
+      return pool.map(g => `<option value="${g.v}" ${g.v === (f.gradeKey || 'ALL') ? 'selected' : ''}>${g.l}</option>`).join('');
     };
 
     const buildClassOptions = () => {
+      if (allowedClassesForAtt !== null) {
+        const restrictedPool = gradeClassesPool.filter(c => this.isClassAllowedForCurrentUser(c));
+        const finalPool = restrictedPool.length > 0 ? restrictedPool : allowedClassesForAtt;
+        return finalPool.map(c => `<option value="${this.escapeReportHtml(c)}" ${c === f.classVal ? 'selected' : ''}>ថ្នាក់ ${this.escapeReportHtml(c)}</option>`).join('');
+      }
       const allLabel = `ទាំងអស់ (${gradeLabel} • ${targetClasses.length} ថ្នាក់)`;
       return `<option value="ALL" ${isWholeGrade ? 'selected' : ''}>${this.escapeReportHtml(allLabel)}</option>` +
         gradeClassesPool.map(c => `<option value="${this.escapeReportHtml(c)}" ${!isWholeGrade && c === f.classVal ? 'selected' : ''}>ថ្នាក់ ${this.escapeReportHtml(c)}</option>`).join('');
@@ -14732,11 +15508,15 @@ class ScoreManagementApp {
 
       const totalAbs = cCount + aCount;
       const isFem = stu.gender === 'ស្រី';
+      const isGuestStu = this.isGuestStudent(stu);
+      const guestPillHtml = isGuestStu
+        ? ` <span style="display:inline-block; margin-left:4px; padding:0px 5px; border-radius:999px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.68rem; font-weight:700; vertical-align:middle;">សិស្សផ្ញើ</span>`
+        : '';
 
       tableRowsHtml += `
         <tr class="att-student-row" data-student-id="${this.escapeReportHtml(sId)}">
           <td style="width: 38px; text-align: center; border: 1px solid #cbd5e1; padding: 4px; font-weight: 600; background: #ffffff; color: #334155; font-size: 0.82rem;">${idx + 1}</td>
-          <td style="width: 165px; min-width: 155px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; text-align: left; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; white-space: nowrap; background: #ffffff; font-size: 0.88rem;">${this.escapeReportHtml(stu.khmerName || '')}</td>
+          <td style="width: 165px; min-width: 155px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; text-align: left; border: 1px solid #cbd5e1; padding: 4px 8px; font-weight: 600; white-space: nowrap; background: #ffffff; font-size: 0.88rem;">${this.escapeReportHtml(stu.khmerName || '')}${guestPillHtml}</td>
           <td style="width: 46px; min-width: 44px; text-align: center; border: 1px solid #cbd5e1; padding: 4px 2px; font-weight: 500; background: #ffffff; color: ${isFem ? '#db2777' : '#334155'}; font-size: 0.82rem; white-space: nowrap;">${this.escapeReportHtml(stu.gender || '')}</td>
           ${dayCells}
           <td class="cnt-c" style="width: 32px; text-align: center; border: 1px solid #cbd5e1; padding: 4px 2px; font-weight: 700; color: #1d4ed8; background: #ffffff; font-size: 0.85rem;">${cCount}</td>
@@ -14787,14 +15567,14 @@ class ScoreManagementApp {
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px;">
           <div style="display: flex; align-items: center; gap: 6px;">
             <label style="font-size: 0.84rem; font-weight: 600; color: #475569;">កម្រិតថ្នាក់៖</label>
-            <select id="attGradeSelect" class="study-field-select" style="min-width: 120px; font-weight: 600;">
+            <select id="attGradeSelect" class="study-field-select" style="min-width: 120px; font-weight: 600;" ${allowedGradesForAtt !== null && allowedGradesForAtt.length <= 1 ? 'disabled' : ''}>
               ${buildGradeOptions()}
             </select>
           </div>
 
           <div style="display: flex; align-items: center; gap: 6px;">
             <label style="font-size: 0.84rem; font-weight: 600; color: #475569;">ថ្នាក់ (បោះពុម្ព)៖</label>
-            <select id="attClassSelect" class="study-field-select" style="min-width: 165px; font-weight: 600;">
+            <select id="attClassSelect" class="study-field-select" style="min-width: 165px; font-weight: 600;" ${allowedClassesForAtt !== null && allowedClassesForAtt.length <= 1 ? 'disabled' : ''}>
               ${buildClassOptions()}
             </select>
           </div>
@@ -15888,6 +16668,11 @@ class ScoreManagementApp {
       ];
     }
     classes = [...new Set(classes)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (typeof this.isHomeroomTeacherUser === 'function' && this.isHomeroomTeacherUser()) {
+      this.enforceHomeroomReportFilters();
+      return;
+    }
+    classSel.disabled = false;
     classSel.innerHTML = '<option value="ALL">ទាំងអស់</option>' + classes.map(c => `<option value="${c}">${c}</option>`).join('');
     classSel.value = classes.includes(prev) ? prev : 'ALL';
   }
@@ -15914,10 +16699,23 @@ class ScoreManagementApp {
   getReportFilters() {
     const isGuestStudy = this.reportState && this.reportState.group === 'report_guest_study';
     const isStudy = (this.reportState && this.reportState.group === 'report_study') || isGuestStudy;
-    const gradeKey = (document.getElementById('reportGradeSelect') || {}).value || 'ALL';
-    const schoolLevel = (document.getElementById('reportSchoolLevelSelect') || {}).value || 'ALL';
-    const classVal = (document.getElementById('reportClassSelect') || {}).value || 'ALL';
-    const program = (document.getElementById('reportProgramSelect') || {}).value || 'ALL';
+    let gradeKey = (document.getElementById('reportGradeSelect') || {}).value || 'ALL';
+    let schoolLevel = (document.getElementById('reportSchoolLevelSelect') || {}).value || 'ALL';
+    let classVal = (document.getElementById('reportClassSelect') || {}).value || 'ALL';
+    let program = (document.getElementById('reportProgramSelect') || {}).value || 'ALL';
+
+    if (typeof this.isHomeroomTeacherUser === 'function' && this.isHomeroomTeacherUser()) {
+      const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
+      const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+      if (allowedGrades.length > 0 && !allowedGrades.includes(gradeKey)) {
+        gradeKey = allowedGrades[0];
+      }
+      if (allowedClasses.length > 0 && !this.isClassAllowedForCurrentUser(classVal)) {
+        classVal = allowedClasses[0];
+      }
+      schoolLevel = 'ALL';
+      program = 'ALL';
+    }
 
     let period = 'sem1_exam';
     if (isStudy) {
@@ -15950,12 +16748,14 @@ class ScoreManagementApp {
       ? attBlock.querySelector('#attShowSundaysChk')
       : null;
     const showSundays = sunChk ? !!sunChk.checked : (this.attendanceShowSundays !== false);
+    const includeGuestChk = document.getElementById('chkReportIncludeGuest');
+    const includeGuestInStudentList = includeGuestChk ? !!includeGuestChk.checked : true;
 
     return {
       gradeKey, schoolLevel, classVal, program, period, showDate, signDate, showPrincipal,
       signTeacher, teacherRole, targetType, scaleType, nameDisplay, grouping,
       showClassAvg, showClassAvgMention, showSubjectRank, showSubjectRankMention, showAbsence,
-      asGradePct, showSundays,
+      asGradePct, showSundays, includeGuestInStudentList,
       guestMode: isGuestStudy ? 'only' : 'exclude'
     };
   }
@@ -16178,7 +16978,11 @@ class ScoreManagementApp {
     ].filter(Boolean).join(' - ');
     const data = { title: 'បញ្ជីសិស្ស', subtitle: scopeLabel, columns: [], rows: [], footer: null, cards: null, filters: f };
     const isF = s => s.gender === 'ស្រី';
-    const list = this.getReportStudents(f);
+    const listFilters = { ...f, guestMode: (f && f.includeGuestInStudentList === false) ? 'exclude' : 'include' };
+    const list = this.getReportStudents(listFilters);
+    const guestCountInList = list.filter(s => this.isGuestStudent(s)).length;
+    const regularCountInList = list.length - guestCountInList;
+    const guestSummaryNote = guestCountInList > 0 ? ` (ជាក់ស្ដែង ${regularCountInList} + សិស្សផ្ញើ ${guestCountInList})` : '';
     const gradeStr = String(f.gradeKey || '');
 
     const isGrade7 = option === 'grade7' || (option !== 'basic' && option !== 'detail' && option !== 'extra' && option !== 'grade8_9' && option !== 'grade10_12' && gradeStr === 'grade_7');
@@ -16229,7 +17033,7 @@ class ScoreManagementApp {
             s.diplomaCenter || s.examCenter || '',
             s.diplomaRoom || s.room || '',
             s.diplomaDesk || s.desk || s.seatNo || '',
-            ''
+            this.isGuestStudent(s) ? 'សិស្សផ្ញើ' : ''
           ];
         });
         appendBlankRows(11);
@@ -16245,7 +17049,7 @@ class ScoreManagementApp {
             this.resolveStudentFromClass(s, repeatVal),
             repeatVal,
             this.formatShortPrimarySchoolName(s.transferFrom || ''),
-            ''
+            this.isGuestStudent(s) ? 'សិស្សផ្ញើ' : ''
           ];
         });
         appendBlankRows(8);
@@ -16263,27 +17067,27 @@ class ScoreManagementApp {
             g7School.fromSchool,
             repeatVal,
             g7School.transferFrom,
-            ''
+            this.isGuestStudent(s) ? 'សិស្សផ្ញើ' : ''
           ];
         });
         appendBlankRows(9);
       }
-      data.summary = `សិស្សសរុប៖ ${list.length} នាក់ | សិស្សស្រី៖ ${totalFemale} នាក់`;
+      data.summary = `សិស្សសរុប៖ ${list.length} នាក់${guestSummaryNote} | សិស្សស្រី៖ ${totalFemale} នាក់`;
     } else if (option === 'basic') {
       data.title = 'បញ្ជីរាយនាមសិស្ស';
       data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ឈ្មោះឡាតាំង', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់'];
-      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.latinName || '', s.gender, this.formatReportDob(s.dob), s.class || '']);
-      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+      data.rows = list.map((s, i) => [i + 1, s.id, this.isGuestStudent(s) ? `${s.khmerName} (សិស្សផ្ញើ)` : s.khmerName, s.latinName || '', s.gender, this.formatReportDob(s.dob), s.class || '']);
+      data.summary = `សរុប៖ ${list.length} នាក់${guestSummaryNote} ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
     } else if (option === 'detail') {
       data.title = 'បញ្ជីរាយនាមសិស្ស';
       data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'ថ្ងៃខែឆ្នាំកំណើត', 'ថ្នាក់', 'អាណាព្យាបាល', 'លេខទូរស័ព្ទ', 'អាសយដ្ឋាន'];
-      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.formatReportDob(s.dob), s.class || '', s.guardian || '', s.phone || '', s.address || '']);
-      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+      data.rows = list.map((s, i) => [i + 1, s.id, this.isGuestStudent(s) ? `${s.khmerName} (សិស្សផ្ញើ)` : s.khmerName, s.gender, this.formatReportDob(s.dob), s.class || '', s.guardian || '', s.phone || '', s.address || '']);
+      data.summary = `សរុប៖ ${list.length} នាក់${guestSummaryNote} ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
     } else {
       data.title = 'បញ្ជីរាយនាមសិស្ស';
       data.columns = ['ល.រ', 'អត្តលេខ', 'គោត្តនាម និងនាម', 'ភេទ', 'អាយុ', 'ប្រភេទថ្នាក់', 'ថ្នាក់ចាស់', 'ថ្នាក់ថ្មី', 'ស្ថានភាព'];
-      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.computeReportAge(s.dob, f.signDate) ?? '', s.classType || '', s.oldClass || '', s.class || '', s.status || 'កំពុងរៀន']);
-      data.summary = `សរុប៖ ${list.length} នាក់ ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
+      data.rows = list.map((s, i) => [i + 1, s.id, s.khmerName, s.gender, this.computeReportAge(s.dob, f.signDate) ?? '', s.classType || '', s.oldClass || '', s.class || '', this.isGuestStudent(s) ? 'សិស្សផ្ញើ' : (s.status || 'កំពុងរៀន')]);
+      data.summary = `សរុប៖ ${list.length} នាក់${guestSummaryNote} ក្នុងនោះស្រី៖ ${list.filter(isF).length} នាក់`;
     }
     return data;
   }
@@ -16434,6 +17238,9 @@ class ScoreManagementApp {
       }
       case 'provincial_exam_bundle': {
         return this.buildProvincialExamBundleReportData(f, option);
+      }
+      case 's5_s6_opening': {
+        return typeof this.buildS5S6ReportData === 'function' ? this.buildS5S6ReportData(f, option) : null;
       }
       case 'transcript':
       case 'result_list': {
@@ -16657,6 +17464,12 @@ class ScoreManagementApp {
           return [i + 1, g.key, arr.length, arr.filter(r => isF(r.student)).length, p, arr.length - p,
           arr.length ? `${((p / arr.length) * 100).toFixed(1)}%` : '0%', avg.toFixed(2), top && top.total > 0 ? top.student.khmerName : '-'];
         });
+        break;
+      }
+      case 'teacher_teaching_plan': {
+        if (typeof this.buildTeacherTeachingPlanReportData === 'function') {
+          return this.buildTeacherTeachingPlanReportData(f);
+        }
         break;
       }
       case 'book_lending_entry':
@@ -17239,6 +18052,7 @@ class ScoreManagementApp {
       studyPlanOption: option,
       studyPlanMeta: {
         ...rec,
+        parentInfoDisplayMode: rec.parentInfoDisplayMode === 'dots' ? 'dots' : 'info',
         lunarDate: formattedDates.lunarDate,
         solarDate: formattedDates.solarDate,
         periods: (rec.periods || []).map(p => ({ ...p }))
@@ -17676,11 +18490,12 @@ class ScoreManagementApp {
     const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
     const genderDisp = isBlank ? '..........' : (s.gender || '......');
     const classDisp = s.className ? esc(s.className) : '..........';
-    const famDisp = isBlank ? '................' : esc(s.familyStatus || 'មធ្យម');
-    const fatherNameDisp = isBlank ? '................................' : esc(s.fatherName || '');
-    const fatherContactDisp = isBlank ? '............................' : esc(s.fatherContact || '');
-    const motherNameDisp = isBlank ? '................................' : esc(s.motherName || '');
-    const motherContactDisp = isBlank ? '............................' : esc(s.motherContact || '');
+    const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
+    const famDisp = useParentDots ? '................' : esc(s.familyStatus || 'មធ្យម');
+    const fatherNameDisp = useParentDots ? '................................' : esc(s.fatherName || '');
+    const fatherContactDisp = useParentDots ? '............................' : esc(s.fatherContact || '');
+    const motherNameDisp = useParentDots ? '................................' : esc(s.motherName || '');
+    const motherContactDisp = useParentDots ? '............................' : esc(s.motherContact || '');
     const teacherNameDisp = esc(meta.teacherName || (isBlank ? '................................' : ''));
     const teacherPhoneDisp = esc(meta.teacherPhone || (isBlank ? '............................' : ''));
     const teacherSignName = meta.teacherName ? esc(meta.teacherName) : '';
@@ -19301,10 +20116,6 @@ class ScoreManagementApp {
     const isDropoutStatus = (s) => ['ឈប់រៀន', 'បោះបង់', 'ទៅសាលាផ្សេង', 'មរណភាព'].includes(
       String((s && (s.studentStatus || s.status)) || '').trim()
     );
-    const hasPeriodScore = (stu) => {
-      const pScores = (this.scores && this.scores[stu.id] && (this.scores[stu.id][period] || (period === 'test_early' && this.scores[stu.id]['year_start_test']))) || null;
-      return !!(pScores && typeof pScores === 'object' && Object.values(pScores).some(v => v !== '' && v !== null && !isNaN(v)));
-    };
 
     const gradeSpecs = [
       { key: 'grade_7', no: 1, label: '7', level: 'lower', program: 'general' },
@@ -19367,7 +20178,7 @@ class ScoreManagementApp {
       if (isEarlyTest) {
         enrolledPool = [...actInGrade, ...trashInGrade];
         dropPool = trashInGrade;
-        scorePool = [...actInGrade, ...trashInGrade.filter(hasPeriodScore)];
+        scorePool = actInGrade;
       } else {
         enrolledPool = actInGrade.filter(s => !isLeaveStatusActive(s));
         scorePool = enrolledPool;
@@ -21472,6 +22283,9 @@ class ScoreManagementApp {
     if (data.isClassStudentPlan) {
       return this.buildClassStudentPlanHtml(data);
     }
+    if (data.isTeacherTeachingPlan && typeof this.buildTeacherTeachingPlanHtml === 'function') {
+      return this.buildTeacherTeachingPlanHtml(data);
+    }
     if (data.isClassStudyResult) {
       return this.buildClassStudyResultHtml(data);
     }
@@ -22363,6 +23177,10 @@ class ScoreManagementApp {
       this.collectHomeroomInputsFromDom();
     } else if (this.reportState && this.reportState.itemKey === 'monthly_attendance') {
       this.collectAttendanceInputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 's5_s6_opening' && typeof this.collectS5S6InputsFromDom === 'function') {
+      this.collectS5S6InputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 'teacher_teaching_plan' && typeof this.collectTeacherPlanInputsFromDom === 'function') {
+      this.collectTeacherPlanInputsFromDom();
     }
     const data = this.buildReportData();
     const card = document.getElementById('reportPreviewCard');
@@ -22374,18 +23192,20 @@ class ScoreManagementApp {
     this.clearSisPdfFind();
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
-      ? true
-      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult)
-        ? false
-        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
+    const isLandscape = data.isS5S6Report
+      ? !!data.isLandscape
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
+        ? true
+        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan)
+          ? false
+          : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7))));
     const sheetCls = 'pdf-a4-sheet' + (isLandscape
       ? ' landscape'
       : (data.isMonthlyAttendance
         ? ' att-portrait-sheet'
         : (data.isStudentStudyPlan
           ? ' sp-portrait-sheet'
-          : ((data.isClassStudyResult || data.isClassStudentPlan) ? ' csr-portrait-sheet' : ''))));
+          : ((data.isClassStudyResult || data.isClassStudentPlan || data.isTeacherTeachingPlan) ? ' csr-portrait-sheet' : ''))));
 
     // Signatures / Footer
     let signHtml = '';
@@ -22424,22 +23244,24 @@ class ScoreManagementApp {
         </div>`;
     }
 
-    const tableHtml = (data.isHomeroomCommittee && data.isDiagram)
-      ? this.buildHomeroomDiagramHtml(data)
-      : (data.isMonthlyAttendance
-        ? this.buildMonthlyAttendanceTableHtml(data)
-        : (data.cards
-          ? this.buildReportCardsHtml(data.cards)
-          : this.buildReportTableHtml(data)));
+    const tableHtml = data.isS5S6Report && typeof this.buildS5S6ReportHtml === 'function'
+      ? this.buildS5S6ReportHtml(data)
+      : ((data.isHomeroomCommittee && data.isDiagram)
+        ? this.buildHomeroomDiagramHtml(data)
+        : (data.isMonthlyAttendance
+          ? this.buildMonthlyAttendanceTableHtml(data)
+          : (data.cards
+            ? this.buildReportCardsHtml(data.cards)
+            : this.buildReportTableHtml(data))));
 
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
 
     const combinedHtml = `
       ${headerHtml}
       ${tableHtml}
-      ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
-      ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
-      ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : signHtml}
+      ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
+      ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
+      ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : signHtml}
     `;
 
     // Split multi-page reports (.csr-page-sheet, .sp-page-sheet, .att-page-sep) into individual A4 slots like Student Management
@@ -22569,17 +23391,23 @@ class ScoreManagementApp {
       this.collectHomeroomInputsFromDom();
     } else if (this.reportState && this.reportState.itemKey === 'monthly_attendance') {
       this.collectAttendanceInputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 's5_s6_opening' && typeof this.collectS5S6InputsFromDom === 'function') {
+      this.collectS5S6InputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 'teacher_teaching_plan' && typeof this.collectTeacherPlanInputsFromDom === 'function') {
+      this.collectTeacherPlanInputsFromDom();
     }
     const data = this.buildReportData();
     const f = data.filters;
     const esc = v => this.escapeReportHtml(v);
 
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
-    const isLandscape = (data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
-      ? true
-      : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult)
-        ? false
-        : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7)));
+    const isLandscape = data.isS5S6Report
+      ? !!data.isLandscape
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
+        ? true
+        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan)
+          ? false
+          : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7))));
 
     let signHtml = '';
     if (data.isBookLending) {
@@ -22616,12 +23444,14 @@ class ScoreManagementApp {
           ${rightCol}
         </div>`;
     }
-    const content = (data.isHomeroomCommittee && data.isDiagram)
-      ? this.buildHomeroomDiagramHtml(data)
-      : (data.isMonthlyAttendance
-        ? this.buildMonthlyAttendanceTableHtml(data)
-        : (data.cards ? this.buildReportCardsHtml(data.cards) : this.buildReportTableHtml(data)));
-    const headerHtml = (data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : this.buildReportHeaderHtml(data);
+    const content = data.isS5S6Report && typeof this.buildS5S6ReportHtml === 'function'
+      ? this.buildS5S6ReportHtml(data)
+      : ((data.isHomeroomCommittee && data.isDiagram)
+        ? this.buildHomeroomDiagramHtml(data)
+        : (data.isMonthlyAttendance
+          ? this.buildMonthlyAttendanceTableHtml(data)
+          : (data.cards ? this.buildReportCardsHtml(data.cards) : this.buildReportTableHtml(data))));
+    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
     const fullHtml = `<!DOCTYPE html>
       <html lang="km"><head><meta charset="UTF-8"><title>${esc(data.title)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&family=Siemreap&display=swap" rel="stylesheet">
@@ -22690,9 +23520,9 @@ class ScoreManagementApp {
       </style></head><body>
         ${headerHtml}
         ${content}
-        ${data.note && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
-        ${data.summary && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult ? `<div class="summary">${esc(data.summary)}</div>` : ''}
-        ${(data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult) ? '' : signHtml}
+        ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
+        ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div class="summary">${esc(data.summary)}</div>` : ''}
+        ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : signHtml}
       </body></html>`;
 
     this.printHtmlDirectly(fullHtml);
@@ -22705,9 +23535,18 @@ class ScoreManagementApp {
       this.collectHomeroomInputsFromDom();
     } else if (this.reportState && this.reportState.itemKey === 'monthly_attendance') {
       this.collectAttendanceInputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 's5_s6_opening' && typeof this.collectS5S6InputsFromDom === 'function') {
+      this.collectS5S6InputsFromDom();
+    } else if (this.reportState && this.reportState.itemKey === 'teacher_teaching_plan' && typeof this.collectTeacherPlanInputsFromDom === 'function') {
+      this.collectTeacherPlanInputsFromDom();
     }
     const data = this.buildReportData();
     const { itemKey, option } = this.reportState || {};
+
+    if ((data.isS5S6Report || itemKey === 's5_s6_opening') && typeof this.exportS5S6Excel === 'function') {
+      await this.exportS5S6Excel(data);
+      return;
+    }
 
     if (data.isMonthlyAttendance || itemKey === 'monthly_attendance') {
       await this.exportMonthlyAttendanceExcel(data);
@@ -22736,6 +23575,11 @@ class ScoreManagementApp {
 
     if (data.isClassStudentPlan || itemKey === 'class_student_plan') {
       await this.exportClassStudentPlanExcel(data);
+      return;
+    }
+
+    if ((data.isTeacherTeachingPlan || itemKey === 'teacher_teaching_plan') && typeof this.exportTeacherTeachingPlanExcel === 'function') {
+      await this.exportTeacherTeachingPlanExcel(data);
       return;
     }
 
@@ -23506,10 +24350,11 @@ class ScoreManagementApp {
     ws.getCell('A8').font = { name: FONT_MUOL, size: 11, bold: true };
     ws.getCell('A8').alignment = { horizontal: 'center', vertical: 'middle' };
 
+    const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
     const metaRows = [
-      { label: 'សិស្សឈ្មោះ៖', val: isBlank ? '........................' : (s.studentName || ''), right: `ភេទ ${isBlank ? '......' : (s.gender || '')}   ថ្នាក់ទី ${s.className || '......'}   ស្ថានភាពគ្រួសារ ${isBlank ? '..........' : (s.familyStatus || 'មធ្យម')}`, bold: true },
-      { label: 'ឪពុកឈ្មោះ៖', val: isBlank ? '........................' : (s.fatherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${isBlank ? '....................' : (s.fatherContact || '')}`, bold: false },
-      { label: 'ម្តាយឈ្មោះ៖', val: isBlank ? '........................' : (s.motherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${isBlank ? '....................' : (s.motherContact || '')}`, bold: false },
+      { label: 'សិស្សឈ្មោះ៖', val: isBlank ? '........................' : (s.studentName || ''), right: `ភេទ ${isBlank ? '......' : (s.gender || '')}   ថ្នាក់ទី ${s.className || '......'}   ស្ថានភាពគ្រួសារ ${useParentDots ? '................' : (s.familyStatus || 'មធ្យម')}`, bold: true },
+      { label: 'ឪពុកឈ្មោះ៖', val: useParentDots ? '........................' : (s.fatherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${useParentDots ? '....................' : (s.fatherContact || '')}`, bold: false },
+      { label: 'ម្តាយឈ្មោះ៖', val: useParentDots ? '........................' : (s.motherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${useParentDots ? '....................' : (s.motherContact || '')}`, bold: false },
       { label: 'គ្រូបន្ទុកថ្នាក់', val: meta.teacherName || (isBlank ? '........................' : ''), right: `លេខទូរស័ព្ទ  ${meta.teacherPhone || (isBlank ? '....................' : '')}`, bold: true }
     ];
     metaRows.forEach((mr, i) => {
@@ -25192,6 +26037,12 @@ class ScoreManagementApp {
 
   switchPeriod(periodKey) {
     if (!PERIOD_DEFINITIONS[periodKey]) return;
+    if (typeof this.isPeriodAllowedForCurrentUser === 'function' && !this.isPeriodAllowedForCurrentUser(periodKey)) {
+      if (periodKey !== 'student_info') {
+        this.showToast('គណនីគ្រូបន្ទុកថ្នាក់មិនមានសិទ្ធិប្រើប្រាស់មុខងារនេះទេ!', 'error');
+        periodKey = 'student_info';
+      }
+    }
     this.currentPeriod = periodKey;
 
     if (this.isMonthlyPeriod(periodKey)) {
@@ -25199,11 +26050,12 @@ class ScoreManagementApp {
       if (this.navMonthlyBtn) this.navMonthlyBtn.setAttribute('data-period', periodKey);
     }
 
-    if (PERIOD_DEFINITIONS[periodKey].type === 'grade') {
-      this.switchSecretMatrixForPeriod(periodKey);
+    if (PERIOD_DEFINITIONS[periodKey].type === 'grade' && this.isExamArrangementPeriod(periodKey)) {
+      this.switchExamPeriodContext(periodKey);
       this.activeScorePeriod = periodKey;
       if (this.periodHeaderSelect) this.periodHeaderSelect.value = periodKey;
       if (this.examDateConfigPeriodSelect) this.examDateConfigPeriodSelect.value = periodKey;
+      if (this.examPrepPeriodSelect) this.examPrepPeriodSelect.value = periodKey;
       if (this.secretScorePeriodSelect) this.secretScorePeriodSelect.value = periodKey;
       if (this.voiceSecretScorePeriodSelect) this.voiceSecretScorePeriodSelect.value = periodKey;
       if (this.examScoreSubjectPeriodSelect) this.examScoreSubjectPeriodSelect.value = periodKey;
@@ -25221,6 +26073,9 @@ class ScoreManagementApp {
 
     if (periodKey === 'curriculum_setting') {
       const btn = document.querySelector('.nav-item[data-period="curriculum_setting"]');
+      if (btn) btn.classList.add('active');
+    } else if (periodKey === 'user_accounts') {
+      const btn = document.querySelector('.nav-item[data-period="user_accounts"]');
       if (btn) btn.classList.add('active');
     } else if (periodKey === 'student_info') {
       const btn = document.querySelector('.nav-item[data-period="student_info"]');
@@ -25281,6 +26136,7 @@ class ScoreManagementApp {
 
     if (this.reportsPanel) this.reportsPanel.style.display = 'none';
     if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+    if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
 
     const isExamScore = (meta.type === 'exam_score');
     document.body.classList.toggle('view-exam-score-active', isExamScore);
@@ -25325,6 +26181,24 @@ class ScoreManagementApp {
       if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
       if (this.reportsPanel) this.reportsPanel.style.display = 'none';
       if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'block';
+      if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
+      if (this.tableToolbar) this.tableToolbar.style.display = 'none';
+    } else if (meta.type === 'user_accounts') {
+      this.currentViewTitle.style.display = 'block';
+      if (this.periodHeaderSelectWrapper) this.periodHeaderSelectWrapper.style.display = 'none';
+      this.studentViewActions.style.display = 'none';
+      this.gradeViewActions.style.display = 'none';
+      this.mentionFilterWrapper.style.display = 'none';
+      this.studentInfoPanel.style.display = 'none';
+      this.gradeSheetPanel.style.display = 'none';
+      this.overviewStatsPanel.style.display = 'none';
+      if (this.examPrepPanel) this.examPrepPanel.style.display = 'none';
+      if (this.examScorePanel) this.examScorePanel.style.display = 'none';
+      if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
+      if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
+      if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+      if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+      if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'block';
       if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
       if (this.tableToolbar) this.tableToolbar.style.display = 'none';
     } else if (meta.type === 'report') {
@@ -25460,7 +26334,14 @@ class ScoreManagementApp {
   }
 
   renderNavigation() {
-    const validCount = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)).length;
+    const allowedClasses = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
+    const validCount = (this.students || []).filter(s =>
+      !this.isIncompleteLateStudent(s) &&
+      !this.isGuestStudent(s) &&
+      (allowedClasses === null || this.isClassAllowedForCurrentUser(s.class))
+    ).length;
     this.sidebarStudentCount.textContent = validCount;
   }
 
@@ -25469,6 +26350,15 @@ class ScoreManagementApp {
     const cond = String(stu.condition || '').trim();
     const st = String(stu.studentStatus || stu.status || '').trim();
     return cond === 'សិស្សផ្ញើ' || st === 'សិស្សផ្ញើ' || Boolean(stu.isGuestStudent);
+  }
+
+  isGuestArrangementItem(item) {
+    if (!item || typeof item !== 'object') return false;
+    if (this.isGuestStudent(item)) return true;
+    const sid = item.studentId || item.id;
+    if (!sid || !Array.isArray(this.students)) return false;
+    const liveStu = this.students.find(s => String(s.id) === String(sid));
+    return Boolean(liveStu && this.isGuestStudent(liveStu));
   }
 
   isIncompleteLateStudent(stu) {
@@ -25555,7 +26445,13 @@ class ScoreManagementApp {
 
   setActiveClass(gradeKey, updateUI = true) {
     if (!gradeKey) return;
-    const normalized = this.getStandardGradeKey(gradeKey) || gradeKey;
+    let normalized = this.getStandardGradeKey(gradeKey) || gradeKey;
+    if (typeof this.getAllowedGradeKeysForCurrentUser === 'function') {
+      const allowedGrades = this.getAllowedGradeKeysForCurrentUser();
+      if (allowedGrades !== null && allowedGrades.length > 0 && !allowedGrades.includes(normalized)) {
+        normalized = allowedGrades[0];
+      }
+    }
     this.activeClass = normalized;
     try {
       if (typeof localStorage !== 'undefined') {
@@ -25637,6 +26533,33 @@ class ScoreManagementApp {
     const allOptions = [...new Set([...configuredClasses, ...existingClasses])]
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
+    const allowedClasses = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
+
+    if (allowedClasses !== null) {
+      const matchingAllowed = allOptions.filter(c => this.isClassAllowedForCurrentUser(c));
+      const restrictedOptions = matchingAllowed.length > 0 ? matchingAllowed : allowedClasses;
+      const resolvedVal = (prevVal !== 'ALL' && restrictedOptions.includes(prevVal))
+        ? prevVal
+        : (restrictedOptions[0] || 'ALL');
+      this.sectionFilter = resolvedVal;
+
+      targets.forEach(sel => {
+        sel.innerHTML = '';
+        restrictedOptions.forEach(clsName => {
+          const opt = document.createElement('option');
+          opt.value = clsName;
+          opt.textContent = clsName;
+          sel.appendChild(opt);
+        });
+        sel.value = resolvedVal;
+        sel.disabled = restrictedOptions.length <= 1;
+        sel.title = `សិទ្ធិគ្រូបន្ទុកថ្នាក់៖ ប្រើបានតែថ្នាក់ ${restrictedOptions.join(', ')}`;
+      });
+      return;
+    }
+
     const hasGuestInGrade = (this.students || []).some(
       s => this.studentMatchesGrade(s, gradeKey) && !this.isIncompleteLateStudent(s) && this.isGuestStudent(s)
     );
@@ -25646,6 +26569,8 @@ class ScoreManagementApp {
     this.sectionFilter = resolvedVal;
 
     targets.forEach(sel => {
+      sel.disabled = false;
+      sel.title = '';
       sel.innerHTML = '<option value="ALL">ទាំងអស់</option>';
       allOptions.forEach(clsName => {
         const opt = document.createElement('option');
@@ -25666,7 +26591,15 @@ class ScoreManagementApp {
   // Filter students based on activeClass, sectionFilter, search and gender
   // Results are sorted alphabetically by Khmer name by default (incomplete END- late students at bottom)
   getFilteredStudents() {
+    const allowedClasses = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
     const list = this.students.filter(stu => {
+      // Role-Based Class Lock (Homeroom Teacher only sees their assigned class)
+      if (allowedClasses !== null && !this.isClassAllowedForCurrentUser(stu.class)) {
+        return false;
+      }
+
       // Grade/Class Match
       const matchesGrade = this.studentMatchesGrade(stu, this.activeClass);
 
@@ -25721,6 +26654,10 @@ class ScoreManagementApp {
     } else if (meta.type === 'teacher_management') {
       if (typeof this.renderTeacherManagementView === 'function') {
         this.renderTeacherManagementView(meta.subView);
+      }
+    } else if (meta.type === 'user_accounts') {
+      if (typeof this.renderUserAccountsView === 'function') {
+        this.renderUserAccountsView();
       }
     } else if (meta.type === 'profile') {
       this.renderStudentTable();
@@ -26746,14 +27683,20 @@ class ScoreManagementApp {
     const periodMeta = PERIOD_DEFINITIONS[period];
     if (!periodMeta) return;
 
-    // Do not alter or update if currently in exam prep or overview stats (hidden anyway)
-    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report') {
+    // Do not alter or update if currently in exam prep, overview stats, reports, or user accounts
+    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts') {
       return;
     }
 
-    // Use only completed non-guest students that match the active grade level
+    // Use only completed non-guest students that match the active grade level (and allowed homeroom class if restricted)
+    const allowedClasses = typeof this.getAllowedClassesForCurrentUser === 'function'
+      ? this.getAllowedClassesForCurrentUser()
+      : null;
     const gradeStudents = this.students.filter(
-      s => this.studentMatchesGrade(s, this.activeClass) && !this.isIncompleteLateStudent(s) && !this.isGuestStudent(s)
+      s => this.studentMatchesGrade(s, this.activeClass) &&
+        !this.isIncompleteLateStudent(s) &&
+        !this.isGuestStudent(s) &&
+        (allowedClasses === null || this.isClassAllowedForCurrentUser(s.class))
     );
     const totalCount = gradeStudents.length;
     const femaleCount = gradeStudents.filter(s => s.gender === 'ស្រី').length;
@@ -26766,7 +27709,10 @@ class ScoreManagementApp {
       if (this.statLabelFailed) this.statLabelFailed.textContent = 'ក្រោមមធ្យមភាគ (< 50%)';
       if (this.statLabelAverage) this.statLabelAverage.textContent = 'មធ្យមភាគថ្នាក់សរុប';
 
-      const results = this.calculatePeriodResults(period);
+      const rawResults = this.calculatePeriodResults(period);
+      const results = allowedClasses !== null
+        ? this.recomputeCompetitionRanks(rawResults.filter(r => this.isClassAllowedForCurrentUser(r.student && r.student.class)))
+        : rawResults;
       const passedCount = results.filter(r => r.isPassed).length;
       const failedCount = totalCount - passedCount;
       const passRate = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 0;
@@ -26887,7 +27833,7 @@ class ScoreManagementApp {
     return `${gradeNum}${sec}`;
   }
 
-  getClassListForGradeKey(gradeKey) {
+  getClassListForGradeKey(gradeKey, ignoreRoleScope = false) {
     this.mergeDefaultAndStudentSections();
     const gradeEntry = this.classSections.find(c => c.gradeLevel === gradeKey);
     let rawSections = (gradeEntry && Array.isArray(gradeEntry.sections))
@@ -26904,7 +27850,14 @@ class ScoreManagementApp {
       .map(s => String(s.class || s.newClass || '').trim())
       .filter(c => c && !c.startsWith('ថ្នាក់ទី'));
 
-    return [...new Set([...list, ...studentClasses])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const allSorted = [...new Set([...list, ...studentClasses])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    if (!ignoreRoleScope && typeof this.getAllowedClassesForCurrentUser === 'function') {
+      const allowedClasses = this.getAllowedClassesForCurrentUser();
+      if (allowedClasses !== null) {
+        return allSorted.filter(c => this.isClassAllowedForCurrentUser(c));
+      }
+    }
+    return allSorted;
   }
 
   populateStudentSectionSelect(gradeLabelOrKey, selectedClassVal = '') {
@@ -27895,7 +28848,11 @@ class ScoreManagementApp {
     this.showToast('បានទាញយកតារាងគំរូទិន្នន័យសិស្សសាលាគម្រោង GEIP ជោគជ័យ!', 'success');
   }
 
-  openStudentModal(studentToEdit = null) {
+  openStudentModal(studentToEdit = null, options = {}) {
+    if (studentToEdit && typeof this.isClassAllowedForCurrentUser === 'function' && !this.isClassAllowedForCurrentUser(studentToEdit.class)) {
+      this.showToast('គណនីគ្រូបន្ទុកថ្នាក់មិនមានសិទ្ធិកែប្រែសិស្សថ្នាក់ផ្សេងទេ!', 'error');
+      return;
+    }
     const titleEl = document.getElementById('studentModalTitle');
     const editIdInput = document.getElementById('studentEditId');
     const idInput = document.getElementById('studentIdInput');
@@ -27983,12 +28940,17 @@ class ScoreManagementApp {
       const noteInput = document.getElementById('studentNoteInput');
       if (noteInput) noteInput.value = studentToEdit.note || '';
     } else {
-      titleEl.innerHTML = `<i class="ri-user-add-line"></i> បន្ថែមសិស្សថ្មី`;
+      const isQuickGuest = Boolean(options && options.defaultCondition === 'សិស្សផ្ញើ');
+      titleEl.innerHTML = isQuickGuest
+        ? `<i class="ri-user-add-line" style="color: #7c3aed;"></i> បន្ថែមសិស្សផ្ញើថ្មី (សម្រាប់ប្រឡង និងអវត្តមាន)`
+        : `<i class="ri-user-add-line"></i> បន្ថែមសិស្សថ្មី`;
       editIdInput.value = '';
       idInput.readOnly = false;
       const nextNum = this.students.length + 1;
-      idInput.value = `STU-${String(nextNum).padStart(3, '0')}`;
-      const activeGradeKey = this.activeClass || 'grade_7';
+      idInput.value = isQuickGuest
+        ? `GUEST-${String(nextNum).padStart(3, '0')}`
+        : `STU-${String(nextNum).padStart(3, '0')}`;
+      const activeGradeKey = (options && options.defaultGradeKey) || this.activeClass || 'grade_7';
       if (classInput) classInput.value = this.resolveModalGradeSelectValue(activeGradeKey);
       this.populateStudentSectionSelect(activeGradeKey);
       const oldClassInput = document.getElementById('studentOldClassInput');
@@ -28021,6 +28983,12 @@ class ScoreManagementApp {
       // Reset GEIP School Tabs (Tabs 1-6)
       this.populateGeipModalFields(null);
 
+      // Apply default condition when opened from "បញ្ចូលសិស្សផ្ញើ"
+      if (options && options.defaultCondition) {
+        const condSel = document.getElementById('studentCondition');
+        if (condSel) condSel.value = options.defaultCondition;
+      }
+
       const fromClassInput = document.getElementById('studentFromClassInput');
       if (fromClassInput) fromClassInput.value = '';
       const primarySchoolInput = document.getElementById('studentPrimarySchoolInput');
@@ -28039,6 +29007,28 @@ class ScoreManagementApp {
       if (diplomaDeskInput) diplomaDeskInput.value = '';
       const noteInput = document.getElementById('studentNoteInput');
       if (noteInput) noteInput.value = '';
+    }
+
+    // Lock grade & class inputs for Homeroom Teacher so they can only add/edit students in their assigned class
+    const secSelectEl = document.getElementById('studentSectionSelect');
+    if (typeof this.isHomeroomTeacherUser === 'function' && this.isHomeroomTeacherUser()) {
+      const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
+      const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+      if (classInput && allowedGrades.length > 0) {
+        const targetGradeKey = allowedGrades[0];
+        classInput.value = this.resolveModalGradeSelectValue(targetGradeKey);
+        classInput.disabled = allowedGrades.length <= 1;
+        this.populateStudentSectionSelect(targetGradeKey, studentToEdit ? studentToEdit.class : (allowedClasses[0] || ''));
+      }
+      if (secSelectEl) {
+        if (allowedClasses.length > 0 && !this.isClassAllowedForCurrentUser(secSelectEl.value)) {
+          secSelectEl.value = allowedClasses[0];
+        }
+        secSelectEl.disabled = allowedClasses.length <= 1;
+      }
+    } else {
+      if (classInput) classInput.disabled = false;
+      if (secSelectEl) secSelectEl.disabled = false;
     }
 
     this.studentModal.classList.add('open');
@@ -28140,9 +29130,11 @@ class ScoreManagementApp {
           finalDob = originalDob || prevStu.dob || '';
         }
 
+        const isEditedGuest = String(geipFields.condition || '').trim() === 'សិស្សផ្ញើ';
         this.students[index] = {
           ...prevStu,
           ...geipFields,
+          isGuestStudent: isEditedGuest,
           class: className,
           newClass: className,
           oldClass: resolvedOldClass,
@@ -28168,7 +29160,8 @@ class ScoreManagementApp {
           diplomaCenter: diplomaCenterEl ? diplomaCenter : (prevStu.diplomaCenter || ''),
           diplomaRoom: diplomaRoomEl ? diplomaRoom : (prevStu.diplomaRoom || ''),
           diplomaDesk: diplomaDeskEl ? diplomaDesk : (prevStu.diplomaDesk || ''),
-          note: noteEl ? note : (prevStu.note || '')
+          note: noteEl ? note : (prevStu.note || ''),
+          updatedAt: new Date().toISOString()
         };
         const prevGradeKey = this.getStudentGradeKey(prevStu);
         const newGradeKey = this.getStudentGradeKey({ ...prevStu, class: className, classType: finalClassType });
@@ -28194,6 +29187,7 @@ class ScoreManagementApp {
             }
           } else {
             // Same class, update profile fields
+            const updatedIsGuest = this.isGuestStudent(this.students[index]);
             this.examArrangements = this.examArrangements.map(item => {
               if (item.studentId === editId) {
                 return {
@@ -28202,11 +29196,15 @@ class ScoreManagementApp {
                   latinName: latinName || '',
                   gender: gender || '',
                   dob: finalDob || '',
-                  status: (khmerName && gender && finalDob) ? 'ធម្មតា' : item.status
+                  condition: this.students[index].condition || item.condition || '',
+                  isGuestStudent: updatedIsGuest,
+                  status: updatedIsGuest ? 'សិស្សផ្ញើ' : ((khmerName && gender && finalDob) ? 'ធម្មតា' : item.status)
                 };
               }
               return item;
             });
+            this.syncCurrentPeriodExamSnapshot();
+            this.markExamMetaUpdated();
           }
         }
         this.showToast(`បានកែប្រែព័ត៌មានសិស្ស ${khmerName} រួចរាល់!`, 'success');
@@ -28219,6 +29217,7 @@ class ScoreManagementApp {
       }
 
       const finalDob = rawDob ? this.formatReportDob(rawDob) : '01/01/2008';
+      const isNewGuest = String(geipFields.condition || '').trim() === 'សិស្សផ្ញើ';
       const newStudent = {
         ...geipFields,
         id,
@@ -28246,7 +29245,8 @@ class ScoreManagementApp {
         diplomaCenter,
         diplomaRoom,
         diplomaDesk,
-        note
+        note,
+        isGuestStudent: isNewGuest
       };
       this.students.push(newStudent);
 
@@ -28254,9 +29254,15 @@ class ScoreManagementApp {
       const newGradeKey = this.getStudentGradeKey(newStudent);
       if (newGradeKey && Array.isArray(this.examArrangements) && this.examArrangements.some(item => this.studentMatchesGrade(item, newGradeKey))) {
         this.reassignExamArrangementsForGrade(newGradeKey);
+        this.markExamMetaUpdated();
       }
 
-      this.showToast(`បានបន្ថែមសិស្ស ${khmerName} ជោគជ័យ!`, 'success');
+      this.showToast(
+        isNewGuest
+          ? `បានបន្ថែមសិស្សផ្ញើ «${khmerName}» ជោគជ័យ! (មានឈ្មោះក្នុងបញ្ជីប្រឡង និងអវត្តមាន · លទ្ធផលបង្ហាញដាច់ដោយឡែក)`
+          : `បានបន្ថែមសិស្ស ${khmerName} ជោគជ័យ!`,
+        'success'
+      );
     }
 
     const savedId = editId || id;
@@ -28421,6 +29427,9 @@ class ScoreManagementApp {
     // Archive into deletedStudents
     if (!Array.isArray(this.deletedStudents)) {
       this.deletedStudents = [];
+    }
+    if (this.restoredStudentLog && typeof this.restoredStudentLog === 'object') {
+      delete this.restoredStudentLog[String(stu.id).trim().toLowerCase()];
     }
     const previousScores = this.scores && this.scores[stu.id] ? JSON.parse(JSON.stringify(this.scores[stu.id])) : null;
     const archivedRecord = {
@@ -28700,7 +29709,7 @@ class ScoreManagementApp {
     }).join('');
   }
 
-  restoreStudent(studentId) {
+  async restoreStudent(studentId) {
     if (!Array.isArray(this.deletedStudents)) return;
     const stuIdx = this.deletedStudents.findIndex(d => d.id === studentId);
     if (stuIdx < 0) return;
@@ -28714,9 +29723,16 @@ class ScoreManagementApp {
 
     if (confirm(`តើអ្នកពិតជាចង់ស្តារសិស្សឈ្មោះ "${stuRecord.khmerName || stuRecord.id}" ចូលរៀនវិញមែនទេ?`)) {
       // Create clean active student object
-      const { deletedAt, deletedDateStr, scoresBackup, dropoutPeriod, ...cleanStu } = stuRecord;
+      const { deletedAt, deletedDateStr, scoresBackup, dropoutPeriod, dropoutReason, ...cleanStu } = stuRecord;
+      const nowIso = new Date().toISOString();
       cleanStu.studentStatus = 'រៀនជាក់ស្តែង';
       cleanStu.dropoutPeriod = '';
+      cleanStu.dropoutReason = '';
+      cleanStu.restoredAt = nowIso;
+      if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
+        this.restoredStudentLog = {};
+      }
+      this.restoredStudentLog[String(studentId).trim().toLowerCase()] = nowIso;
       if (!Array.isArray(this.students)) this.students = [];
       this.students.unshift(cleanStu);
 
@@ -28735,26 +29751,55 @@ class ScoreManagementApp {
       this.renderDeletedStudentsTable();
       this.renderNavigation();
       this.renderCurrentView();
+      this.showToast(`បានស្តារសិស្ស ${cleanStu.khmerName || cleanStu.id} ចូលរៀនវិញដោយជោគជ័យ!`, 'success');
 
-      // Sync restore to Supabase
+      // Sync restore to Supabase (awaited so cloud trash & restored log stay consistent)
       const cfg = this.getSupabaseConfig();
       if (cfg && cfg.url && cfg.key) {
-        // Upsert student back to sms_students
-        this.supabaseFetch('/rest/v1/sms_students', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-          body: JSON.stringify([{ id: cleanStu.id, student_json: cleanStu }])
-        }, cfg).catch(err => console.warn('Restore student to Supabase error:', err));
+        try {
+          await this.supabaseFetch('/rest/v1/sms_students', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify([{ id: cleanStu.id, student_json: cleanStu }])
+          }, cfg);
+        } catch (err) {
+          console.warn('Restore student to Supabase error:', err);
+        }
 
-        // Update deleted_students_meta
-        const nowIso = new Date().toISOString();
-        this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
-          method: 'PATCH',
-          headers: { 'Prefer': 'return=minimal' },
-          body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
-        }, cfg).catch(err => console.warn('Update deleted_students_meta error:', err));
+        try {
+          const delPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify({ value: this.deletedStudents, updated_at: nowIso })
+          }, cfg);
+          if (!delPatch.ok) {
+            await this.supabaseFetch('/rest/v1/sms_app_state', {
+              method: 'POST',
+              headers: { 'Prefer': 'return=minimal' },
+              body: JSON.stringify([{ key: 'deleted_students_meta', value: this.deletedStudents, updated_at: nowIso }])
+            }, cfg);
+          }
+        } catch (err) {
+          console.warn('Update deleted_students_meta error:', err);
+        }
 
-        // If scores existed, sync them
+        try {
+          const resPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.restored_students_log', {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify({ value: this.restoredStudentLog, updated_at: nowIso })
+          }, cfg);
+          if (!resPatch.ok) {
+            await this.supabaseFetch('/rest/v1/sms_app_state', {
+              method: 'POST',
+              headers: { 'Prefer': 'return=minimal' },
+              body: JSON.stringify([{ key: 'restored_students_log', value: this.restoredStudentLog, updated_at: nowIso }])
+            }, cfg);
+          }
+        } catch (err) {
+          console.warn('Update restored_students_log error:', err);
+        }
+
         if (scoresBackup) {
           const scoreRows = [];
           for (const [periodKey, subjects] of Object.entries(scoresBackup)) {
@@ -28774,16 +29819,18 @@ class ScoreManagementApp {
             }
           }
           if (scoreRows.length > 0) {
-            this.supabaseFetch('/rest/v1/sms_scores', {
-              method: 'POST',
-              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-              body: JSON.stringify(scoreRows)
-            }, cfg).catch(err => console.warn('Restore scores to Supabase error:', err));
+            try {
+              await this.supabaseFetch('/rest/v1/sms_scores', {
+                method: 'POST',
+                headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+                body: JSON.stringify(scoreRows)
+              }, cfg);
+            } catch (err) {
+              console.warn('Restore scores to Supabase error:', err);
+            }
           }
         }
       }
-
-      this.showToast(`បានស្តារសិស្ស ${cleanStu.khmerName || cleanStu.id} ចូលរៀនវិញដោយជោគជ័យ!`, 'success');
     }
   }
 
@@ -28855,7 +29902,7 @@ class ScoreManagementApp {
     const isSemester = (period === 'sem1_exam' || period === 'sem2_exam' || period === 'sem1_overall' || period === 'sem2_overall' || period === 'yearly');
     const stuGradeKey = this.getStandardGradeKey(stu.class || this.activeClass);
     const activeSubjects = this.getActiveSubjectsForGrade(stuGradeKey, isSemester);
-    const results = this.calculatePeriodResults(period);
+    const results = this.calculatePeriodResults(period, stuGradeKey, { guestOnly: this.isGuestStudent(stu) });
     const stuResult = results.find(r => r.student.id === studentId) || {
       total: 0, average: 0, percentage: 0, rank: '-', mention: '-', mentionKhmer: '-', isPassed: false
     };
@@ -30250,10 +31297,18 @@ class ScoreManagementApp {
       subjects: this.subjects,
       scores: this.scores,
       examArrangements: this.examArrangements || [],
+      examArrangementsByPeriod: this.examArrangementsByPeriod || {},
+      examLateStudentCounts: this.examLateStudentCounts || {},
+      examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
+      examGradeSettings: this.examGradeSettings || {},
+      examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
       roomSubjectSecrets: this.roomSubjectSecrets || {},
+      roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
       examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
       examDateConfigs: this.examDateConfigs || {},
       activeScorePeriod: this.activeScorePeriod || null,
+      selectedExamPrepPeriod: this.selectedExamPrepPeriod || null,
+      examMetaUpdatedAt: this.examMetaUpdatedAt || null,
       classSections: this.classSections || [],
       examSubjectOrders: this.examSubjectOrders || this.getDefaultExamSubjectOrders(),
       curriculumConfigs: this.curriculumConfigs || {}
@@ -31106,6 +32161,7 @@ class ScoreManagementApp {
   }
 
   renderExamView() {
+    this.renderExamPrepPeriodBar();
     this.updateExamGradeDropdownLabels();
     const curGrade = this.examGradeSelect ? this.examGradeSelect.value : (this.activeClass || 'grade_7');
     if (this.examGradeSelect && !this.examGradeSelect.value) {
@@ -31180,25 +32236,30 @@ class ScoreManagementApp {
     let startRoom = 1;
     let studentsPerRoom = 25;
     let sortOrder = 'normal';
-    let lateCount = (this.examLateStudentCounts && this.examLateStudentCounts[gradeKey]) || 0;
+    const hasExplicitLate = this.examLateStudentCounts && this.examLateStudentCounts[gradeKey] !== undefined;
+    let lateCount = hasExplicitLate ? Math.max(0, parseInt(this.examLateStudentCounts[gradeKey], 10) || 0) : 0;
 
     const existingGradeArr = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, gradeKey));
     if (existingGradeArr.length > 0) {
       const roomNums = existingGradeArr.map(i => parseInt(i.roomNumber, 10)).filter(n => !isNaN(n));
       if (roomNums.length > 0) {
         startRoom = Math.min(...roomNums);
-        const firstRoomCount = existingGradeArr.filter(i => parseInt(i.roomNumber, 10) === startRoom).length;
-        if (firstRoomCount > 0) studentsPerRoom = firstRoomCount;
+        const countsByRoom = {};
+        existingGradeArr.forEach(i => {
+          const rn = parseInt(i.roomNumber, 10);
+          if (!isNaN(rn)) countsByRoom[rn] = (countsByRoom[rn] || 0) + 1;
+        });
+        const maxRoomCount = Math.max(...Object.values(countsByRoom));
+        if (maxRoomCount > 0) studentsPerRoom = maxRoomCount;
       }
-      if (lateCount === 0) {
-        const liveLate = (this.students || []).filter(s => this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, gradeKey)).length;
-        if (liveLate > 0) lateCount = liveLate;
+      if (!hasExplicitLate) {
+        lateCount = existingGradeArr.filter(item => this.isIncompleteLateStudent(item)).length;
       }
     } else if (gradeSetting.startRoom) {
       startRoom = gradeSetting.startRoom;
       studentsPerRoom = gradeSetting.studentsPerRoom || 25;
       sortOrder = gradeSetting.sortOrder || 'normal';
-      if (gradeSetting.lateCount !== undefined) lateCount = gradeSetting.lateCount;
+      if (!hasExplicitLate && gradeSetting.lateCount !== undefined) lateCount = Math.max(0, parseInt(gradeSetting.lateCount, 10) || 0);
     } else {
       const otherGradeRooms = (this.examArrangements || [])
         .filter(item => !this.studentMatchesGrade(item, gradeKey))
@@ -31222,7 +32283,8 @@ class ScoreManagementApp {
     if (this.examLateStudentsInput) this.examLateStudentsInput.value = lateCount;
 
     // Build fresh, clean arrangements for this grade with continuous desk and room numbering!
-    const newGradeArrangements = this.buildExamArrangementListForGrade(gradeKey);
+    const gradeGuestMode = gradeSetting.guestMode || 'include_alpha';
+    const newGradeArrangements = this.buildExamArrangementListForGrade(gradeKey, { explicitLateCount: lateCount, guestMode: gradeGuestMode });
 
     // Restore UI inputs if they were for a different selected grade
     const curSelectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
@@ -31247,8 +32309,10 @@ class ScoreManagementApp {
       startRoom,
       studentsPerRoom,
       sortOrder,
-      lateCount
+      lateCount,
+      guestMode: gradeGuestMode
     };
+    this.syncCurrentPeriodExamSnapshot();
     try {
       localStorage.setItem('sms_exam_grade_settings', JSON.stringify(this.examGradeSettings));
     } catch (e) { }
@@ -31344,24 +32408,25 @@ class ScoreManagementApp {
     return false;
   }
 
-  buildExamArrangementListForGrade(selectedGrade) {
+  buildExamArrangementListForGrade(selectedGrade, options = {}) {
     const sortOrder = this.examSortOrderSelect ? this.examSortOrderSelect.value : 'normal';
     const startRoom = parseInt(this.examStartRoomInput ? this.examStartRoomInput.value : 1, 10) || 1;
     const studentsPerRoom = parseInt(this.examStudentsPerRoomInput ? this.examStudentsPerRoomInput.value : 25, 10) || 25;
-    let lateCount = Math.max(0, parseInt(this.examLateStudentsInput ? this.examLateStudentsInput.value : 0, 10) || 0);
-    if (lateCount === 0 && this.examLateStudentCounts && this.examLateStudentCounts[selectedGrade]) {
-      lateCount = this.examLateStudentCounts[selectedGrade];
-    }
-    if (lateCount === 0) {
-      const existingLate = (this.students || []).filter(
-        s => this.isIncompleteLateStudent(s) && (selectedGrade === 'ALL' || this.studentMatchesGrade(s, selectedGrade))
-      ).length;
-      if (existingLate > 0) lateCount = existingLate;
+
+    // Strictly respect explicit lateCount (including 0!) — NEVER override 0 with leftover END-xxxx in this.students!
+    let lateCount = 0;
+    if (options && typeof options.explicitLateCount === 'number' && !isNaN(options.explicitLateCount)) {
+      lateCount = Math.max(0, options.explicitLateCount);
+    } else if (this.examLateStudentsInput) {
+      lateCount = Math.max(0, parseInt(this.examLateStudentsInput.value, 10) || 0);
+    } else if (this.examLateStudentCounts && this.examLateStudentCounts[selectedGrade] !== undefined) {
+      lateCount = Math.max(0, parseInt(this.examLateStudentCounts[selectedGrade], 10) || 0);
     }
 
     const presetEntry = GRADE_PRESETS[selectedGrade];
     const gradeLabel = presetEntry ? presetEntry.label : 'គ្រប់កម្រិតថ្នាក់';
-    const examConfig = this.getExamConfigForGrade(selectedGrade);
+    const targetPeriod = this.getCurrentExamPrepPeriod();
+    const examConfig = this.getExamConfigForGrade(selectedGrade, targetPeriod);
 
     let gradeMatched = [];
     if (selectedGrade === 'ALL') {
@@ -31372,17 +32437,35 @@ class ScoreManagementApp {
     // Filter out students explicitly excluded from this exam (their records remain in this.students)
     gradeMatched = gradeMatched.filter(s => !s.excludedFromExam);
 
+    // Guest student (សិស្សផ្ញើ) inclusion mode:
+    // - 'include_alpha' (default): include in exam list & attendance sorted alphabetically (results stay strictly separate!)
+    // - 'include_bottom': include in exam list & attendance placed at end of list (before empty END-xxxx placeholders)
+    // - 'exclude': exclude guest students from exam list
+    const savedGuestMode = (this.examGradeSettings && this.examGradeSettings[selectedGrade] && this.examGradeSettings[selectedGrade].guestMode) || 'include_alpha';
+    const guestMode = (options && options.guestMode) || (this.examGuestModeSelect ? this.examGuestModeSelect.value : savedGuestMode) || 'include_alpha';
+    if (guestMode === 'exclude') {
+      gradeMatched = gradeMatched.filter(s => !this.isGuestStudent(s));
+    }
+
     // MoEYS Examination Order Convention:
     // Group 1: Original regular candidates (សិស្សធម្មតាដើម) -> Desks 1..N1, sorted alphabetically
-    // Group 2: Transferred students (ទើបផ្លាស់ប្ដូរថ្នាក់) & Late-join applicants (ទើបសុំចូលក្រោយ) -> Desks N1+1..N2, sorted alphabetically
-    // Group 3: Incomplete late backup placeholders (សិស្សចូលក្រោយ END-xxxx) -> Desks N2+1..N3 at the very end
+    // Group 2: Transferred students (ទើបផ្លាស់ប្ដូរថ្នាក់) & Late-join applicants (ទើបសុំចូលក្រោយ) -> Desks N1+1..N2
+    // Group 2b: Guest students (សិស្សផ្ញើ) when guestMode === 'include_bottom'
+    // Group 3: Incomplete late backup placeholders (សិស្សចូលក្រោយ END-xxxx) -> Desks at the very end
     const regularCandidates = [];
     const lateAndTransferredCandidates = [];
+    const guestBottomCandidates = [];
 
     gradeMatched.forEach(s => {
       if (this.isIncompleteLateStudent(s)) return;
 
-      if (this.isTransferredStudent(s, selectedGrade) || this.isLateJoinStudent(s)) {
+      if (this.isGuestStudent(s)) {
+        if (guestMode === 'include_bottom' || s.examOrderPreference === 'bottom') {
+          guestBottomCandidates.push(s);
+        } else {
+          regularCandidates.push(s);
+        }
+      } else if (this.isTransferredStudent(s, selectedGrade) || this.isLateJoinStudent(s)) {
         lateAndTransferredCandidates.push(s);
       } else {
         regularCandidates.push(s);
@@ -31390,6 +32473,7 @@ class ScoreManagementApp {
     });
 
     regularCandidates.sort((a, b) => (a.khmerName || '').localeCompare(b.khmerName || '', 'km'));
+    guestBottomCandidates.sort((a, b) => (a.khmerName || '').localeCompare(b.khmerName || '', 'km'));
 
     // In Group 2 (Transferred & Late-join students):
     // 1. Transferred students come first
@@ -31473,6 +32557,7 @@ class ScoreManagementApp {
     const candidates = [
       ...regularCandidates,
       ...lateAndTransferredCandidates,
+      ...guestBottomCandidates,
       ...lateCandidates
     ];
     if (candidates.length === 0) return [];
@@ -31500,6 +32585,7 @@ class ScoreManagementApp {
       const roomNum = startRoom + roomIndex;
       const existing = (this.examArrangements || []).find(e => e.studentId === stu.id);
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
+      const isGuest = !isIncompleteLate && this.isGuestStudent(stu);
       const isExplicitTransfer = Boolean(stu.isClassTransferred || stu.isTransferred || String(stu.status || '').includes('ប្ដូរថ្នាក់'));
       const isLateJoin = !isExplicitTransfer && this.isLateJoinStudent(stu);
       const isTransferred = isExplicitTransfer || (!isLateJoin && this.isTransferredStudent(stu, selectedGrade));
@@ -31507,6 +32593,8 @@ class ScoreManagementApp {
       let statusDisplay = 'ធម្មតា';
       if (isIncompleteLate) {
         statusDisplay = 'សិស្សចូលក្រោយ';
+      } else if (isGuest) {
+        statusDisplay = 'សិស្សផ្ញើ';
       } else if (isTransferred) {
         statusDisplay = 'សិស្សប្ដូរថ្នាក់';
       } else if (isLateJoin) {
@@ -31524,6 +32612,8 @@ class ScoreManagementApp {
         grade: (stu && stu.class) || gradeLabel,
         class: (stu && stu.class) || gradeLabel,
         classType: (stu && stu.classType) || '',
+        condition: (stu && stu.condition) || (isGuest ? 'សិស្សផ្ញើ' : ''),
+        isGuestStudent: Boolean(isGuest),
         status: statusDisplay,
         isClassTransferred: Boolean(isTransferred),
         isLateEntry: Boolean(stu.isLateEntry) || String(stu.id || '').startsWith('END-'),
@@ -31539,6 +32629,8 @@ class ScoreManagementApp {
 
   handleAssignExamRooms() {
     const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
+    const currentPeriod = this.getCurrentExamPrepPeriod();
+    const periodTitle = this.getExamPeriodTitle(currentPeriod);
     const presetEntry = GRADE_PRESETS[selectedGrade];
     const gradeLabel = presetEntry ? presetEntry.label : 'គ្រប់កម្រិតថ្នាក់';
     const lateCount = Math.max(0, parseInt(this.examLateStudentsInput ? this.examLateStudentsInput.value : 0, 10) || 0);
@@ -31546,7 +32638,7 @@ class ScoreManagementApp {
     if (!this.examLateStudentCounts) this.examLateStudentCounts = {};
     this.examLateStudentCounts[selectedGrade] = lateCount;
 
-    const newGradeArrangements = this.buildExamArrangementListForGrade(selectedGrade);
+    const newGradeArrangements = this.buildExamArrangementListForGrade(selectedGrade, { explicitLateCount: lateCount });
     if (newGradeArrangements.length === 0) {
       this.showToast(`មិនមានសិស្សសម្រាប់ ${gradeLabel} ក្នុងប្រព័ន្ធឡើយ!`, 'error');
       return;
@@ -31559,10 +32651,26 @@ class ScoreManagementApp {
         .map(item => item.studentId)
     );
 
-    // Remove previous incomplete END-xxxx students for this grade that are no longer in newLateIds
+    // Protect incomplete END-xxxx placeholders still referenced by OTHER saved exam months
+    const otherPeriodLateIds = new Set();
+    if (this.examArrangementsByPeriod && typeof this.examArrangementsByPeriod === 'object') {
+      Object.keys(this.examArrangementsByPeriod).forEach(pk => {
+        if (pk === currentPeriod) return;
+        const arr = this.examArrangementsByPeriod[pk];
+        if (Array.isArray(arr)) {
+          arr.forEach(item => {
+            if (item && this.isIncompleteLateStudent(item) && item.studentId) {
+              otherPeriodLateIds.add(item.studentId);
+            }
+          });
+        }
+      });
+    }
+
+    // Remove previous incomplete END-xxxx students for this grade that are no longer in newLateIds (and not needed by other months)
     this.students = (this.students || []).filter(s => {
       if (this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, selectedGrade)) {
-        return newLateIds.has(s.id);
+        return newLateIds.has(s.id) || otherPeriodLateIds.has(s.id);
       }
       return true;
     });
@@ -31600,7 +32708,7 @@ class ScoreManagementApp {
       }
     });
 
-    // Preserve saved arrangements for other grades and replace/save for selectedGrade
+    // Preserve saved arrangements for other grades in THIS month and replace/save for selectedGrade
     if (selectedGrade === 'ALL') {
       this.examArrangements = newGradeArrangements;
     } else {
@@ -31611,24 +32719,43 @@ class ScoreManagementApp {
     }
 
     this.saveCurrentExamGradeSettings();
+    this.syncCurrentPeriodExamSnapshot(currentPeriod);
+    this.markExamMetaUpdated();
     this.saveState();
     this.renderNavigation();
     this.renderExamView();
     this.updateKPIOverview();
     const totalRooms = new Set(newGradeArrangements.map(e => e.roomNumber)).size;
-    this.showToast(`បានរក្សាទុកសិស្ស ${newGradeArrangements.length} នាក់ (${gradeLabel}) ទៅក្នុង ${totalRooms} បន្ទប់ប្រឡងជោគជ័យ!`, 'success');
+    this.showToast(`បានរក្សាទុកបញ្ជីឈ្មោះសិស្ស ${newGradeArrangements.length} នាក់ (${gradeLabel}) សម្រាប់ «${periodTitle}» ទៅក្នុង ${totalRooms} បន្ទប់ប្រឡងជោគជ័យ!`, 'success');
   }
 
   handleResetExamArrangement() {
     const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
+    const currentPeriod = this.getCurrentExamPrepPeriod();
+    const periodTitle = this.getExamPeriodTitle(currentPeriod);
     const presetEntry = GRADE_PRESETS[selectedGrade];
     const gradeLabel = presetEntry ? presetEntry.label : 'គ្រប់កម្រិតថ្នាក់';
-    if (confirm(`តើអ្នកពិតជាចង់កំណត់ការរៀបចំការប្រឡងសម្រាប់ ${gradeLabel} ឡើងវិញមែនទេ?`)) {
+    if (confirm(`តើអ្នកពិតជាចង់កំណត់ការរៀបចំបញ្ជីឈ្មោះ «${periodTitle}» សម្រាប់ ${gradeLabel} ឡើងវិញមែនទេ?\n(បញ្ជីឈ្មោះខែផ្សេងៗនឹងមិនត្រូវបានប៉ះពាល់ឡើយ)`)) {
+      const otherPeriodLateIds = new Set();
+      if (this.examArrangementsByPeriod && typeof this.examArrangementsByPeriod === 'object') {
+        Object.keys(this.examArrangementsByPeriod).forEach(pk => {
+          if (pk === currentPeriod) return;
+          const arr = this.examArrangementsByPeriod[pk];
+          if (Array.isArray(arr)) {
+            arr.forEach(item => {
+              if (item && this.isIncompleteLateStudent(item) && item.studentId) {
+                otherPeriodLateIds.add(item.studentId);
+              }
+            });
+          }
+        });
+      }
+
       if (selectedGrade === 'ALL') {
         this.examArrangements = [];
         this.examLateStudentCounts = {};
         this.examGradeSettings = {};
-        this.students = (this.students || []).filter(s => !this.isIncompleteLateStudent(s));
+        this.students = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) || otherPeriodLateIds.has(s.id));
       } else {
         this.examArrangements = (this.examArrangements || []).filter(
           item => !this.studentMatchesGrade(item, selectedGrade)
@@ -31643,9 +32770,11 @@ class ScoreManagementApp {
           this.examLateStudentsInput.value = 0;
         }
         this.students = (this.students || []).filter(
-          s => !(this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, selectedGrade))
+          s => !(this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, selectedGrade) && !otherPeriodLateIds.has(s.id))
         );
       }
+      this.syncCurrentPeriodExamSnapshot(currentPeriod);
+      this.markExamMetaUpdated();
       try {
         localStorage.setItem('sms_exam_grade_settings', JSON.stringify(this.examGradeSettings || {}));
       } catch (e) { }
@@ -31655,7 +32784,7 @@ class ScoreManagementApp {
       this.syncExamConfigControls(selectedGrade);
       this.renderExamView();
       this.updateKPIOverview();
-      this.showToast(`បានកំណត់ការរៀបចំការប្រឡង (${gradeLabel}) ឡើងវិញរួចរាល់!`, 'info');
+      this.showToast(`បានកំណត់ការរៀបចំការប្រឡង «${periodTitle}» (${gradeLabel}) ឡើងវិញរួចរាល់!`, 'info');
     }
   }
 
@@ -31702,6 +32831,7 @@ class ScoreManagementApp {
 
     // 3. Reassign arrangements for this grade so desk numbers shift smoothly
     this.reassignExamArrangementsForGrade(gradeKey);
+    this.markExamMetaUpdated();
     this.saveState();
     this.renderNavigation();
     this.renderExamView();
@@ -31768,6 +32898,8 @@ class ScoreManagementApp {
     const otherGrade = (arrItem && arrItem.gradeLevel) || (stu && this.getStudentGradeKey(stu));
     const studentName = (stu && stu.khmerName) || (arrItem && arrItem.khmerName) || studentId;
 
+    const isGuestTarget = Boolean((stu && this.isGuestStudent(stu)) || (arrItem && this.isGuestArrangementItem(arrItem)));
+
     if (actionType === 'resort_alpha') {
       // 1. Re-sort Alphabetically with regular students
       if (stu) {
@@ -31777,7 +32909,7 @@ class ScoreManagementApp {
         stu.isTransferred = false;
         stu.isLateEntry = false;
         stu.excludedFromExam = false;
-        stu.status = 'ធម្មតា';
+        stu.status = isGuestTarget ? 'សិស្សផ្ញើ' : 'ធម្មតា';
         if (stu.oldClass) delete stu.oldClass;
         if (stu.oldGradeLevel) delete stu.oldGradeLevel;
         if (stu.fromClass) delete stu.fromClass;
@@ -31788,7 +32920,8 @@ class ScoreManagementApp {
         arrItem.examOrderPreference = 'regular';
         arrItem.isClassTransferred = false;
         arrItem.isLateEntry = false;
-        arrItem.status = 'ធម្មតា';
+        arrItem.status = isGuestTarget ? 'សិស្សផ្ញើ' : 'ធម្មតា';
+        if (isGuestTarget) arrItem.isGuestStudent = true;
         if (arrItem.oldClass) delete arrItem.oldClass;
         if (arrItem.oldGradeLevel) delete arrItem.oldGradeLevel;
         if (arrItem.fromClass) delete arrItem.fromClass;
@@ -31805,9 +32938,13 @@ class ScoreManagementApp {
       if (stu) {
         stu.forceRegularExam = false;
         stu.examOrderPreference = 'bottom';
-        stu.isClassTransferred = true;
+        stu.isClassTransferred = !isGuestTarget;
         stu.excludedFromExam = false;
-        if (!stu.status || stu.status === 'ធម្មតា') stu.status = 'សិស្សប្ដូរថ្នាក់';
+        if (isGuestTarget) {
+          stu.status = 'សិស្សផ្ញើ';
+        } else if (!stu.status || stu.status === 'ធម្មតា') {
+          stu.status = 'សិស្សប្ដូរថ្នាក់';
+        }
         // Move to end of this.students so entry order puts them at the very last desk
         const curIdx = this.students.indexOf(stu);
         if (curIdx !== -1) {
@@ -31818,8 +32955,13 @@ class ScoreManagementApp {
       if (arrItem) {
         arrItem.forceRegularExam = false;
         arrItem.examOrderPreference = 'bottom';
-        arrItem.isClassTransferred = true;
-        if (!arrItem.status || arrItem.status === 'ធម្មតា') arrItem.status = 'សិស្សប្ដូរថ្នាក់';
+        arrItem.isClassTransferred = !isGuestTarget;
+        if (isGuestTarget) {
+          arrItem.isGuestStudent = true;
+          arrItem.status = 'សិស្សផ្ញើ';
+        } else if (!arrItem.status || arrItem.status === 'ធម្មតា') {
+          arrItem.status = 'សិស្សប្ដូរថ្នាក់';
+        }
       }
       this.reassignExamArrangementsForGrade(selectedGrade);
       if (otherGrade && otherGrade !== selectedGrade) {
@@ -31916,6 +33058,8 @@ class ScoreManagementApp {
     // Save and re-render
     const otherArrangements = (this.examArrangements || []).filter(item => !this.studentMatchesGrade(item, selectedGrade));
     this.examArrangements = [...otherArrangements, ...gradeList];
+    this.syncCurrentPeriodExamSnapshot();
+    this.markExamMetaUpdated();
     this.saveState();
     this.renderExamView();
   }
@@ -31926,131 +33070,26 @@ class ScoreManagementApp {
 
     const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
 
-    // Filter saved arrangements by selectedGrade; if none saved yet (or user changed room/sort/late inputs), preview automatically
+    // Filter saved arrangements for the selected month & grade; preserve saved monthly snapshots faithfully!
     let list = [];
+    let isSaved = false;
     if (!forceRecalculatePreview) {
-      let savedAll = this.examArrangements || [];
-
-      // Auto-prune orphaned records: If a student was deleted from this.students,
-      // remove them from this.examArrangements immediately!
-      const validStudentIds = new Set((this.students || []).map(s => s.id));
-      const hasOrphaned = savedAll.some(item => !validStudentIds.has(item.studentId));
-      if (hasOrphaned) {
-        savedAll = savedAll.filter(item => validStudentIds.has(item.studentId));
-        this.examArrangements = savedAll;
-        if (selectedGrade !== 'ALL') {
-          this.reassignExamArrangementsForGrade(selectedGrade);
-          this.saveState(false);
-          savedAll = this.examArrangements || [];
-        }
-      }
-
+      const savedAll = this.examArrangements || [];
       list = selectedGrade === 'ALL'
         ? savedAll
         : savedAll.filter(item => this.studentMatchesGrade(item, selectedGrade));
-
-      // Auto-detect if saved arrangements have inconsistencies
-      // (e.g. students transferred from another class with old room numbers, non-sequential desk numbers, jumping rooms, or late entries in the middle)
-      if (selectedGrade !== 'ALL' && list.length > 0) {
-        let isCorrupted = false;
-
-        // 1. Desk numbers MUST be strictly sequential 1, 2, 3, ... N
-        for (let i = 0; i < list.length; i++) {
-          if (parseInt(list[i].deskNumber, 10) !== (i + 1)) {
-            isCorrupted = true;
-            break;
-          }
-        }
-
-        // 2. MoEYS Ordering Check:
-        // Group 1: Regular candidates (សិស្សធម្មតាដើម)
-        // Group 2: Transferred / Late join candidates (ទើបផ្លាស់ប្ដូរថ្នាក់ / សុំចូលក្រោយ)
-        // Group 3: Incomplete late backup candidates (សិស្សចូលក្រោយ END-xxxx)
-        // An incomplete late candidate must NOT appear before any completed candidate,
-        // and a regular candidate must NOT appear after a transferred or late-join candidate!
-        if (!isCorrupted) {
-          let seenTransferredOrLate = false;
-          let seenIncompleteLate = false;
-          for (const item of list) {
-            const isIncomplete = this.isIncompleteLateStudent(item);
-            const isTransOrLate = !isIncomplete && (
-              item.status === 'សិស្សប្ដូរថ្នាក់' ||
-              item.status === 'សុំចូលក្រោយ' ||
-              Boolean(item.isClassTransferred) ||
-              this.isTransferredStudent(item, selectedGrade) ||
-              this.isLateJoinStudent(item)
-            );
-
-            if (isIncomplete) {
-              seenIncompleteLate = true;
-            } else if (seenIncompleteLate) {
-              // Real student appeared after incomplete late student
-              isCorrupted = true;
-              break;
-            } else if (isTransOrLate) {
-              seenTransferredOrLate = true;
-            } else if (seenTransferredOrLate) {
-              // Regular candidate appeared after transferred/late candidate
-              isCorrupted = true;
-              break;
-            }
-          }
-        }
-
-        // 3. Room numbers must be continuous without non-contiguous gaps (e.g. room 2 -> 4 -> 8 -> 9)
-        if (!isCorrupted) {
-          const roomNums = [...new Set(list.map(i => parseInt(i.roomNumber, 10)).filter(n => !isNaN(n)))].sort((a, b) => a - b);
-          for (let i = 1; i < roomNums.length; i++) {
-            if (roomNums[i] !== roomNums[i - 1] + 1) {
-              isCorrupted = true;
-              break;
-            }
-          }
-        }
-
-        // 4. Check if live regular students in this.students match the count in list
-        if (!isCorrupted) {
-          const liveRegularCount = (this.students || []).filter(s => !this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, selectedGrade)).length;
-          const listRegularCount = list.filter(s => !this.isIncompleteLateStudent(s)).length;
-          if (liveRegularCount !== listRegularCount) {
-            isCorrupted = true;
-          }
-        }
-
-        // 5. Check if the saved list has the same student set, order, and statuses as expected
-        if (!isCorrupted) {
-          const freshList = this.buildExamArrangementListForGrade(selectedGrade);
-          if (freshList.length !== list.length) {
-            isCorrupted = true;
-          } else {
-            const listIds = new Set(list.map(i => i.studentId));
-            const freshIds = new Set(freshList.map(i => i.studentId));
-            if (freshList.some(f => !listIds.has(f.studentId)) || list.some(l => !freshIds.has(l.studentId))) {
-              isCorrupted = true;
-            } else {
-              // Ensure order and statuses match clean calculation (heals past erroneous transfers & sorts!)
-              for (let i = 0; i < freshList.length; i++) {
-                if (freshList[i].studentId !== list[i].studentId || freshList[i].status !== list[i].status) {
-                  isCorrupted = true;
-                  break;
-                }
-              }
-            }
-          }
-        }
-
-        if (isCorrupted) {
-          this.reassignExamArrangementsForGrade(selectedGrade);
-          this.saveState(false);
-          const freshAll = this.examArrangements || [];
-          list = freshAll.filter(item => this.studentMatchesGrade(item, selectedGrade));
-        }
+      if (list.length > 0) {
+        isSaved = true;
       }
     }
 
     if (list.length === 0) {
+      isSaved = false;
       list = this.buildExamArrangementListForGrade(selectedGrade);
     }
+
+    this.renderExamListStatusBanner(selectedGrade, list, isSaved);
+    this.updateExamGradeDropdownLabels();
 
     if (list.length === 0) {
       if (this.examEmptyNotice) {
@@ -32088,9 +33127,12 @@ class ScoreManagementApp {
         ? `<span class="gender-badge ${genderBadgeClass}">${item.gender}</span>`
         : '';
 
+      const isGuest = !isIncompleteLate && this.isGuestArrangementItem(item);
       let statusHtml = '';
       if (isIncompleteLate) {
         statusHtml = `<span style="color: #d97706; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#d97706;"></span>${item.status || 'សិស្សចូលក្រោយ'}</span>`;
+      } else if (isGuest) {
+        statusHtml = `<span style="color: #7e22ce; background: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 999px; padding: 1px 8px; font-weight: 700; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#9333ea;"></span>សិស្សផ្ញើ</span>`;
       } else if (item.status === 'សិស្សប្ដូរថ្នាក់' || item.status === 'ប្ដូរថ្នាក់' || item.isClassTransferred) {
         statusHtml = `<span style="color: #7c3aed; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#7c3aed;"></span>${item.status || 'សិស្សប្ដូរថ្នាក់'}</span>`;
       } else if (item.status === 'សុំចូលក្រោយ' || item.isLateEntry) {
@@ -32513,31 +33555,12 @@ class ScoreManagementApp {
 
     // Auto-organize if examArrangements is empty for this grade but students exist
     if (studentsInGrade.length === 0) {
-      const candidateStudents = this.students.filter(s => this.studentMatchesGrade(s, gradeKey));
-      if (candidateStudents.length > 0) {
-        candidateStudents.sort((a, b) => a.khmerName.localeCompare(b.khmerName, 'km'));
-        const perRoom = 25;
-        const newArrangements = candidateStudents.map((stu, idx) => {
-          const roomNum = 1 + Math.floor(idx / perRoom);
-          const deskIndex = idx + 1;
-          return {
-            studentId: stu.id,
-            khmerName: stu.khmerName,
-            latinName: stu.latinName || '',
-            gender: stu.gender,
-            dob: stu.dob || '2008-01-01',
-            grade: stu.class || 'ថ្នាក់ទី៧',
-            class: stu.class || '',
-            classType: stu.classType || '',
-            status: 'ធម្មតា',
-            roomNumber: String(roomNum).padStart(2, '0'),
-            deskNumber: String(deskIndex).padStart(2, '0'),
-            secretCode: ''
-          };
-        });
+      const newArrangements = this.buildExamArrangementListForGrade(gradeKey);
+      if (newArrangements.length > 0) {
         if (!this.examArrangements) this.examArrangements = [];
         this.examArrangements = this.examArrangements.filter(item => !this.studentMatchesGrade(item, gradeKey)).concat(newArrangements);
         studentsInGrade = newArrangements;
+        this.syncCurrentPeriodExamSnapshot();
         this.saveState();
       }
     }
@@ -32628,7 +33651,7 @@ class ScoreManagementApp {
         if (!this.roomSubjectSecrets[g]) this.roomSubjectSecrets[g] = {};
         if (!this.roomSubjectSecrets[g][r]) this.roomSubjectSecrets[g][r] = {};
         this.roomSubjectSecrets[g][r][sc] = formatted;
-        const rawPeriod = this.activeScorePeriod || this.getActiveScoringPeriod(g);
+        const rawPeriod = this.getCurrentExamPrepPeriod();
         const activePeriodKey = (rawPeriod === 'year_start_test') ? 'test_early' : rawPeriod;
         if (!this.roomSubjectSecretsByPeriod) this.roomSubjectSecretsByPeriod = {};
         this.roomSubjectSecretsByPeriod[activePeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
@@ -32801,31 +33824,12 @@ class ScoreManagementApp {
 
     // Auto-create arrangements from students if none arranged yet
     if (studentsInGrade.length === 0) {
-      const candidateStudents = this.students.filter(s => this.studentMatchesGrade(s, gradeKey));
-      if (candidateStudents.length > 0) {
-        candidateStudents.sort((a, b) => a.khmerName.localeCompare(b.khmerName, 'km'));
-        const perRoom = 25;
-        const newArrangements = candidateStudents.map((stu, idx) => {
-          const roomNum = 1 + Math.floor(idx / perRoom);
-          const deskIndex = idx + 1;
-          return {
-            studentId: stu.id,
-            khmerName: stu.khmerName,
-            latinName: stu.latinName || '',
-            gender: stu.gender,
-            dob: stu.dob || '2008-01-01',
-            grade: stu.class || 'ថ្នាក់ទី៧',
-            class: stu.class || '',
-            classType: stu.classType || '',
-            status: 'ធម្មតា',
-            roomNumber: String(roomNum).padStart(2, '0'),
-            deskNumber: String(deskIndex).padStart(2, '0'),
-            secretCode: ''
-          };
-        });
+      const newArrangements = this.buildExamArrangementListForGrade(gradeKey);
+      if (newArrangements.length > 0) {
         if (!this.examArrangements) this.examArrangements = [];
         this.examArrangements = this.examArrangements.filter(item => !this.studentMatchesGrade(item, gradeKey)).concat(newArrangements);
         studentsInGrade = newArrangements;
+        this.syncCurrentPeriodExamSnapshot();
         this.saveState();
         this.renderExamView();
       }
@@ -32896,12 +33900,13 @@ class ScoreManagementApp {
       });
     });
 
-    const rawPeriod = this.activeScorePeriod || this.getActiveScoringPeriod(gradeKey);
+    const rawPeriod = this.getCurrentExamPrepPeriod();
     const activePeriodKey = (rawPeriod === 'year_start_test') ? 'test_early' : rawPeriod;
     if (!this.roomSubjectSecretsByPeriod) this.roomSubjectSecretsByPeriod = {};
     this.roomSubjectSecretsByPeriod[activePeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
 
     this._explicitSecretMatrixSave = true;
+    this.markExamMetaUpdated();
     this.saveState();
     try {
       localStorage.setItem('sms_exam_secret_matrix', JSON.stringify(this.roomSubjectSecrets));
@@ -32954,10 +33959,11 @@ class ScoreManagementApp {
       return;
     }
 
-    const rawPeriod = this.activeScorePeriod || this.getActiveScoringPeriod(selectedGrade);
+    const rawPeriod = this.getCurrentExamPrepPeriod();
     const activePeriodKey = (rawPeriod === 'year_start_test') ? 'test_early' : rawPeriod;
     if (!this.roomSubjectSecretsByPeriod) this.roomSubjectSecretsByPeriod = {};
     this.roomSubjectSecretsByPeriod[activePeriodKey] = JSON.parse(JSON.stringify(this.roomSubjectSecrets));
+    this.markExamMetaUpdated();
 
     this._explicitSecretMatrixSave = true;
     this.saveState();
@@ -33344,9 +34350,10 @@ class ScoreManagementApp {
     }
 
     const { foundGrade, foundRoom, foundSubCode } = matchInfo;
+    const periodArrangements = this.getExamArrangementsForPeriod(matchInfo.activePeriodKey);
 
     // Find students for this room and grade (normalized integer room comparison)
-    let studentsInRoom = (this.examArrangements || []).filter(item => {
+    let studentsInRoom = periodArrangements.filter(item => {
       const matchRoom = parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       const matchGrade = this.studentMatchesGrade(item, foundGrade);
       return matchRoom && matchGrade;
@@ -33354,7 +34361,7 @@ class ScoreManagementApp {
 
     // Fallback: match by room only if grade filter was overly strict
     if (studentsInRoom.length === 0) {
-      studentsInRoom = (this.examArrangements || []).filter(item => {
+      studentsInRoom = periodArrangements.filter(item => {
         return parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
     }
@@ -33741,16 +34748,17 @@ class ScoreManagementApp {
     }
 
     const { foundGrade, foundRoom, foundSubCode } = matchInfo;
+    const periodArrangements = this.getExamArrangementsForPeriod(matchInfo.activePeriodKey);
 
     // Query students in room
-    let studentsInRoom = (this.examArrangements || []).filter(item => {
+    let studentsInRoom = periodArrangements.filter(item => {
       const matchRoom = parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       const matchGrade = this.studentMatchesGrade(item, foundGrade);
       return matchRoom && matchGrade;
     }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
 
     if (studentsInRoom.length === 0) {
-      studentsInRoom = (this.examArrangements || []).filter(item => {
+      studentsInRoom = periodArrangements.filter(item => {
         return parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
     }
@@ -34966,8 +35974,9 @@ class ScoreManagementApp {
     }
 
     const { foundGrade, foundRoom, foundSubCode } = matchInfo;
+    const periodArrangements = this.getExamArrangementsForPeriod(matchInfo.activePeriodKey);
 
-    let studentsInRoom = (this.examArrangements || []).filter(item => {
+    let studentsInRoom = periodArrangements.filter(item => {
       const matchRoom = parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       const matchGrade = this.studentMatchesGrade(item, foundGrade);
       return matchRoom && matchGrade;
@@ -36854,16 +37863,17 @@ class ScoreManagementApp {
     }
 
     const { foundGrade, foundRoom, foundSubCode } = matchInfo;
+    const periodArrangements = this.getExamArrangementsForPeriod(matchInfo.activePeriodKey);
 
     // Query students in room
-    let studentsInRoom = (this.examArrangements || []).filter(item => {
+    let studentsInRoom = periodArrangements.filter(item => {
       const matchRoom = parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       const matchGrade = this.studentMatchesGrade(item, foundGrade);
       return matchRoom && matchGrade;
     }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
 
     if (studentsInRoom.length === 0) {
-      studentsInRoom = (this.examArrangements || []).filter(item => {
+      studentsInRoom = periodArrangements.filter(item => {
         return parseInt(item.roomNumber, 10) === parseInt(foundRoom, 10);
       }).sort((a, b) => parseInt(a.deskNumber || 0, 10) - parseInt(b.deskNumber || 0, 10));
     }
@@ -39102,9 +40112,12 @@ class ScoreManagementApp {
 
     filteredStudents.forEach(stu => {
       const tr = document.createElement('tr');
+      const guestTag = this.isGuestStudent(stu)
+        ? ` <span style="display:inline-block; margin-left:4px; padding:1px 6px; border-radius:999px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.7rem; font-weight:700;">សិស្សផ្ញើ</span>`
+        : '';
       let html = `
         <td style="font-weight: 700; color: var(--primary);">${stu.id}</td>
-        <td style="font-weight: 600;">${stu.khmerName}</td>
+        <td style="font-weight: 600;">${stu.khmerName}${guestTag}</td>
         <td style="text-align: center;">${stu.gender}</td>
         <td style="text-align: center;"><span class="badge-room-tag">${stu.class}</span></td>
       `;
@@ -39495,6 +40508,7 @@ class ScoreManagementApp {
       if (roomStudents.length === 0) return;
 
       const femaleCount = roomStudents.filter(s => s.gender === 'ស្រី').length;
+      const roomGuestCount = roomStudents.filter(s => this.isGuestArrangementItem(s)).length;
       const stuWithGrade = roomStudents.find(s => s.grade || s.class) || roomStudents[0];
       const firstGrade = (stuWithGrade && (stuWithGrade.grade || stuWithGrade.class)) || '';
 
@@ -39503,7 +40517,7 @@ class ScoreManagementApp {
         if (this.studentMatchesGrade(stuWithGrade || roomStudents[0], g)) studentGradeKey = g;
       });
       const targetGradeKey = selectedGrade !== 'ALL' ? selectedGrade : studentGradeKey;
-      const activePeriodKey = this.getActiveScoringPeriod(targetGradeKey);
+      const activePeriodKey = this.getCurrentExamPrepPeriod();
       const config = this.getExamConfigForGrade(targetGradeKey, activePeriodKey);
       const periodTitle = this.getExamPeriodTitle(activePeriodKey || config.period);
 
@@ -39604,6 +40618,8 @@ class ScoreManagementApp {
         const gender = studentName ? (stu.gender || '') : '';
         const stuClass = studentName ? (stu.grade || stu.class || '') : '';
         const foreignLang = stu.foreignLang || 'អង់គ្លេស';
+        const isGuestStu = this.isGuestArrangementItem(stu);
+        const remarkText = isGuestStu ? 'សិស្សផ្ញើ' : '';
 
         if (docType === 'door_list') {
           tableRows += `
@@ -39614,7 +40630,7 @@ class ScoreManagementApp {
               <td style="text-align: center; border: 1px solid #000; padding: 4px 2px;">${dobStr}</td>
               <td style="text-align: center; border: 1px solid #000; padding: 4px 2px;">${stuClass}</td>
               <td style="text-align: center; border: 1px solid #000; padding: 4px 2px;">${foreignLang}</td>
-              <td style="text-align: center; border: 1px solid #000; padding: 4px 2px;"></td>
+              <td style="text-align: center; border: 1px solid #000; padding: 4px 2px;">${remarkText}</td>
             </tr>
           `;
         } else {
@@ -39698,7 +40714,7 @@ class ScoreManagementApp {
 
         <div class="exam-doc-moeys-footer" style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 8px; font-size: 0.9rem; line-height: 1.45;">
           <div style="font-weight: 700; padding-top: 4px; white-space: nowrap;">
-            បិទបញ្ចប់បញ្ជីត្រឹមចំនួនបេក្ខជន៖ <b>${roomStudents.length}</b> នាក់ ក្នុងនោះស្រី៖ <b>${femaleCount}</b> នាក់
+            បិទបញ្ចប់បញ្ជីត្រឹមចំនួនបេក្ខជន៖ <b>${roomStudents.length}</b> នាក់ ក្នុងនោះស្រី៖ <b>${femaleCount}</b> នាក់${roomGuestCount > 0 ? ` <span style="font-weight: 600;">(រួមទាំងសិស្សផ្ញើ <b>${roomGuestCount}</b> នាក់)</span>` : ''}
           </div>
           <div style="text-align: center; white-space: nowrap; min-width: 220px; overflow: visible;">
             <div style="font-size: 0.85rem;">${lunarDateStr}</div>
@@ -40117,26 +41133,32 @@ class ScoreManagementApp {
 
   // Export CSV methods for Exam
   exportExamListCSV() {
-    const list = this.examArrangements || [];
+    const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'ALL';
+    const currentPeriod = this.getCurrentExamPrepPeriod();
+    const periodTitle = this.getExamPeriodTitle(currentPeriod);
+    const allList = this.examArrangements || [];
+    const list = (selectedGrade && selectedGrade !== 'ALL')
+      ? allList.filter(item => this.studentMatchesGrade(item, selectedGrade))
+      : allList;
     if (list.length === 0) {
       this.showToast('មិនមានទិន្នន័យសម្រាប់ទាញយកឡើយ!', 'error');
       return;
     }
 
     let csv = '\uFEFF';
-    csv += 'ល.រ,អត្តលេខ,គោត្តនាមនិងនាម,ភេទ,ថ្ងៃខែឆ្នាំកំណើត,ថ្នាក់ទី,ស្ថានភាពសិស្ស,លេខបន្ទប់,លេខតុ\n';
+    csv += 'ល.រ,អត្តលេខ,គោត្តនាមនិងនាម,ភេទ,ថ្ងៃខែឆ្នាំកំណើត,ថ្នាក់ទី,ស្ថានភាពសិស្ស,លេខបន្ទប់,លេខតុ,ខែប្រឡង\n';
     list.forEach((item, idx) => {
-      csv += `"${idx + 1}","${item.studentId}","${item.khmerName}","${item.gender}","${item.dob}","${item.grade}","${item.status}","${item.roomNumber}","${item.deskNumber}"\n`;
+      csv += `"${idx + 1}","${item.studentId}","${item.khmerName}","${item.gender}","${item.dob}","${item.grade}","${item.status}","${item.roomNumber}","${item.deskNumber}","${periodTitle}"\n`;
     });
 
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `បញ្ជីរៀបចំការប្រឡង_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `បញ្ជីរៀបចំការប្រឡង_${periodTitle}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    this.showToast('បានទាញយកបញ្ជីរៀបចំការប្រឡងរួចរាល់!', 'success');
+    this.showToast(`បានទាញយកបញ្ជីរៀបចំការប្រឡង (${periodTitle}) រួចរាល់!`, 'success');
   }
 
   exportExamSecretCSV() {
@@ -40163,13 +41185,25 @@ class ScoreManagementApp {
   }
 
   exportExamAttendanceCSV() {
-    const list = this.examArrangements || [];
-    if (list.length === 0) {
+    const allList = this.examArrangements || [];
+    if (allList.length === 0) {
       this.showToast('មិនមានទិន្នន័យសម្រាប់ទាញយកឡើយ!', 'error');
       return;
     }
 
     const selectedGrade = this.examAttendanceGradeSelect ? this.examAttendanceGradeSelect.value : 'ALL';
+    const selectedRoom = this.examAttendanceRoomSelect ? this.examAttendanceRoomSelect.value : 'ALL';
+    let list = selectedGrade !== 'ALL'
+      ? allList.filter(item => this.studentMatchesGrade(item, selectedGrade))
+      : allList;
+    if (selectedRoom !== 'ALL') {
+      list = list.filter(item => String(item.roomNumber || '01') === String(selectedRoom));
+    }
+    if (list.length === 0) {
+      this.showToast('មិនមានទិន្នន័យសិស្សសម្រាប់កម្រិតថ្នាក់ ឬបន្ទប់ដែលបានជ្រើសរើសឡើយ!', 'error');
+      return;
+    }
+
     let targetGradeKey = selectedGrade !== 'ALL' ? selectedGrade : 'grade_7';
     if (selectedGrade === 'ALL' && list[0]) {
       ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'].forEach(g => {
@@ -40184,21 +41218,23 @@ class ScoreManagementApp {
       : (defaultOrders[targetGradeKey] || defaultOrders.grade_7);
 
     let csv = '\uFEFF';
-    csv += `លេខបន្ទប់,លេខតុ,គោត្តនាម និង នាម,ភេទ,ថ្ងៃ.ខែ.ឆ្នាំកំណើត,ថ្នាក់ទី,${orderedSubjects.map(s => `"${s}"`).join(',')}\n`;
+    csv += `លេខបន្ទប់,លេខតុ,គោត្តនាម និង នាម,ភេទ,ថ្ងៃ.ខែ.ឆ្នាំកំណើត,ថ្នាក់ទី,${orderedSubjects.map(s => `"${s}"`).join(',')},សេចក្តីផ្សេងៗ\n`;
     const emptySubjectCols = orderedSubjects.map(() => '""').join(',');
     list.forEach((item, idx) => {
       const deskNum = parseInt(item.deskNumber, 10) || (idx + 1);
-      csv += `"${item.roomNumber}","${deskNum}","${this.cleanStudentName(item.khmerName)}","${item.gender}","${item.dob}","${item.grade}",${emptySubjectCols}\n`;
+      const remark = this.isGuestArrangementItem(item) ? 'សិស្សផ្ញើ' : '';
+      csv += `"${item.roomNumber}","${deskNum}","${this.cleanStudentName(item.khmerName)}","${item.gender}","${item.dob}","${item.grade}",${emptySubjectCols},"${remark}"\n`;
     });
 
+    const periodTitle = this.getExamPeriodTitle(this.getCurrentExamPrepPeriod());
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `បញ្ជីស្រង់វត្តមានសិស្សតាមបន្ទប់_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `បញ្ជីស្រង់វត្តមានសិស្សតាមបន្ទប់_${periodTitle}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    this.showToast('បានទាញយកបញ្ជីវត្តមានរួចរាល់!', 'success');
+    this.showToast(`បានទាញយកបញ្ជីវត្តមាន (${periodTitle}) រួចរាល់!`, 'success');
   }
 
   // ==========================================================================
@@ -42070,39 +43106,48 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       }
 
       // 3. Upsert exam_meta into sms_app_state so Mobile/Tablet & Google AI Studio apps
-      //    can verify Active Month, Saved Secret Codes, and Room Arrangements directly from Supabase!
+      //    can verify Active Month, Saved Secret Codes, and Per-Month Room Arrangements directly from Supabase!
+      this.syncCurrentPeriodExamSnapshot();
+      const metaTimestamp = this.examMetaUpdatedAt || nowIso;
       const examMetaPayload = [
         {
           key: 'exam_meta',
           value: {
             activeScorePeriod: this.activeScorePeriod || this.getActiveScoringPeriod(),
+            selectedExamPrepPeriod: this.selectedExamPrepPeriod || this.getCurrentExamPrepPeriod(),
             roomSubjectSecrets: this.roomSubjectSecrets || {},
             roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
             examArrangements: this.examArrangements || [],
+            examArrangementsByPeriod: this.examArrangementsByPeriod || {},
             examConfigs: this.examConfigs || {},
             examDateConfigs: this.examDateConfigs || {},
             examLateStudentCounts: this.examLateStudentCounts || {},
+            examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
             examGradeSettings: this.examGradeSettings || {},
+            examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
             curriculumConfigs: this.curriculumConfigs || {},
             classSections: Array.isArray(this.classSections) ? this.classSections : [],
             examSubjectOrders: this.examSubjectOrders || {},
+            examMetaUpdatedAt: metaTimestamp,
             updatedAt: nowIso
           },
           updated_at: nowIso
         }
       ];
-      const metaPatchRes = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.exam_meta', {
-        method: 'PATCH',
-        headers: { 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ value: examMetaPayload[0].value, updated_at: nowIso })
+      const metaUpsertRes = await this.supabaseFetch('/rest/v1/sms_app_state?on_conflict=key', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(examMetaPayload)
       }, cfg);
-      if (!metaPatchRes.ok) {
-        await this.supabaseFetch('/rest/v1/sms_app_state', {
-          method: 'POST',
+      if (!metaUpsertRes.ok) {
+        await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.exam_meta', {
+          method: 'PATCH',
           headers: { 'Prefer': 'return=minimal' },
-          body: JSON.stringify(examMetaPayload)
+          body: JSON.stringify({ value: examMetaPayload[0].value, updated_at: nowIso })
         }, cfg);
       }
+
+      this.reconcileDeletedAndRestored();
 
       // Upsert deleted_students_meta into sms_app_state so deleted/archived students persist across devices
       if (Array.isArray(this.deletedStudents)) {
@@ -42120,6 +43165,22 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }
       }
 
+      // Upsert restored_students_log into sms_app_state so restored students are never pulled back into Trash
+      if (this.restoredStudentLog && typeof this.restoredStudentLog === 'object') {
+        const resPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.restored_students_log', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: this.restoredStudentLog, updated_at: nowIso })
+        }, cfg);
+        if (!resPatch.ok) {
+          await this.supabaseFetch('/rest/v1/sms_app_state', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify([{ key: 'restored_students_log', value: this.restoredStudentLog, updated_at: nowIso }])
+          }, cfg);
+        }
+      }
+
       // Upsert teacher_management_meta into sms_app_state
       const tmPayload = this.normalizeTeacherManagementData(this.teacherManagement);
       const tmPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.teacher_management_meta', {
@@ -42133,6 +43194,23 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           headers: { 'Prefer': 'return=minimal' },
           body: JSON.stringify([{ key: 'teacher_management_meta', value: tmPayload, updated_at: nowIso }])
         }, cfg);
+      }
+
+      // Upsert user_accounts_meta into sms_app_state (Admin or whenever accounts exist)
+      if (typeof this.normalizeUserAccounts === 'function' && (!this.isHomeroomTeacherUser || !this.isHomeroomTeacherUser())) {
+        const uaPayload = this.normalizeUserAccounts(this.userAccounts);
+        const uaPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: uaPayload, updated_at: nowIso })
+        }, cfg);
+        if (!uaPatch.ok) {
+          await this.supabaseFetch('/rest/v1/sms_app_state', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify([{ key: 'user_accounts_meta', value: uaPayload, updated_at: nowIso }])
+          }, cfg);
+        }
       }
 
       if (bumpEpoch) {
@@ -42171,45 +43249,130 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
 
     try {
       // 0. Pull complete exam_meta (roomSubjectSecrets, examArrangements, activeScorePeriod, etc.) from sms_app_state
+      // Guard: skip overwriting local exam_meta if a local push is pending or remote exam_meta is older than local edits!
+      if (replaceLocalFromCloud || !this._supabaseAutoSyncTimer) {
+        try {
+          const metaRes = await this.supabaseFetch(
+            '/rest/v1/sms_app_state?key=eq.exam_meta&select=value,updated_at',
+            { method: 'GET' },
+            cfg
+          );
+          if (metaRes.ok) {
+            const metaRows = await metaRes.json();
+            if (Array.isArray(metaRows) && metaRows[0] && metaRows[0].value) {
+              const v = metaRows[0].value;
+              const remoteMetaIso = v.examMetaUpdatedAt || v.updatedAt || metaRows[0].updated_at || '';
+              const remoteMetaTs = Date.parse(remoteMetaIso);
+              const localMetaTs = Date.parse(this.examMetaUpdatedAt || '');
+              const hasLocalExamData = Boolean(
+                (this.examArrangements && this.examArrangements.length > 0) ||
+                (this.examArrangementsByPeriod && Object.keys(this.examArrangementsByPeriod).length > 0)
+              );
+              const shouldApplyRemoteMeta = replaceLocalFromCloud ||
+                !hasLocalExamData ||
+                isNaN(localMetaTs) ||
+                (!isNaN(remoteMetaTs) && remoteMetaTs > localMetaTs);
+
+              if (shouldApplyRemoteMeta) {
+                if (v.roomSubjectSecrets && Object.keys(v.roomSubjectSecrets).length > 0) {
+                  this.roomSubjectSecrets = v.roomSubjectSecrets;
+                }
+                if (v.roomSubjectSecretsByPeriod && Object.keys(v.roomSubjectSecretsByPeriod).length > 0) {
+                  this.roomSubjectSecretsByPeriod = { ...(this.roomSubjectSecretsByPeriod || {}), ...v.roomSubjectSecretsByPeriod };
+                }
+                if (v.examArrangementsByPeriod && typeof v.examArrangementsByPeriod === 'object' && Object.keys(v.examArrangementsByPeriod).length > 0) {
+                  this.examArrangementsByPeriod = { ...(this.examArrangementsByPeriod || {}), ...v.examArrangementsByPeriod };
+                }
+                if (v.examLateStudentCountsByPeriod && typeof v.examLateStudentCountsByPeriod === 'object') {
+                  this.examLateStudentCountsByPeriod = { ...(this.examLateStudentCountsByPeriod || {}), ...v.examLateStudentCountsByPeriod };
+                }
+                if (v.examGradeSettingsByPeriod && typeof v.examGradeSettingsByPeriod === 'object') {
+                  this.examGradeSettingsByPeriod = { ...(this.examGradeSettingsByPeriod || {}), ...v.examGradeSettingsByPeriod };
+                }
+                if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
+                  this.examArrangements = v.examArrangements;
+                }
+                if (v.activeScorePeriod && this.isExamArrangementPeriod(v.activeScorePeriod)) {
+                  this.activeScorePeriod = this.normalizeExamPeriodKey(v.activeScorePeriod);
+                }
+                if (v.selectedExamPrepPeriod && this.isExamArrangementPeriod(v.selectedExamPrepPeriod)) {
+                  this.selectedExamPrepPeriod = this.normalizeExamPeriodKey(v.selectedExamPrepPeriod);
+                }
+                if (v.examConfigs) this.examConfigs = { ...this.examConfigs, ...v.examConfigs };
+                if (v.examDateConfigs && typeof v.examDateConfigs === 'object') {
+                  if (!this.examDateConfigs) this.examDateConfigs = {};
+                  Object.keys(v.examDateConfigs).forEach(pk => {
+                    if (!this.examDateConfigs[pk]) this.examDateConfigs[pk] = {};
+                    const remoteP = v.examDateConfigs[pk] || {};
+                    Object.keys(remoteP).forEach(gk => {
+                      const rCfg = remoteP[gk] || {};
+                      const lCfg = this.examDateConfigs[pk][gk] || {};
+                      if (replaceLocalFromCloud) {
+                        this.examDateConfigs[pk][gk] = { ...rCfg };
+                      } else {
+                        this.examDateConfigs[pk][gk] = {
+                          examDate: rCfg.examDate || lCfg.examDate || '',
+                          resultDate: rCfg.resultDate || lCfg.resultDate || '',
+                          closeDate: rCfg.closeDate || lCfg.closeDate || ''
+                        };
+                      }
+                    });
+                  });
+                }
+                if (v.examLateStudentCounts) this.examLateStudentCounts = { ...this.examLateStudentCounts, ...v.examLateStudentCounts };
+                if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
+                if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
+                if (v.classSections) {
+                  const pulledSections = Array.isArray(v.classSections)
+                    ? v.classSections
+                    : Object.values(v.classSections);
+                  if (Array.isArray(pulledSections) && pulledSections.length > 0) {
+                    this.classSections = pulledSections;
+                    this.mergeDefaultAndStudentSections();
+                  }
+                }
+                if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
+                if (remoteMetaIso) this.examMetaUpdatedAt = remoteMetaIso;
+
+                // Keep active selectedExamPrepPeriod loaded in working memory
+                const curP = this.getCurrentExamPrepPeriod();
+                if (this.examArrangementsByPeriod && Array.isArray(this.examArrangementsByPeriod[curP])) {
+                  this.examArrangements = JSON.parse(JSON.stringify(this.examArrangementsByPeriod[curP]));
+                }
+              }
+            }
+          }
+        } catch (metaErr) {
+          console.warn('Pull exam_meta error:', metaErr);
+        }
+      }
+
+      // 0.45. Pull restored_students_log from sms_app_state (prevents stale Trash resurrection)
       try {
-        const metaRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.exam_meta&select=value',
+        const resMetaRes = await this.supabaseFetch(
+          '/rest/v1/sms_app_state?key=eq.restored_students_log&select=value',
           { method: 'GET' },
           cfg
         );
-        if (metaRes.ok) {
-          const metaRows = await metaRes.json();
-          if (Array.isArray(metaRows) && metaRows[0] && metaRows[0].value) {
-            const v = metaRows[0].value;
-            if (v.roomSubjectSecrets && Object.keys(v.roomSubjectSecrets).length > 0) {
-              this.roomSubjectSecrets = v.roomSubjectSecrets;
+        if (resMetaRes.ok) {
+          const resMetaRows = await resMetaRes.json();
+          if (Array.isArray(resMetaRows) && resMetaRows[0] && resMetaRows[0].value && typeof resMetaRows[0].value === 'object') {
+            if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
+              this.restoredStudentLog = {};
             }
-            if (v.roomSubjectSecretsByPeriod && Object.keys(v.roomSubjectSecretsByPeriod).length > 0) {
-              this.roomSubjectSecretsByPeriod = v.roomSubjectSecretsByPeriod;
-            }
-            if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
-              this.examArrangements = v.examArrangements;
-            }
-            if (v.activeScorePeriod) this.activeScorePeriod = v.activeScorePeriod;
-            if (v.examConfigs) this.examConfigs = { ...this.examConfigs, ...v.examConfigs };
-            if (v.examDateConfigs) this.examDateConfigs = { ...this.examDateConfigs, ...v.examDateConfigs };
-            if (v.examLateStudentCounts) this.examLateStudentCounts = { ...this.examLateStudentCounts, ...v.examLateStudentCounts };
-            if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
-            if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
-            if (v.classSections) {
-              const pulledSections = Array.isArray(v.classSections)
-                ? v.classSections
-                : Object.values(v.classSections);
-              if (Array.isArray(pulledSections) && pulledSections.length > 0) {
-                this.classSections = pulledSections;
-                this.mergeDefaultAndStudentSections();
+            for (const [k, v] of Object.entries(resMetaRows[0].value)) {
+              const idKey = String(k || '').trim().toLowerCase();
+              if (!idKey || !v) continue;
+              const remoteTs = Date.parse(v);
+              const localTs = this.restoredStudentLog[idKey] ? Date.parse(this.restoredStudentLog[idKey]) : -1;
+              if (!isNaN(remoteTs) && remoteTs >= localTs) {
+                this.restoredStudentLog[idKey] = String(v);
               }
             }
-            if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
           }
         }
-      } catch (metaErr) {
-        console.warn('Pull exam_meta error:', metaErr);
+      } catch (resErr) {
+        console.warn('Pull restored_students_log error:', resErr);
       }
 
       // 0.5. Pull deleted_students_meta from sms_app_state
@@ -42222,10 +43385,19 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         if (delMetaRes.ok) {
           const delMetaRows = await delMetaRes.json();
           if (Array.isArray(delMetaRows) && delMetaRows[0] && Array.isArray(delMetaRows[0].value)) {
-            const localDelMap = new Map((this.deletedStudents || []).map(d => [String(d.id), d]));
+            const localDelMap = new Map((this.deletedStudents || []).map(d => [String(d.id).trim().toLowerCase(), d]));
             for (const d of delMetaRows[0].value) {
-              if (d && d.id && !localDelMap.has(String(d.id))) {
-                localDelMap.set(String(d.id), d);
+              if (!d || !d.id) continue;
+              const idKey = String(d.id).trim().toLowerCase();
+              const existing = localDelMap.get(idKey);
+              if (!existing) {
+                localDelMap.set(idKey, d);
+              } else {
+                const remoteTs = d.deletedAt ? Date.parse(d.deletedAt) : 0;
+                const localTs = existing.deletedAt ? Date.parse(existing.deletedAt) : 0;
+                if (remoteTs > localTs) {
+                  localDelMap.set(idKey, d);
+                }
               }
             }
             this.deletedStudents = Array.from(localDelMap.values());
@@ -42255,7 +43427,25 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         console.warn('Pull teacher_management_meta error:', tmErr);
       }
 
-      const deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
+      // 0.7. Pull user_accounts_meta from sms_app_state
+      try {
+        const uaRes = await this.supabaseFetch(
+          '/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value',
+          { method: 'GET' },
+          cfg
+        );
+        if (uaRes.ok) {
+          const uaRows = await uaRes.json();
+          if (Array.isArray(uaRows) && uaRows[0] && Array.isArray(uaRows[0].value)) {
+            if (typeof this.mergeUserAccountLists === 'function') {
+              this.userAccounts = this.mergeUserAccountLists(this.userAccounts, uaRows[0].value);
+              this.cacheUserAccountsLocally();
+            }
+          }
+        }
+      } catch (uaErr) {
+        console.warn('Pull user_accounts_meta error:', uaErr);
+      }
 
       // 1. Pull students (paginated by 1,000 rows - PostgREST max page) and merge by ID
       let allStuRows = [];
@@ -42274,6 +43464,38 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         if (pageRows.length < stuPageSize) break;
         stuOffset += stuPageSize;
       }
+
+      // Absorb any restoredAt timestamps from cloud student rows before building deletedIdSet
+      if (allStuRows.length > 0) {
+        if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
+          this.restoredStudentLog = {};
+        }
+        for (const row of allStuRows) {
+          const rAt = row && row.student_json && row.student_json.restoredAt;
+          if (!row || !row.id || !rAt) continue;
+          const idKey = String(row.id).trim().toLowerCase();
+          const remoteTs = Date.parse(rAt);
+          const localTs = this.restoredStudentLog[idKey] ? Date.parse(this.restoredStudentLog[idKey]) : -1;
+          if (!isNaN(remoteTs) && remoteTs >= localTs) {
+            this.restoredStudentLog[idKey] = String(rAt);
+          }
+        }
+      }
+
+      const prunedStaleDeleted = this.reconcileDeletedAndRestored();
+      if (prunedStaleDeleted) {
+        try {
+          await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify({ value: this.deletedStudents, updated_at: new Date().toISOString() })
+          }, cfg);
+        } catch (healErr) {
+          console.warn('Heal stale deleted_students_meta error:', healErr);
+        }
+      }
+
+      const deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
       if (allStuRows.length > 0) {
         const makeNatKey = (stuObj) => {
           const name = this.cleanStudentName(stuObj && (stuObj.khmerName || stuObj.fullName || stuObj.name));
@@ -42325,15 +43547,38 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
                 existingMap.set(targetId, { ...row.student_json });
                 if (nk) existingByNatKey.set(nk, targetId);
               } else {
-                // Merge: keep local edits (class, newClass, oldClass, khmerName, etc.) if local has them
-                existingMap.set(targetId, {
-                  ...row.student_json,
-                  ...localStu,
-                  class: localStu.class || row.student_json.class,
-                  newClass: localStu.newClass || localStu.class || row.student_json.newClass || row.student_json.class,
-                  oldClass: localStu.oldClass !== undefined ? localStu.oldClass : row.student_json.oldClass,
-                  khmerName: localStu.khmerName || row.student_json.khmerName
-                });
+                // Merge by student updatedAt timestamp so newer cloud edits (e.g. class transfers from another device)
+                // are not overwritten by stale local records, while unsynced newer local edits are preserved.
+                const localRestTs = localStu.restoredAt ? Date.parse(localStu.restoredAt) : 0;
+                const cloudRestTs = row.student_json.restoredAt ? Date.parse(row.student_json.restoredAt) : 0;
+                const mergedRestoredAt = (cloudRestTs > localRestTs) ? row.student_json.restoredAt : (localStu.restoredAt || row.student_json.restoredAt);
+                const localUpdRaw = localStu.updatedAt ? Date.parse(localStu.updatedAt) : 0;
+                const cloudUpdRaw = row.student_json.updatedAt ? Date.parse(row.student_json.updatedAt) : 0;
+                const localUpdTs = Number.isFinite(localUpdRaw) ? localUpdRaw : 0;
+                const cloudUpdTs = Number.isFinite(cloudUpdRaw) ? cloudUpdRaw : 0;
+                if (cloudUpdTs > localUpdTs) {
+                  existingMap.set(targetId, {
+                    ...localStu,
+                    ...row.student_json,
+                    id: targetId,
+                    class: row.student_json.class || localStu.class,
+                    newClass: row.student_json.newClass || row.student_json.class || localStu.newClass || localStu.class,
+                    oldClass: row.student_json.oldClass !== undefined ? row.student_json.oldClass : localStu.oldClass,
+                    classType: row.student_json.classType || localStu.classType,
+                    khmerName: row.student_json.khmerName || localStu.khmerName,
+                    ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
+                  });
+                } else {
+                  existingMap.set(targetId, {
+                    ...row.student_json,
+                    ...localStu,
+                    class: localStu.class || row.student_json.class,
+                    newClass: localStu.newClass || localStu.class || row.student_json.newClass || row.student_json.class,
+                    oldClass: localStu.oldClass !== undefined ? localStu.oldClass : row.student_json.oldClass,
+                    khmerName: localStu.khmerName || row.student_json.khmerName,
+                    ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
+                  });
+                }
               }
             }
           }

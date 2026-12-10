@@ -14712,7 +14712,7 @@ class ScoreManagementApp {
       // 4. Desk match fallback: e.g. "តុ ២" or "លេខតុ ២"
       const deskMatch = cleanText.match(/(?:តុ|លេខតុ|កៅអី)\s*(\d+|[០-៩]+)/);
       if (deskMatch) {
-        const dNum = deskMatch[1].replace(/[០-៩]/g, d => ({'០':'0','១':'1','២':'2','៣':'3','៤':'4','៥':'5','៦':'6','៧':'7','៨':'8','៩':'9'}[d]));
+        const dNum = deskMatch[1].replace(/[០-៩]/g, d => ({ '០': '0', '១': '1', '២': '2', '៣': '3', '៤': '4', '៥': '5', '៦': '6', '៧': '7', '៨': '8', '៩': '9' }[d]));
         const stu = this._voiceNameStudentsInRoom.find(s => parseInt(s.deskNumber, 10) === parseInt(dNum, 10));
         if (stu) {
           const sId = stu.studentId || stu.id;
@@ -14993,7 +14993,7 @@ class ScoreManagementApp {
         try {
           this._currentKhmerAudio.pause();
           this._currentKhmerAudio.src = '';
-        } catch (_) {}
+        } catch (_) { }
         this._currentKhmerAudio = null;
       }
 
@@ -15115,7 +15115,7 @@ class ScoreManagementApp {
     try {
       inp.focus();
       inp.select();
-    } catch (_) {}
+    } catch (_) { }
     setTimeout(() => { this._suppressFocusSpeech = false; }, 300);
 
     const stuName = inp.getAttribute('data-name') || '';
