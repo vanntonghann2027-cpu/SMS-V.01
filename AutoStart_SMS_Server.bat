@@ -72,6 +72,7 @@ call :uninstall_autostart
 exit /b %ERRORLEVEL%
 
 :do_silent_start
+call :ensure_python >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ^
   "$ErrorActionPreference = 'SilentlyContinue';" ^
   "function Test-Port8080 { try { $c = New-Object System.Net.Sockets.TcpClient; $ar = $c.BeginConnect('127.0.0.1', 8080, $null, $null); $ok = $ar.AsyncWaitHandle.WaitOne(250, $false) -and $c.Connected; $c.Close(); return $ok } catch { return $false } };" ^
@@ -79,7 +80,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ^
   "for ($i = 0; $i -lt 10; $i++) { if (Test-Path 'server.py') { break }; Start-Sleep -Seconds 2 };" ^
   "if (-not (Test-Path 'server.py')) { exit 1 };" ^
   "if (-not (Test-Path 'data')) { New-Item -ItemType Directory -Path 'data' | Out-Null };" ^
-  "$py = if (Test-Path '.\.venv\Scripts\python.exe') { (Resolve-Path '.\.venv\Scripts\python.exe').Path } else { 'python.exe' };" ^
+  "$py = 'python.exe'; if (Test-Path '.\.venv\Scripts\python.exe') { & '.\.venv\Scripts\python.exe' -c 'import numpy' 2>$null; if ($LASTEXITCODE -eq 0) { $py = (Resolve-Path '.\.venv\Scripts\python.exe').Path } };" ^
   "Start-Process -FilePath $py -ArgumentList '-u','server.py' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -RedirectStandardOutput 'data\server.log' -RedirectStandardError 'data\server_err.log';"
 exit /b 0
 
@@ -91,7 +92,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "if (Test-Path $lnk) { Write-Host '  Windows Auto-Start : ENABLED' -ForegroundColor Green } else { Write-Host '  Windows Auto-Start : DISABLED' -ForegroundColor Yellow };"
 exit /b 0
 
+:ensure_python
+set "PYEXE=python"
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -c "import numpy" >nul 2>&1 && set "PYEXE=.venv\Scripts\python.exe"
+)
+"%PYEXE%" --version >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Python not found. Install Python from https://www.python.org/downloads/ and tick "Add to PATH".
+    exit /b 1
+)
+"%PYEXE%" -c "import numpy" >nul 2>&1 && exit /b 0
+echo [SETUP] Installing missing Python packages from requirements.txt ...
+"%PYEXE%" -m pip install -r requirements.txt
+exit /b %ERRORLEVEL%
+
 :start_server
+call :ensure_python
 echo.
 echo Starting SMS Local Server on http://localhost:8080 ...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
@@ -99,7 +116,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "if (Test-Port8080) { Write-Host '[OK] Server is already running on http://localhost:8080' -ForegroundColor Green; exit 0 };" ^
   "if (-not (Test-Path 'server.py')) { Write-Host '[ERROR] server.py not found in current folder.' -ForegroundColor Red; exit 1 };" ^
   "if (-not (Test-Path 'data')) { New-Item -ItemType Directory -Path 'data' | Out-Null };" ^
-  "$py = if (Test-Path '.\.venv\Scripts\python.exe') { (Resolve-Path '.\.venv\Scripts\python.exe').Path } else { 'python.exe' };" ^
+  "$py = 'python.exe'; if (Test-Path '.\.venv\Scripts\python.exe') { & '.\.venv\Scripts\python.exe' -c 'import numpy' 2>$null; if ($LASTEXITCODE -eq 0) { $py = (Resolve-Path '.\.venv\Scripts\python.exe').Path } };" ^
   "Start-Process -FilePath $py -ArgumentList '-u','server.py' -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -RedirectStandardOutput 'data\server.log' -RedirectStandardError 'data\server_err.log';" ^
   "$ok = $false;" ^
   "for ($i = 0; $i -lt 20; $i++) { Start-Sleep -Milliseconds 250; if (Test-Port8080) { $ok = $true; break } };" ^

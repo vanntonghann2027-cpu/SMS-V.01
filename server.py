@@ -1183,6 +1183,9 @@ def export_to_sqlite(data_dict, db_path):
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_attendance', json.dumps(att_map if isinstance(att_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('class_mgmt_committees', json.dumps(mgmt_map if isinstance(mgmt_map, dict) else {}, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_study_plans', json.dumps(sp_map if isinstance(sp_map, dict) else {}, ensure_ascii=False)))
+    sp_cfg = data_dict.get('studentStudyPlanConfig')
+    if isinstance(sp_cfg, dict):
+        c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('student_study_plan_config', json.dumps(sp_cfg, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('teacher_management', json.dumps(tm_map, ensure_ascii=False)))
     c.execute('INSERT OR REPLACE INTO app_state VALUES (?, ?)', ('user_accounts', json.dumps(ua_list, ensure_ascii=False)))
     conn.commit()
@@ -1360,8 +1363,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             self.end_cors_headers(200)
                             self.wfile.write(json.dumps({
                                 "status": "stale_ignored",
-                                "reloadRequired": True,
-                                "restoreEpoch": expected_epoch
+                                "reloadRequired": True
                             }, ensure_ascii=False).encode('utf-8'))
                             return
                     except Exception:
@@ -1592,7 +1594,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     "4. Never plan for ABC to decrease below baseline ABC.\n"
                     "5. Follow the requested strategy: 'smart_balanced' (steady calendar-weighted), 'early_boost' (faster F/E reduction in Q1-Q2), "
                     "'s_curve' (gentle start, steeper mid-year gains), or 'adaptive' (continue smoothly from latest monthlyActuals if provided).\n"
-                    "6. If activeMonths covers the full trajectory length, the final month should match the target distribution (or better if baseline already exceeded target).\n"
+                    "6. EARLY TARGET ACHIEVEMENT: Respect each class's earlyLeadMonths and targetReachMonth (calculated from its actual beginning-of-year test ABC vs target ABC — classes with stronger early ABC reach the final target 2-3 months early). Reach the exact target distribution (or better if baseline already exceeded target) by targetReachMonth, and sustain that target distribution across all remaining months after targetReachMonth.\n"
                     "7. Return ONLY valid JSON with exact structure:\n"
                     "{\"classes\":[{\"blockKey\":\"...\",\"aiSummary\":\"short Khmer 1-line summary\",\"months\":{\"dec\":{\"A\":0,\"B\":0,\"C\":0,\"D\":0,\"E\":0,\"F\":0}}}],\"teacherNote\":\"1 concise Khmer pedagogical recommendation sentence\"}\n"
                     "INPUT DATA:\n" + json.dumps(clean_input, ensure_ascii=False)

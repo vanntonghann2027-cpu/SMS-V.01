@@ -377,11 +377,11 @@
       if (num === '9') return 'grade_9';
       if (num === '10') return 'grade_10';
       if (num === '11') {
-        if (/SS|SOC|សង្គម|[DEF]$/.test(normCls)) return 'grade_11_soc';
+        if (/SS|SOC|សង្គម|[DEFG]$/.test(normCls)) return 'grade_11_soc';
         return 'grade_11_sci';
       }
       if (num === '12') {
-        if (/SS|SOC|សង្គម|[DEF]$/.test(normCls)) return 'grade_12_soc';
+        if (/SS|SOC|សង្គម|[DEFG]$/.test(normCls)) return 'grade_12_soc';
         return 'grade_12_sci';
       }
     }
@@ -436,7 +436,7 @@
   // 3. Login / Logout / Change Password Flow
   // ========================================================================
 
-  AppProto.initAuthRBAC = function () {
+  AppProto.initAuthRBAC = function ({ earlyBoot = false } = {}) {
     if (!this.userAccounts || !Array.isArray(this.userAccounts) || this.userAccounts.length === 0) {
       let cached = null;
       try {
@@ -449,6 +449,18 @@
     }
 
     this.bindAuthRBACEvents();
+    if (earlyBoot) {
+      // Show login form immediately before async data load; keep app locked until data load completes
+      const user = this.getCurrentUserAccount();
+      if (!user) {
+        this.showLoginOverlay();
+      } else {
+        document.body.classList.add('sms-auth-locked');
+      }
+      return;
+    }
+
+    this.cacheUserAccountsLocally();
     this.syncAuthGateAndPermissions({ initialLoad: true });
   };
 
@@ -565,10 +577,11 @@
     }
   };
 
-  AppProto.handleLoginSubmit = function () {
+  AppProto.handleLoginSubmit = async function () {
     const userEl = document.getElementById('smsLoginUsername');
     const passEl = document.getElementById('smsLoginPassword');
     const errEl = document.getElementById('smsLoginError');
+    const submitBtn = document.querySelector('#smsLoginForm .sms-login-submit');
 
     const username = String(userEl ? userEl.value : '').trim().toLowerCase();
     const password = String(passEl ? passEl.value : '');
@@ -583,6 +596,14 @@
     if (!username || !password) {
       showErr('សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username) និងពាក្យសម្ងាត់!');
       return;
+    }
+
+    if (this._storageLoadPromise && !this._storageLoadDone) {
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        await this._storageLoadPromise;
+      } catch (_) { }
+      if (submitBtn) submitBtn.disabled = false;
     }
 
     const accounts = this.normalizeUserAccounts(this.userAccounts);
@@ -645,14 +666,9 @@
     const overlay = document.getElementById('smsLoginOverlay');
     if (!overlay) return;
 
-    // Show default admin hint ONLY when default admin still uses default password & no other accounts exist
     const hintBox = document.getElementById('smsLoginDefaultHint');
     if (hintBox) {
-      const accounts = this.normalizeUserAccounts(this.userAccounts);
-      const onlyDefaultAdmin = accounts.length === 1
-        && accounts[0].username === DEFAULT_ADMIN_USERNAME
-        && accounts[0].passwordHash === hashUserPassword(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASS);
-      hintBox.style.display = onlyDefaultAdmin ? 'flex' : 'none';
+      hintBox.style.display = 'none';
     }
 
     const errEl = document.getElementById('smsLoginError');
@@ -943,8 +959,16 @@
       const matchingAllowed = allowedClasses.filter(c => this.getGradeKeyForClassName(c) === selectedGrade);
       const finalClasses = matchingAllowed.length > 0 ? matchingAllowed : allowedClasses;
       const prev = classSel.value;
-      classSel.innerHTML = finalClasses.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
-      classSel.value = finalClasses.includes(prev) ? prev : (finalClasses[0] || '');
+      const allowAll = Boolean(
+        finalClasses.length > 1 &&
+        this.reportState &&
+        this.reportState.itemKey === 'class_teaching_plan'
+      );
+      classSel.innerHTML = (allowAll ? '<option value="ALL">ទាំងអស់</option>' : '') +
+        finalClasses.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+      classSel.value = (allowAll && prev === 'ALL')
+        ? 'ALL'
+        : (finalClasses.includes(prev) ? prev : (finalClasses[0] || ''));
       classSel.disabled = finalClasses.length <= 1;
     }
 

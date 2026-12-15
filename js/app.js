@@ -798,6 +798,8 @@ class ScoreManagementApp {
     this.homeroomCommittees = {};
     this.classMgmtCommittees = {};
     this.studentStudyPlans = {};
+    this.studentStudyPlanConfig = null;
+    this._activeStudyPlanClass = null;
     this.teacherTeachingPlans = {};
     this.homeroomYouthTeacherName = '';
     this.studentAttendance = {};
@@ -838,11 +840,17 @@ class ScoreManagementApp {
     this.bindEvents();
 
     // Async State Loading: IndexedDB first (guarantees imported students are never lost on refresh)
-    this.initStorageAndLoad();
+    this._storageLoadDone = false;
+    this._storageLoadPromise = this.initStorageAndLoad().finally(() => {
+      this._storageLoadDone = true;
+    });
   }
 
   async initStorageAndLoad() {
     this.activeExamTab = 'examList';
+    if (typeof this.initAuthRBAC === 'function') {
+      this.initAuthRBAC({ earlyBoot: true });
+    }
     let loadedData = null;
 
     // 0. High priority: Load from Local Server Disk (/api/data)
@@ -998,6 +1006,7 @@ class ScoreManagementApp {
     this.updateActivePeriodUI();
 
     // Initialize SIS Authentication & Role-Based Access Control (Admin / Homeroom Teacher)
+    this._storageLoadDone = true;
     if (typeof this.initAuthRBAC === 'function') {
       this.initAuthRBAC();
     }
@@ -1020,12 +1029,13 @@ class ScoreManagementApp {
       if (resp.ok) {
         const resJson = await resp.json();
         if (resJson && resJson.status === 'stale_ignored') {
-          if (resJson.restoreEpoch) {
-            this._restoreEpoch = resJson.restoreEpoch;
-          }
           if (!this._staleReloadToastShown && typeof this.showToast === 'function') {
             this._staleReloadToastShown = true;
-            this.showToast('ទិន្នន័យលើ Server ត្រូវបានកែប្រែថ្មី! សូមចុច Reload (Cmd+Shift+R) រួចសាកល្បងម្ដងទៀត។', 'warning');
+            this.showToast('ទិន្នន័យលើ Server ត្រូវបានកែប្រែថ្មី! កំពុងផ្ទុកទិន្នន័យថ្មីឡើងវិញ...', 'warning');
+          }
+          if (!this._staleReloadScheduled) {
+            this._staleReloadScheduled = true;
+            setTimeout(() => window.location.reload(), 1200);
           }
           return;
         }
@@ -1213,10 +1223,10 @@ class ScoreManagementApp {
       if (isLowerGrade) {
         classType = 'ទូទៅ';
       } else if (!classType || classType === 'ទូទៅ') {
-        if (/^(11|12)[D-Z]/i.test(stuClass) || stuClass.includes('សង្គម') || stuClass.includes('soc')) {
-          classType = 'វិទ្យាសាស្ត្រសង្គម';
-        } else if (/^(11|12)[A-C]/i.test(stuClass) || stuClass.includes('វិទ្យាសាស្ត្រ') || stuClass.includes('sci')) {
-          classType = 'វិទ្យាសាស្ត្រ';
+        const parsedSections = Array.isArray(parsed.classSections) ? parsed.classSections : (parsed.classSections && typeof parsed.classSections === 'object' ? Object.values(parsed.classSections) : null);
+        const derivedType = this.resolveUpperSecondaryStreamFromClass(stuClass, parsedSections);
+        if (derivedType) {
+          classType = derivedType;
         }
       }
       return {
@@ -1361,6 +1371,20 @@ class ScoreManagementApp {
     this.homeroomCommittees = parsed.homeroomCommittees || {};
     this.classMgmtCommittees = parsed.classMgmtCommittees || {};
     this.studentStudyPlans = parsed.studentStudyPlans || {};
+    if (parsed.studentStudyPlanConfig && typeof parsed.studentStudyPlanConfig === 'object') {
+      this.studentStudyPlanConfig = {
+        sharedPeriods: Array.isArray(parsed.studentStudyPlanConfig.sharedPeriods) && parsed.studentStudyPlanConfig.sharedPeriods.length === 10
+          ? parsed.studentStudyPlanConfig.sharedPeriods.map(p => ({
+            label: String((p && p.label) || '').trim(),
+            periodKey: String((p && p.periodKey) || '').trim()
+          }))
+          : null,
+        subjectDisplayMode: parsed.studentStudyPlanConfig.subjectDisplayMode === 'all_taught' ? 'all_taught' : 'core_10'
+      };
+      this.saveStudyPlanGlobalConfigLocal(this.studentStudyPlanConfig);
+    } else {
+      this.studentStudyPlanConfig = this.getStudyPlanGlobalConfig();
+    }
     this.teacherTeachingPlans = parsed.teacherTeachingPlans || {};
     this.s5s6Config = parsed.s5s6Config || null;
     const restoredYouth = parsed.homeroomYouthTeacherName !== undefined
@@ -1662,6 +1686,7 @@ class ScoreManagementApp {
       homeroomCommittees: this.homeroomCommittees || {},
       classMgmtCommittees: this.classMgmtCommittees || {},
       studentStudyPlans: this.studentStudyPlans || {},
+      studentStudyPlanConfig: this.getStudyPlanGlobalConfig(),
       teacherTeachingPlans: this.teacherTeachingPlans || {},
       s5s6Config: this.s5s6Config || null,
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
@@ -1760,6 +1785,7 @@ class ScoreManagementApp {
         homeroomCommittees: this.homeroomCommittees || {},
         classMgmtCommittees: this.classMgmtCommittees || {},
         studentStudyPlans: this.studentStudyPlans || {},
+        studentStudyPlanConfig: this.getStudyPlanGlobalConfig(),
         teacherTeachingPlans: this.teacherTeachingPlans || {},
         s5s6Config: this.s5s6Config || null,
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
@@ -3611,6 +3637,7 @@ class ScoreManagementApp {
         homeroomCommittees: this.homeroomCommittees || {},
         classMgmtCommittees: this.classMgmtCommittees || {},
         studentStudyPlans: this.studentStudyPlans || {},
+        studentStudyPlanConfig: this.getStudyPlanGlobalConfig(),
         teacherTeachingPlans: this.teacherTeachingPlans || {},
         s5s6Config: this.s5s6Config || null,
         homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
@@ -3625,6 +3652,7 @@ class ScoreManagementApp {
       insertState.run(['student_attendance', JSON.stringify(this.studentAttendance || {})]);
       insertState.run(['class_mgmt_committees', JSON.stringify(this.classMgmtCommittees || {})]);
       insertState.run(['student_study_plans', JSON.stringify(this.studentStudyPlans || {})]);
+      insertState.run(['student_study_plan_config', JSON.stringify(this.getStudyPlanGlobalConfig())]);
       insertState.run(['teacher_teaching_plans', JSON.stringify(this.teacherTeachingPlans || {})]);
       insertState.run(['homeroom_youth_teacher_name', this.getHomeroomYouthTeacherName()]);
       insertState.run(['teacher_management', JSON.stringify(tmData)]);
@@ -3874,6 +3902,7 @@ class ScoreManagementApp {
       homeroomCommittees: this.homeroomCommittees || {},
       classMgmtCommittees: this.classMgmtCommittees || {},
       studentStudyPlans: this.studentStudyPlans || {},
+      studentStudyPlanConfig: this.getStudyPlanGlobalConfig(),
       teacherTeachingPlans: this.teacherTeachingPlans || {},
       s5s6Config: this.s5s6Config || null,
       homeroomYouthTeacherName: this.getHomeroomYouthTeacherName(),
@@ -3887,6 +3916,7 @@ class ScoreManagementApp {
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_attendance', '${esc(JSON.stringify(this.studentAttendance || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('class_mgmt_committees', '${esc(JSON.stringify(this.classMgmtCommittees || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_study_plans', '${esc(JSON.stringify(this.studentStudyPlans || {}))}');\n`;
+    sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('student_study_plan_config', '${esc(JSON.stringify(this.getStudyPlanGlobalConfig()))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('teacher_teaching_plans', '${esc(JSON.stringify(this.teacherTeachingPlans || {}))}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('homeroom_youth_teacher_name', '${esc(this.getHomeroomYouthTeacherName())}');\n`;
     sql += `INSERT OR REPLACE INTO app_state (key, value) VALUES ('teacher_management', '${esc(JSON.stringify(tmDump))}');\n`;
@@ -6163,6 +6193,17 @@ class ScoreManagementApp {
               const sp = this.readStudentStudyPlansFromSQLiteDb(db);
               if (sp) parsed.studentStudyPlans = sp;
             }
+            if (!parsed.studentStudyPlanConfig || typeof parsed.studentStudyPlanConfig !== 'object') {
+              try {
+                const spCfgRes = db.exec(`SELECT value FROM app_state WHERE key = 'student_study_plan_config' LIMIT 1;`);
+                if (spCfgRes && spCfgRes.length > 0 && spCfgRes[0].values && spCfgRes[0].values.length > 0 && spCfgRes[0].values[0][0]) {
+                  const parsedSpCfg = JSON.parse(spCfgRes[0].values[0][0]);
+                  if (parsedSpCfg && typeof parsedSpCfg === 'object') {
+                    parsed.studentStudyPlanConfig = parsedSpCfg;
+                  }
+                }
+              } catch (_) { }
+            }
             if (!hasTm) {
               const tmRec = this.readTeacherManagementFromSQLiteDb(db);
               if (tmRec) parsed.teacherManagement = tmRec;
@@ -6331,6 +6372,16 @@ class ScoreManagementApp {
       }
     } catch (_) { }
 
+    try {
+      const spCfgRes = db.exec(`SELECT value FROM app_state WHERE key = 'student_study_plan_config' LIMIT 1;`);
+      if (spCfgRes && spCfgRes.length > 0 && spCfgRes[0].values && spCfgRes[0].values.length > 0 && spCfgRes[0].values[0][0]) {
+        const parsedSpCfg = JSON.parse(spCfgRes[0].values[0][0]);
+        if (parsedSpCfg && typeof parsedSpCfg === 'object') {
+          reconstructed.studentStudyPlanConfig = parsedSpCfg;
+        }
+      }
+    } catch (_) { }
+
     return reconstructed;
   }
 
@@ -6443,6 +6494,36 @@ class ScoreManagementApp {
     }
   }
 
+  resolveUpperSecondaryStreamFromClass(stuClass, classSectionsList = null) {
+    const cls = String(stuClass || '').trim();
+    if (!cls) return '';
+    const lower = cls.toLowerCase();
+    if (cls.includes('សង្គម') || lower.includes('soc') || /\b(11|12)[-_\s]*SS\b/i.test(cls) || /(11|12)SS$/i.test(cls)) {
+      return 'វិទ្យាសាស្ត្រសង្គម';
+    }
+    if (cls.includes('វិទ្យាសាស្ត្រ') || lower.includes('sci') || /\b(11|12)[-_\s]*SC\b/i.test(cls) || /(11|12)SC$/i.test(cls)) {
+      return 'វិទ្យាសាស្ត្រ';
+    }
+    const m = cls.match(/^(11|12)\s*[-_\s]*([A-Za-z]+)$/);
+    if (m) {
+      const gradeNum = m[1];
+      const secLetter = m[2].toUpperCase();
+      const sectionsSource = Array.isArray(classSectionsList)
+        ? classSectionsList
+        : (Array.isArray(this.classSections) ? this.classSections : null);
+      if (sectionsSource) {
+        const prefix = `grade_${gradeNum}_`;
+        const inSoc = sectionsSource.some(c => c && c.gradeLevel === `${prefix}soc` && Array.isArray(c.sections) && c.sections.includes(secLetter));
+        const inSci = sectionsSource.some(c => c && c.gradeLevel === `${prefix}sci` && Array.isArray(c.sections) && c.sections.includes(secLetter));
+        if (inSoc && !inSci) return 'វិទ្យាសាស្ត្រសង្គម';
+        if (inSci && !inSoc) return 'វិទ្យាសាស្ត្រ';
+      }
+      if (/^[D-Z]$/i.test(secLetter)) return 'វិទ្យាសាស្ត្រសង្គម';
+      if (/^[A-C]$/i.test(secLetter)) return 'វិទ្យាសាស្ត្រ';
+    }
+    return '';
+  }
+
   getDefaultClassSections() {
     return [
       { id: 'grade_7', name: '7', type: 'general', gradeLevel: 'grade_7', sections: ['A', 'B', 'C', 'D', 'E'], status: 'active' },
@@ -6489,7 +6570,11 @@ class ScoreManagementApp {
       this.classSections.forEach(entry => {
         if (entry.gradeLevel && (entry.gradeLevel === gradePrefix || entry.gradeLevel.startsWith(`${gradePrefix}_`))) {
           if (gradeNum === '11' || gradeNum === '12') {
-            const isSocLetter = ['D', 'E', 'F', 'G'].includes(letter);
+            const stuType = String(stu.classType || '').trim();
+            const stuTypeLower = stuType.toLowerCase();
+            const isExplicitSoc = stuType === 'វិទ្យាសាស្ត្រសង្គម' || stuTypeLower === 'social' || stuTypeLower === 'soc';
+            const isExplicitSci = stuType === 'វិទ្យាសាស្ត្រ' || stuTypeLower === 'science' || stuTypeLower === 'sci';
+            const isSocLetter = isExplicitSoc ? true : (isExplicitSci ? false : ['D', 'E', 'F', 'G'].includes(letter));
             if (isSocLetter && entry.gradeLevel.endsWith('_soc')) {
               if (!entry.sections.includes(letter)) entry.sections.push(letter);
             } else if (!isSocLetter && entry.gradeLevel.endsWith('_sci')) {
@@ -8894,6 +8979,9 @@ class ScoreManagementApp {
     if (typeof this.initTeacherManagementModule === 'function') {
       this.initTeacherManagementModule();
     }
+    if (typeof this.initSlpManagerModule === 'function') {
+      this.initSlpManagerModule();
+    }
 
     // Global Score Input Validation (Red highlight + Cursor Lock on over-max) & Enter Key Navigation
     this.initGlobalScoreInputValidationAndNavigation();
@@ -9132,6 +9220,11 @@ class ScoreManagementApp {
             key: 'class_study_result',
             label: 'លទ្ធផលការសិក្សាប្រចាំខែ / ឆមាស',
             desc: 'តារាងលទ្ធផលប្រឡងប្រចាំខែ ឆមាស និងប្រចាំឆ្នាំ បង្ហាញតែសិស្សក្នុងថ្នាក់ដែលបានជ្រើស (ឧ. 7A, 7B, ...)'
+          },
+          {
+            key: 'class_teaching_plan',
+            label: 'ផែនការថ្នាក់រៀន',
+            desc: 'ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមថ្នាក់រៀន (គ.ក.អ.ច — ទម្រង់សម្រាប់គ្រូទទួលបន្ទុកថ្នាក់)'
           }
         ]
       }
@@ -9691,8 +9784,19 @@ class ScoreManagementApp {
     const gradeSel = document.getElementById('reportGradeSelect');
     if (gradeSel) {
       gradeSel.addEventListener('change', () => {
+        if (this.reportState && this.reportState.itemKey === 'student_study_plan') {
+          this.collectStudentStudyPlanInputsFromDom();
+        } else if (this.reportState && this.reportState.itemKey === 'class_teaching_plan' && typeof this.collectClassTeachingPlanInputsFromDom === 'function') {
+          this.collectClassTeachingPlanInputsFromDom();
+        }
+        const pCard = document.getElementById('reportPreviewCard');
+        const wasPreviewOpen = Boolean(pCard && pCard.style.display !== 'none');
+        const isCp = Boolean(this.reportState && this.reportState.itemKey === 'class_teaching_plan');
+        const isTp = Boolean(this.reportState && this.reportState.itemKey === 'teacher_teaching_plan');
         this.populateReportClassSelect();
-        this.hideReportPreview();
+        if ((!isCp && !isTp) || !wasPreviewOpen) {
+          this.hideReportPreview();
+        }
         if (this.reportState && this.reportState.itemKey === 'exam_candidates') {
           const gVal = gradeSel.value;
           if (gVal === 'grade_9') this.reportState.option = 'diploma_g9';
@@ -9700,23 +9804,65 @@ class ScoreManagementApp {
           else if (gVal === 'grade_12_soc') this.reportState.option = 'bacii_g12_soc';
           this.syncExamCandidatesInputsForOption(this.reportState.option, true);
           this.renderReportsView();
+        } else if (isTp && typeof this.renderTeacherPlanOptionsView === 'function') {
+          this.renderTeacherPlanOptionsView();
         } else if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance' || this.reportState.itemKey === 'student_list')) {
           this.renderReportsView();
+        }
+        if ((isCp || isTp) && wasPreviewOpen) {
+          this.previewReport({ scroll: false });
         }
       });
     }
     const classSel = document.getElementById('reportClassSelect');
     if (classSel) {
       classSel.addEventListener('change', () => {
-        this.hideReportPreview();
-        if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance')) {
+        if (this.reportState && this.reportState.itemKey === 'student_study_plan') {
+          this.collectStudentStudyPlanInputsFromDom();
+        } else if (this.reportState && this.reportState.itemKey === 'class_teaching_plan' && typeof this.collectClassTeachingPlanInputsFromDom === 'function') {
+          this.collectClassTeachingPlanInputsFromDom();
+        }
+        const pCard = document.getElementById('reportPreviewCard');
+        const wasPreviewOpen = Boolean(pCard && pCard.style.display !== 'none');
+        const isCp = Boolean(this.reportState && this.reportState.itemKey === 'class_teaching_plan');
+        const isTp = Boolean(this.reportState && this.reportState.itemKey === 'teacher_teaching_plan');
+        if ((!isCp && !isTp) || !wasPreviewOpen) {
+          this.hideReportPreview();
+        }
+        if (isTp && typeof this.renderTeacherPlanOptionsView === 'function') {
+          this.renderTeacherPlanOptionsView();
+        } else if (this.reportState && (this.reportState.group === 'report_library' || this.reportState.group === 'report_homeroom' || this.reportState.itemKey === 'monthly_attendance')) {
           this.renderReportsView();
+        }
+        if ((isCp || isTp) && wasPreviewOpen) {
+          this.previewReport({ scroll: false });
         }
       });
     }
     ['reportProgramSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect', 'chkReportIncludeGuest'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.addEventListener('change', () => this.hideReportPreview());
+      if (el) {
+        el.addEventListener('change', () => {
+          const pCard = document.getElementById('reportPreviewCard');
+          const wasPreviewOpen = Boolean(pCard && pCard.style.display !== 'none');
+          const isCp = Boolean(id === 'reportProgramSelect' && this.reportState && this.reportState.itemKey === 'class_teaching_plan');
+          const isTp = Boolean(id === 'reportProgramSelect' && this.reportState && this.reportState.itemKey === 'teacher_teaching_plan');
+          if (isCp) {
+            this.renderHomeroomCommitteeView();
+            if (wasPreviewOpen) {
+              this.previewReport({ scroll: false });
+              return;
+            }
+          } else if (isTp && typeof this.renderTeacherPlanOptionsView === 'function') {
+            this.renderTeacherPlanOptionsView();
+            if (wasPreviewOpen) {
+              this.previewReport({ scroll: false });
+              return;
+            }
+          }
+          this.hideReportPreview();
+        });
+      }
     });
 
     // Radio target type: exam vs semester
@@ -10404,7 +10550,7 @@ class ScoreManagementApp {
     const isExamCandidates = (groupKey === 'report_student' && this.reportState.itemKey === 'exam_candidates');
     const isS5S6 = (groupKey === 'report_student' && this.reportState.itemKey === 's5_s6_opening');
     const isTeacherPlan = (groupKey === 'report_teacher' && this.reportState.itemKey === 'teacher_teaching_plan');
-    const filterGrid = document.querySelector('#view-reports .report-filter-grid');
+    const filterGrid = document.querySelector('#reportsPanel .report-filter-grid');
     const studyBlock = document.getElementById('studyReportOptionsBlock');
     const schoolLevelField = document.getElementById('reportSchoolLevelField');
     const classField = document.getElementById('reportClassField');
@@ -10422,7 +10568,7 @@ class ScoreManagementApp {
     const teacherPlanBlock = document.getElementById('teacherPlanOptionsBlock');
     const optionsHead = document.getElementById('reportOptionsHead');
 
-    if (filterGrid) filterGrid.style.display = isTeacherPlan ? 'none' : '';
+    if (filterGrid) filterGrid.style.display = '';
     if (studyBlock) studyBlock.style.display = isStudy ? 'flex' : 'none';
     if (schoolLevelField) schoolLevelField.style.display = isStudyResultSummary ? 'flex' : 'none';
     if (classField) classField.style.display = isStudyResultSummary ? 'none' : 'flex';
@@ -10439,24 +10585,30 @@ class ScoreManagementApp {
     if (s5s6Block) s5s6Block.style.display = isS5S6 ? 'flex' : 'none';
     if (teacherPlanBlock) teacherPlanBlock.style.display = isTeacherPlan ? 'flex' : 'none';
     const isStudyPlan = (isHomeroom && this.reportState.itemKey === 'student_study_plan');
+    if (!isStudyPlan) {
+      this._activeStudyPlanClass = null;
+    }
     const isClassStudentPlan = (isHomeroom && this.reportState.itemKey === 'class_student_plan');
     const isClassStudyResult = (isHomeroom && this.reportState.itemKey === 'class_study_result');
+    const isClassTeachingPlan = (isHomeroom && this.reportState.itemKey === 'class_teaching_plan');
     const btnReportWord = document.getElementById('btnReportWord');
-    if (btnReportWord) btnReportWord.style.display = ((isHomeroom && !isClassStudentPlan && !isClassStudyResult) || isAttendance || isS5S6) ? 'inline-flex' : 'none';
+    if (btnReportWord) btnReportWord.style.display = ((isHomeroom && !isClassStudentPlan && !isClassStudyResult && !isClassTeachingPlan) || isAttendance || isS5S6) ? 'inline-flex' : 'none';
     if (optionsHead) {
       optionsHead.textContent = isStudy
         ? 'កំណត់រចនាសម្ព័ន្ធរបាយការណ៍'
         : (isLibrary
           ? 'គ្រប់គ្រងទិន្នន័យសិស្សខ្ចីសៀវភៅពុម្ព'
-          : (isClassStudyResult
-            ? 'កំណត់សម័យប្រឡង ខែ/ឆមាស និងព័ត៌មានតារាងលទ្ធផលការសិក្សាតាមថ្នាក់'
-            : (isClassStudentPlan
-              ? 'កំណត់សម័យប្រឡង និងព័ត៌មានរបាយការណ៍ផែនការសិស្ស (យកតែសិស្សជាក់ស្ដែង)'
-              : (isStudyPlan
-                ? 'កំណត់ផែនការសិក្សា១ឆ្នាំរបស់សិស្សតាមថ្នាក់'
-                : (isHomeroom ? 'កំណត់ទម្រង់ និងសមាសភាពគណៈកម្មាធិការតាមថ្នាក់'
-                  : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ'
-                    : (isTeacherPlan ? 'កំណត់ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមគ្រូមុខវិជ្ជា (គ.ក.អ.ច)' : 'កំណត់ទម្រង់នៃរបាយការណ៍')))))));
+          : (isClassTeachingPlan
+            ? 'កំណត់ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមថ្នាក់រៀន (គ.ក.អ.ច — ទម្រង់សម្រាប់គ្រូបន្ទុកថ្នាក់)'
+            : (isClassStudyResult
+              ? 'កំណត់សម័យប្រឡង ខែ/ឆមាស និងព័ត៌មានតារាងលទ្ធផលការសិក្សាតាមថ្នាក់'
+              : (isClassStudentPlan
+                ? 'កំណត់សម័យប្រឡង និងព័ត៌មានរបាយការណ៍ផែនការសិស្ស (យកតែសិស្សជាក់ស្ដែង)'
+                : (isStudyPlan
+                  ? 'កំណត់ផែនការសិក្សា១ឆ្នាំរបស់សិស្សតាមថ្នាក់'
+                  : (isHomeroom ? 'កំណត់ទម្រង់ និងសមាសភាពគណៈកម្មាធិការតាមថ្នាក់'
+                    : (isAttendance ? 'កត់ត្រាវត្តមានគោរពទង់ជាតិ និងសម្រង់អវត្តមានសិស្សប្រចាំខែ'
+                      : (isTeacherPlan ? 'កំណត់ផែនការបង្រៀន៣ឆ្នាំ ១ឆ្នាំ និង៣ខែ តាមគ្រូមុខវិជ្ជា (គ.ក.អ.ច)' : 'កំណត់ទម្រង់នៃរបាយការណ៍'))))))));
     }
 
     if (isStudyPlan) {
@@ -10538,9 +10690,9 @@ class ScoreManagementApp {
       this.enforceHomeroomReportFilters();
     }
 
-    // For library or homeroom, if class is ALL, auto-select first specific class if available
-    // (Keep ALL selectable for monthly_attendance so users can print an entire grade level)
-    if (isLibrary || isHomeroom) {
+    // For library or homeroom (except class_teaching_plan, which supports ALL classes in the selected grade),
+    // if class is ALL, auto-select first specific class if available
+    if ((isLibrary || isHomeroom) && !isClassTeachingPlan) {
       const classSel = document.getElementById('reportClassSelect');
       if (classSel && classSel.value === 'ALL' && classSel.options.length > 1) {
         classSel.value = classSel.options[1].value;
@@ -11665,45 +11817,278 @@ class ScoreManagementApp {
     ];
   }
 
-  getStudyPlanSubjectsForClass(clsName) {
+  normalizeStudyPlanPeriods(periods) {
+    const defaults = this.getStudyPlanDefaultPeriods();
+    return defaults.map((dp, idx) => {
+      const cur = Array.isArray(periods) ? periods[idx] : null;
+      if (cur && typeof cur === 'object') {
+        return {
+          label: String(cur.label !== undefined ? cur.label : dp.label).trim(),
+          periodKey: String(cur.periodKey !== undefined ? cur.periodKey : dp.periodKey).trim()
+        };
+      }
+      return { ...dp };
+    });
+  }
+
+  areStudyPlanPeriodsEqual(a, b) {
+    const na = this.normalizeStudyPlanPeriods(a);
+    const nb = this.normalizeStudyPlanPeriods(b);
+    for (let i = 0; i < 10; i++) {
+      if (na[i].label !== nb[i].label || na[i].periodKey !== nb[i].periodKey) return false;
+    }
+    return true;
+  }
+
+  isDefaultStudyPlanPeriods(periods) {
+    return this.areStudyPlanPeriodsEqual(periods, this.getStudyPlanDefaultPeriods());
+  }
+
+  saveStudyPlanGlobalConfigLocal(cfg) {
+    try {
+      if (typeof localStorage !== 'undefined' && cfg && typeof cfg === 'object') {
+        localStorage.setItem('sms_student_study_plan_config', JSON.stringify(cfg));
+      }
+    } catch (_) { }
+  }
+
+  getStudyPlanGlobalConfig() {
+    if (!this.studentStudyPlanConfig || typeof this.studentStudyPlanConfig !== 'object') {
+      this.studentStudyPlanConfig = { sharedPeriods: null, subjectDisplayMode: '' };
+    }
+    let fromLocal = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('sms_student_study_plan_config');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') fromLocal = parsed;
+        }
+      }
+    } catch (_) { }
+
+    if (!Array.isArray(this.studentStudyPlanConfig.sharedPeriods) || this.studentStudyPlanConfig.sharedPeriods.length !== 10) {
+      if (fromLocal && Array.isArray(fromLocal.sharedPeriods) && fromLocal.sharedPeriods.length === 10) {
+        this.studentStudyPlanConfig.sharedPeriods = this.normalizeStudyPlanPeriods(fromLocal.sharedPeriods);
+      } else {
+        this.studentStudyPlanConfig.sharedPeriods = null;
+      }
+    }
+    if (this.studentStudyPlanConfig.subjectDisplayMode !== 'all_taught' && this.studentStudyPlanConfig.subjectDisplayMode !== 'core_10') {
+      this.studentStudyPlanConfig.subjectDisplayMode = (fromLocal && fromLocal.subjectDisplayMode === 'all_taught') ? 'all_taught' : 'core_10';
+    }
+    return {
+      sharedPeriods: this.studentStudyPlanConfig.sharedPeriods
+        ? this.studentStudyPlanConfig.sharedPeriods.map(p => ({ ...p }))
+        : null,
+      subjectDisplayMode: this.studentStudyPlanConfig.subjectDisplayMode
+    };
+  }
+
+  getStudyPlanSharedPeriods() {
+    const cfg = this.getStudyPlanGlobalConfig();
+    if (Array.isArray(cfg.sharedPeriods) && cfg.sharedPeriods.length === 10) {
+      return cfg.sharedPeriods.map(p => ({ ...p }));
+    }
+    // Auto-detect from the most recently updated class that has custom (non-default) periods
+    const spMap = this.studentStudyPlans && typeof this.studentStudyPlans === 'object' ? this.studentStudyPlans : {};
+    let bestRec = null;
+    let bestTime = '';
+    let bestKeyCount = -1;
+    Object.values(spMap).forEach(rec => {
+      if (!rec || typeof rec !== 'object' || !Array.isArray(rec.periods) || rec.periods.length !== 10) return;
+      if (this.isDefaultStudyPlanPeriods(rec.periods)) return;
+      const upd = String(rec.updatedAt || '').trim();
+      const keyCount = rec.periods.filter(p => p && String(p.periodKey || '').trim()).length;
+      if (!bestRec || upd > bestTime || (upd === bestTime && keyCount > bestKeyCount)) {
+        bestRec = rec;
+        bestTime = upd;
+        bestKeyCount = keyCount;
+      }
+    });
+    if (bestRec) {
+      const normalized = this.normalizeStudyPlanPeriods(bestRec.periods);
+      this.studentStudyPlanConfig.sharedPeriods = normalized.map(p => ({ ...p }));
+      return normalized;
+    }
+    return null;
+  }
+
+  setStudyPlanSharedPeriods(periods, { syncAllClasses = true } = {}) {
+    const normalized = this.normalizeStudyPlanPeriods(periods);
+    this.getStudyPlanGlobalConfig();
+    this.studentStudyPlanConfig.sharedPeriods = normalized.map(p => ({ ...p }));
+    this.saveStudyPlanGlobalConfigLocal(this.studentStudyPlanConfig);
+    if (syncAllClasses && this.studentStudyPlans && typeof this.studentStudyPlans === 'object') {
+      Object.values(this.studentStudyPlans).forEach(clsRec => {
+        if (clsRec && typeof clsRec === 'object') {
+          clsRec.periods = normalized.map(p => ({ ...p }));
+        }
+      });
+    }
+    return normalized;
+  }
+
+  getStudyPlanSubjectDisplayMode() {
+    const cfg = this.getStudyPlanGlobalConfig();
+    return cfg.subjectDisplayMode === 'all_taught' ? 'all_taught' : 'core_10';
+  }
+
+  setStudyPlanSubjectDisplayMode(mode) {
+    const cleanMode = mode === 'all_taught' ? 'all_taught' : 'core_10';
+    this.getStudyPlanGlobalConfig();
+    this.studentStudyPlanConfig.subjectDisplayMode = cleanMode;
+    this.saveStudyPlanGlobalConfigLocal(this.studentStudyPlanConfig);
+    if (this.studentStudyPlans && typeof this.studentStudyPlans === 'object') {
+      Object.values(this.studentStudyPlans).forEach(clsRec => {
+        if (clsRec && typeof clsRec === 'object') {
+          clsRec.subjectDisplayMode = cleanMode;
+        }
+      });
+    }
+    return cleanMode;
+  }
+
+  getStudyPlanSubjectsForClass(clsName, modeOverride = null) {
     const coreDefs = [
       { code: 'kh', name: 'ភាសាខ្មែរ' },
       { code: 'math', name: 'គណិតវិទ្យា' },
       { code: 'phy', name: 'រូបវិទ្យា' },
       { code: 'chem', name: 'គីមីវិទ្យា' },
       { code: 'bio', name: 'ជីវវិទ្យា' },
-      { code: 'his', name: 'ប្រវត្តិវិទ្យា' },
       { code: 'geo_env', name: 'ផែនដីវិទ្យា' },
       { code: 'geo', name: 'ភូមិវិទ្យា' },
-      { code: 'moral', name: 'សីល-ពលរដ្ឋ' },
-      { code: 'eng', name: 'ភាសាបរទេស' }
+      { code: 'his', name: 'ប្រវត្តិវិទ្យា' },
+      { code: 'moral', name: 'សីលធម៌-ពលរដ្ឋវិជ្ជា' },
+      { code: 'eng', name: 'ភាសាអង់គ្លេស' }
     ];
-    const gradeKey = this.getStandardGradeKey(clsName || 'grade_9');
+    const coreNameByCode = new Map(coreDefs.map(d => [d.code, d.name]));
+    const extraNameMap = {
+      ict: 'ព័ត៌មានវិទ្យា',
+      home_ec: 'គេហវិទ្យា',
+      economics: 'សេដ្ឋកិច្ច',
+      sport: 'អប់រំកាយ',
+      life_skills: 'បំណិនជីវិត',
+      health_edu: 'អប់រំសុខភាព',
+      library: 'បណ្ណាល័យ',
+      art: 'សិល្បៈ',
+      agriculture: 'កសិកម្ម'
+    };
+    const preferredOrder = [
+      'kh', 'math', 'phy', 'chem', 'bio', 'geo_env', 'geo', 'his', 'moral', 'eng',
+      'ict', 'home_ec', 'economics', 'sport', 'life_skills', 'health_edu', 'library', 'art', 'agriculture'
+    ];
+
+    const cleanCls = String(clsName || '').trim();
+    const tm = (typeof this.getTeacherManagementState === 'function' ? this.getTeacherManagementState() : this.teacherManagement) || {};
+    const saAll = (tm.subjectAssignments && typeof tm.subjectAssignments === 'object') ? tm.subjectAssignments : {};
+    const activeYr = String(this.activeYear || '2026-2027').trim();
+    let saByClass = saAll[activeYr];
+    if (!saByClass || Object.keys(saByClass).length === 0) {
+      const yrKeys = Object.keys(saAll).filter(k => saAll[k] && Object.keys(saAll[k]).length > 0).sort().reverse();
+      saByClass = yrKeys.length > 0 ? saAll[yrKeys[0]] : {};
+    }
+    const clsSubMap = (saByClass && (saByClass[cleanCls] || saByClass[cleanCls.toUpperCase()])) || {};
+
+    let gradeKey = '';
+    for (const info of Object.values(clsSubMap)) {
+      if (info && info.gradeKey) {
+        gradeKey = this.getStandardGradeKey(info.gradeKey);
+        break;
+      }
+    }
+    if (!gradeKey) {
+      gradeKey = this.getStandardGradeKey(cleanCls || 'grade_9');
+    }
     const isGrade789 = /^grade_[789]$/.test(gradeKey);
     const monthlySubs = this.getActiveSubjectsForGrade(gradeKey, false) || [];
     const semSubs = this.getActiveSubjectsForGrade(gradeKey, true) || [];
 
-    return coreDefs.map((def, idx) => {
-      const mSub = monthlySubs.find(s => s.code === def.code);
-      const sSub = semSubs.find(s => s.code === def.code);
+    const buildSubEntry = (code, fallbackName, idx) => {
+      const mSub = monthlySubs.find(s => s && s.code === code);
+      const sSub = semSubs.find(s => s && s.code === code);
       const maxM = mSub ? (parseFloat(mSub.maxScore) || 50) : 50;
       const maxS = sSub ? (parseFloat(sSub.maxScore) || maxM) : maxM;
+      const displayName = coreNameByCode.get(code)
+        || (mSub && mSub.name)
+        || extraNameMap[code]
+        || fallbackName
+        || code;
       return {
         index: idx + 1,
-        code: def.code,
-        name: def.name,
+        code,
+        name: displayName,
         maxScoreMonthly: maxM,
         maxScoreSemester: maxS,
         isGrade789
       };
+    };
+
+    const mode = (modeOverride === 'all_taught' || modeOverride === 'core_10')
+      ? modeOverride
+      : this.getStudyPlanSubjectDisplayMode();
+
+    if (mode !== 'all_taught') {
+      return coreDefs.map((def, idx) => buildSubEntry(def.code, def.name, idx));
+    }
+
+    // All taught subjects for this class (from teacher subject assignments, falling back to active curriculum)
+    const seenCodes = new Set();
+    const taughtCodes = [];
+    const pushCode = (rawCode) => {
+      let code = String(rawCode || '').trim();
+      if (!code) return;
+      if (isGrade789 && (code === 'kh_dict' || code === 'kh_essay' || code === 'reading_speed')) {
+        code = 'kh';
+      }
+      if (seenCodes.has(code)) return;
+      seenCodes.add(code);
+      taughtCodes.push(code);
+    };
+
+    Object.entries(clsSubMap).forEach(([subCode, info]) => {
+      if (!info || typeof info !== 'object') return;
+      const hasTeacher = Boolean(String(info.teacherId || '').trim());
+      const hasHours = parseFloat(info.hoursPerWeek) > 0;
+      if (hasTeacher || hasHours) {
+        pushCode(subCode);
+      }
     });
+
+    if (taughtCodes.length === 0) {
+      monthlySubs
+        .filter(s => s && s.enabled !== false && s.scoreType !== 'none')
+        .forEach(s => pushCode(s.code));
+    }
+
+    if (taughtCodes.length === 0) {
+      return coreDefs.map((def, idx) => buildSubEntry(def.code, def.name, idx));
+    }
+
+    taughtCodes.sort((a, b) => {
+      const ia = preferredOrder.indexOf(a);
+      const ib = preferredOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      const ma = monthlySubs.find(s => s && s.code === a);
+      const mb = monthlySubs.find(s => s && s.code === b);
+      const oa = ma ? (Number(ma.order) || 999) : 999;
+      const ob = mb ? (Number(mb.order) || 999) : 999;
+      if (oa !== ob) return oa - ob;
+      return String(a).localeCompare(String(b), 'km');
+    });
+
+    return taughtCodes.map((code, idx) => buildSubEntry(code, extraNameMap[code] || code, idx));
   }
 
   getStudyPlanClassRecord(clsName) {
     if (!this.studentStudyPlans || typeof this.studentStudyPlans !== 'object') {
       this.studentStudyPlans = {};
     }
-    const defaultPeriods = this.getStudyPlanDefaultPeriods();
+    const sharedPeriods = this.getStudyPlanSharedPeriods();
+    const effectiveDefaultPeriods = sharedPeriods || this.getStudyPlanDefaultPeriods();
+    const subjectMode = this.getStudyPlanSubjectDisplayMode();
     const fallbackTeacher = (() => {
       const assignedHr = this.getResolvedHomeroomTeacherInfo(clsName);
       if (assignedHr && assignedHr.name) {
@@ -11735,8 +12120,9 @@ class ScoreManagementApp {
         projectTitle: defaultProject,
         teacherName: fallbackTeacher.name,
         teacherPhone: fallbackTeacher.phone,
-        parentInfoDisplayMode: 'info',
-        periods: defaultPeriods.map(p => ({ ...p })),
+        parentInfoDisplayMode: 'dots',
+        subjectDisplayMode: subjectMode,
+        periods: effectiveDefaultPeriods.map(p => ({ ...p })),
         selectedStudentId: '',
         students: {},
         updatedAt: ''
@@ -11750,14 +12136,14 @@ class ScoreManagementApp {
       if (existing.projectTitle === undefined) existing.projectTitle = defaultProject;
       if (!existing.teacherName && fallbackTeacher.name) existing.teacherName = fallbackTeacher.name;
       if (!existing.teacherPhone && fallbackTeacher.phone) existing.teacherPhone = fallbackTeacher.phone;
-      if (existing.parentInfoDisplayMode !== 'dots') existing.parentInfoDisplayMode = 'info';
-      if (!Array.isArray(existing.periods) || existing.periods.length !== 10) {
-        existing.periods = defaultPeriods.map((dp, idx) => {
-          const cur = Array.isArray(existing.periods) ? existing.periods[idx] : null;
-          return cur && typeof cur === 'object'
-            ? { label: String(cur.label !== undefined ? cur.label : dp.label), periodKey: String(cur.periodKey !== undefined ? cur.periodKey : dp.periodKey) }
-            : { ...dp };
-        });
+      if (existing.parentInfoDisplayMode !== 'info' && existing.parentInfoDisplayMode !== 'dots') {
+        existing.parentInfoDisplayMode = 'dots';
+      }
+      existing.subjectDisplayMode = subjectMode;
+      if (sharedPeriods) {
+        existing.periods = sharedPeriods.map(p => ({ ...p }));
+      } else if (!Array.isArray(existing.periods) || existing.periods.length !== 10) {
+        existing.periods = this.normalizeStudyPlanPeriods(existing.periods);
       }
       if (!existing.students || typeof existing.students !== 'object') {
         existing.students = {};
@@ -11952,13 +12338,20 @@ class ScoreManagementApp {
         }
         if (!baseGrade) baseGrade = 'F';
         const baseIdx = Math.max(0, tiers.indexOf(baseGrade));
+        // If early test is F, the first planned month must start at E (never plan F)
+        const startIdx = baseIdx === 0 ? 1 : baseIdx;
         const endIdx = Math.min(5, baseIdx + (baseIdx <= 2 ? 2 : 1));
         const m = activeIdxList.length;
-        let prevPlanIdx = baseIdx;
+        let prevPlanIdx = startIdx;
         activeIdxList.forEach((pIdx, k) => {
-          const progress = m > 1 ? k / (m - 1) : 1;
-          const rawIdx = Math.round(baseIdx + (endIdx - baseIdx) * progress);
-          const curIdx = Math.max(prevPlanIdx, Math.min(5, k === m - 1 ? endIdx : rawIdx));
+          let curIdx;
+          if (m <= 1) {
+            curIdx = baseIdx === 0 ? startIdx : endIdx;
+          } else {
+            const progress = k / (m - 1);
+            const rawIdx = Math.round(startIdx + (endIdx - startIdx) * progress);
+            curIdx = Math.max(prevPlanIdx, Math.min(5, k === m - 1 ? endIdx : rawIdx));
+          }
           prevPlanIdx = curIdx;
           entry.grades[sub.code][`p${pIdx}_plan`] = tiers[curIdx];
         });
@@ -12038,7 +12431,7 @@ class ScoreManagementApp {
     this.showToast('បានរក្សាទុករបាយការណ៍ផែនការ១ឆ្នាំសិស្សទៅក្នុង SQLite រួចរាល់!', 'success');
   }
 
-  collectStudentStudyPlanInputsFromDom() {
+  collectStudentStudyPlanInputsFromDom({ syncSharedPeriods = false } = {}) {
     const block = document.getElementById('homeroomReportOptionsBlock');
     if (!block) return;
     if (block.getAttribute('data-item-key') !== 'student_study_plan') return;
@@ -12046,6 +12439,7 @@ class ScoreManagementApp {
     if (!clsName || clsName === 'ALL') return;
 
     const rec = this.getStudyPlanClassRecord(clsName);
+    const prevPeriods = this.normalizeStudyPlanPeriods(rec.periods);
     const readVal = (sel) => {
       const el = block.querySelector(sel);
       return el ? String(el.value || '').trim() : null;
@@ -12058,6 +12452,7 @@ class ScoreManagementApp {
     const tName = readVal('#spTeacherNameInput');
     const tPhone = readVal('#spTeacherPhoneInput');
     const parentModeEl = block.querySelector('input[name="spParentInfoMode"]:checked');
+    const subjectModeEl = block.querySelector('input[name="spSubjectDisplayMode"]:checked');
 
     if (provHead !== null) rec.schoolProvinceHeader = provHead;
     if (schName !== null) rec.schoolName = schName;
@@ -12065,20 +12460,29 @@ class ScoreManagementApp {
     if (locVal !== null) rec.location = locVal;
     if (tName !== null) rec.teacherName = tName;
     if (tPhone !== null) rec.teacherPhone = tPhone;
-    if (parentModeEl) rec.parentInfoDisplayMode = parentModeEl.value === 'dots' ? 'dots' : 'info';
+    if (parentModeEl) rec.parentInfoDisplayMode = parentModeEl.value === 'info' ? 'info' : 'dots';
+    if (subjectModeEl) {
+      rec.subjectDisplayMode = this.setStudyPlanSubjectDisplayMode(subjectModeEl.value);
+    }
 
-    block.querySelectorAll('.sp-period-label-input').forEach(inp => {
+    const periodLabelInputs = block.querySelectorAll('.sp-period-label-input');
+    const periodKeySelects = block.querySelectorAll('.sp-period-key-select');
+    periodLabelInputs.forEach(inp => {
       const pIdx = parseInt(inp.getAttribute('data-pidx'), 10);
       if (!isNaN(pIdx) && rec.periods[pIdx]) {
         rec.periods[pIdx].label = String(inp.value || '').trim();
       }
     });
-    block.querySelectorAll('.sp-period-key-select').forEach(sel => {
+    periodKeySelects.forEach(sel => {
       const pIdx = parseInt(sel.getAttribute('data-pidx'), 10);
       if (!isNaN(pIdx) && rec.periods[pIdx]) {
         rec.periods[pIdx].periodKey = String(sel.value || '').trim();
       }
     });
+    if ((periodLabelInputs.length > 0 || periodKeySelects.length > 0) &&
+        (syncSharedPeriods || !this.areStudyPlanPeriodsEqual(prevPeriods, rec.periods))) {
+      this.setStudyPlanSharedPeriods(rec.periods, { syncAllClasses: true });
+    }
 
     const activeStuId = block.getAttribute('data-sp-student-id') || '';
     if (activeStuId) {
@@ -12123,8 +12527,15 @@ class ScoreManagementApp {
     if (!block || !clsName) return;
     const esc = v => this.escapeReportHtml(v);
     const rec = this.getStudyPlanClassRecord(clsName);
+    const isClassSwitch = this._activeStudyPlanClass !== clsName;
+    if (isClassSwitch) {
+      rec.parentInfoDisplayMode = 'dots';
+      this._activeStudyPlanClass = clsName;
+    }
     const classStudents = this.getHomeroomClassStudents(clsName);
-    const subjects = this.getStudyPlanSubjectsForClass(clsName);
+    const subjectMode = this.getStudyPlanSubjectDisplayMode();
+    const allTaughtCount = this.getStudyPlanSubjectsForClass(clsName, 'all_taught').length;
+    const subjects = this.getStudyPlanSubjectsForClass(clsName, subjectMode);
     const periodChoices = this.getStudyPlanScorePeriodChoices();
 
     let selectedStu = classStudents.find(s => String(s.id || '').trim() === String(rec.selectedStudentId || '').trim()) || classStudents[0] || null;
@@ -12159,7 +12570,7 @@ class ScoreManagementApp {
         </div>
       </div>`;
 
-    const parentMode = rec.parentInfoDisplayMode === 'dots' ? 'dots' : 'info';
+    const parentMode = rec.parentInfoDisplayMode === 'info' ? 'info' : 'dots';
     const metaCardHtml = `
       <div style="margin-top:10px; padding:12px 14px; background:#fff; border:1px solid #cbd5e1; border-radius:12px;">
         <div style="font-weight:700; color:#1e293b; font-size:0.9rem; margin-bottom:8px;">🏫 ព័ត៌មានសាលារៀន និងគ្រូបន្ទុកថ្នាក់ (ប្រើរួមសម្រាប់ថ្នាក់ទាំងមូល)</div>
@@ -12192,7 +12603,7 @@ class ScoreManagementApp {
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
           <div>
             <div style="font-size:0.8rem; font-weight:700; color:#1e293b;">📝 ការបង្ហាញព័ត៌មានគ្រួសារលើសន្លឹករបាយការណ៍</div>
-            <div style="font-size:0.74rem; color:#64748b;">សញ្ញាចុចៗ (.....) កំណត់តែលើ៖ ស្ថានភាពគ្រួសារ, ឈ្មោះឪពុកម្តាយ និងលេខទូរស័ព្ទ/ហ្វេសបុក</div>
+            <div style="font-size:0.74rem; color:#64748b;">សញ្ញាចុចៗ (.....) កំណត់តែលើ៖ ស្ថានភាពគ្រួសារ, ឈ្មោះឪពុកម្តាយ និងលេខទូរស័ព្ទ/ហ្វេសបុក (ជ្រើសស្វ័យប្រវត្តិពេលប្ដូរថ្នាក់)</div>
           </div>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
             <label class="sp-parent-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${parentMode === 'info' ? '#2563eb' : '#cbd5e1'}; background:${parentMode === 'info' ? '#eff6ff' : '#f8fafc'}; color:${parentMode === 'info' ? '#1d4ed8' : '#334155'};">
@@ -12202,6 +12613,22 @@ class ScoreManagementApp {
             <label class="sp-parent-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${parentMode === 'dots' ? '#2563eb' : '#cbd5e1'}; background:${parentMode === 'dots' ? '#eff6ff' : '#f8fafc'}; color:${parentMode === 'dots' ? '#1d4ed8' : '#334155'};">
               <input type="radio" name="spParentInfoMode" value="dots"${parentMode === 'dots' ? ' checked' : ''} style="margin:0; accent-color:#2563eb;" />
               <span>ចេញសញ្ញាចុចៗ (.....) សម្រាប់សិស្សបំពេញ</span>
+            </label>
+          </div>
+        </div>
+        <div style="margin-top:10px; padding-top:10px; border-top:1px dashed #cbd5e1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+          <div>
+            <div style="font-size:0.8rem; font-weight:700; color:#1e293b;">📚 កំណត់មុខវិជ្ជាដែលត្រូវបង្ហាញលើសន្លឹករបាយការណ៍</div>
+            <div style="font-size:0.74rem; color:#64748b;">១០ មុខវិជ្ជាគោល៖ ភាសាខ្មែរ, គណិតវិទ្យា, រូបវិទ្យា, គីមីវិទ្យា, ជីវវិទ្យា, ផែនដីវិទ្យា, ភូមិវិទ្យា, ប្រវត្តិវិទ្យា, សីលធម៌-ពលរដ្ឋវិជ្ជា, ភាសាអង់គ្លេស</div>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <label class="sp-subject-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${subjectMode === 'all_taught' ? '#0f766e' : '#cbd5e1'}; background:${subjectMode === 'all_taught' ? '#f0fdfa' : '#f8fafc'}; color:${subjectMode === 'all_taught' ? '#0f766e' : '#334155'};">
+              <input type="radio" name="spSubjectDisplayMode" value="all_taught"${subjectMode === 'all_taught' ? ' checked' : ''} style="margin:0; accent-color:#0f766e;" />
+              <span>មុខវិជ្ជាដែលបង្រៀនទាំងអស់ (${esc(this.toKhmerNum(allTaughtCount))})</span>
+            </label>
+            <label class="sp-subject-mode-opt" style="display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:8px; cursor:pointer; font-size:0.82rem; font-weight:700; border:1.5px solid ${subjectMode === 'core_10' ? '#0f766e' : '#cbd5e1'}; background:${subjectMode === 'core_10' ? '#f0fdfa' : '#f8fafc'}; color:${subjectMode === 'core_10' ? '#0f766e' : '#334155'};">
+              <input type="radio" name="spSubjectDisplayMode" value="core_10"${subjectMode === 'core_10' ? ' checked' : ''} style="margin:0; accent-color:#0f766e;" />
+              <span>មុខវិជ្ជា១០មុខវិជ្ជាគោល</span>
             </label>
           </div>
         </div>
@@ -12356,9 +12783,19 @@ class ScoreManagementApp {
         </div>`;
     }
 
+    const refreshStudyPlanPreviewIfOpen = () => {
+      const pCard = document.getElementById('reportPreviewCard');
+      if (pCard && pCard.style.display !== 'none' && this.reportState && this.reportState.itemKey === 'student_study_plan') {
+        this.previewReport({ scroll: false });
+      }
+    };
     const bindInputSave = (el) => {
       if (!el) return;
-      el.addEventListener('change', () => this.collectStudentStudyPlanInputsFromDom());
+      el.addEventListener('change', () => {
+        const isPeriodInput = el.classList && el.classList.contains('sp-period-label-input');
+        this.collectStudentStudyPlanInputsFromDom({ syncSharedPeriods: isPeriodInput });
+        if (isPeriodInput) refreshStudyPlanPreviewIfOpen();
+      });
     };
     block.querySelectorAll('input[type="text"], .sp-grade-select').forEach(bindInputSave);
     block.querySelectorAll('input[name="spParentInfoMode"]').forEach(rad => {
@@ -12371,16 +12808,21 @@ class ScoreManagementApp {
           lbl.style.background = active ? '#eff6ff' : '#f8fafc';
           lbl.style.color = active ? '#1d4ed8' : '#334155';
         });
-        const pCard = document.getElementById('reportPreviewCard');
-        if (pCard && pCard.style.display !== 'none' && this.reportState && this.reportState.itemKey === 'student_study_plan') {
-          this.previewReport({ scroll: false });
-        }
+        refreshStudyPlanPreviewIfOpen();
+      });
+    });
+    block.querySelectorAll('input[name="spSubjectDisplayMode"]').forEach(rad => {
+      rad.addEventListener('change', () => {
+        this.collectStudentStudyPlanInputsFromDom();
+        this.renderStudentStudyPlanView(block, clsName);
+        refreshStudyPlanPreviewIfOpen();
       });
     });
     block.querySelectorAll('.sp-period-key-select').forEach(sel => {
       sel.addEventListener('change', () => {
-        this.collectStudentStudyPlanInputsFromDom();
+        this.collectStudentStudyPlanInputsFromDom({ syncSharedPeriods: true });
         this.renderStudentStudyPlanView(block, clsName);
+        refreshStudyPlanPreviewIfOpen();
       });
     });
 
@@ -12556,6 +12998,12 @@ class ScoreManagementApp {
         sortBy: sortSel ? sortSel.value : (prev.sortBy || 'rank'),
         showAllSubjects: showAllChk ? Boolean(showAllChk.checked) : Boolean(prev.showAllSubjects)
       };
+      return;
+    }
+    if (itemKey === 'class_teaching_plan') {
+      if (typeof this.collectClassTeachingPlanInputsFromDom === 'function') {
+        this.collectClassTeachingPlanInputsFromDom();
+      }
       return;
     }
     const yName = block.querySelector('#homeroomYouthTeacherNameInput');
@@ -13491,11 +13939,11 @@ class ScoreManagementApp {
     // 25 matrix columns summing strictly to 11000 twips (~19.4cm printable A4 Portrait)
     const M_COLS = [
       360,  // ល.រ
-      1520, // មុខវិជ្ជា
-      696,  // តេស្តដើមឆ្នាំ
-      ...Array.from({ length: 20 }, () => 366), // 10 months x 2 (7320)
-      552,  // ចុងឆ្នាំ គ្រោង
-      552   // ចុងឆ្នាំ ជាក់ស្តែង
+      1900, // មុខវិជ្ជា
+      620,  // តេស្តដើមឆ្នាំ
+      ...Array.from({ length: 20 }, () => 364), // 10 months x 2 (7280)
+      420,  // ចុងឆ្នាំ គ្រោង
+      420   // ចុងឆ្នាំ ជាក់ស្តែង
     ];
 
     const bodySections = sheets.map((sheet, sIdx) => {
@@ -13505,7 +13953,7 @@ class ScoreManagementApp {
       const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
       const genderDisp = isBlank ? '..........' : (s.gender || '......');
       const classDisp = s.className ? String(s.className) : '..........';
-      const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
+      const useParentDots = isBlank || meta.parentInfoDisplayMode !== 'info';
       const famDisp = useParentDots ? '................' : String(s.familyStatus || 'មធ្យម');
       const fatherNameDisp = useParentDots ? '................................' : String(s.fatherName || '');
       const fatherContactDisp = useParentDots ? '............................' : String(s.fatherContact || '');
@@ -13518,35 +13966,36 @@ class ScoreManagementApp {
 
       const photoRid = (!isBlank && s.photo) ? addMediaImage(s.photo, `photo_${sIdx + 1}`) : null;
 
-      // 1. Header table (province + school dropped 1 line lower below national motto)
-      const leftHeaderXml =
-        paraXml(runXml(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប', { font: FONT_MUOL, sz: 19, bold: true }), { before: 620, after: 20, line: 280 }) +
-        paraXml(runXml(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា', { font: FONT_MUOL, sz: 19, bold: true }), { before: 0, after: 0, line: 280 });
-      const rightHeaderXml =
-        paraXml(runXml('ព្រះរាជាណាចក្រកម្ពុជា', { font: FONT_MUOL, sz: 21 }), { jc: 'center', before: 0, after: 20, line: 290 }) +
-        paraXml(runXml('ជាតិ សាសនា ព្រះមហាក្សត្រ', { font: FONT_MUOL, sz: 20 }), { jc: 'center', before: 0, after: 20, line: 290 }) +
-        (dividerRid ? inlineImgParagraph(dividerRid, 914400, 82550, 'center', { before: 20, after: 0 }) : '');
-      const headerTbl = `
-        <w:tbl>
-          <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(false)}<w:tblLayout w:type="fixed"/></w:tblPr>
-          ${gridColsXml([6600, 4400])}
-          <w:tr>
-            ${tcXml(leftHeaderXml, { w: 6600, vAlign: 'top' })}
-            ${tcXml(rightHeaderXml, { w: 4400, vAlign: 'top' })}
-          </w:tr>
-        </w:tbl>`;
+      // 1. Header: National Motto centered at top (Kingdom of Cambodia largest), School header left-aligned below
+      const headerXml =
+        paraXml(runXml('ព្រះរាជាណាចក្រកម្ពុជា', { font: FONT_MUOL, sz: 26 }), { jc: 'center', before: 0, after: 15, line: 280 }) +
+        paraXml(runXml('ជាតិ សាសនា ព្រះមហាក្សត្រ', { font: FONT_MUOL, sz: 21 }), { jc: 'center', before: 0, after: 15, line: 270 }) +
+        (dividerRid ? inlineImgParagraph(dividerRid, 960000, 86000, 'center', { before: 10, after: 0 }) : '') +
+        paraXml(runXml(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប', { font: FONT_MUOL, sz: 19 }), { jc: 'left', before: 30, after: 10, line: 260 }) +
+        paraXml(runXml(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា', { font: FONT_MUOL, sz: 19 }), { jc: 'left', before: 0, after: 0, line: 260 });
 
       // 2. Title
-      const titlePara = paraXml(runXml(`ផែនការសិក្សារបស់សិស្ស ឆ្នាំសិក្សា ${yearKh}`, { font: FONT_MUOL, sz: 22, bold: true }), { jc: 'center', before: 90, after: 110 });
+      const titlePara = paraXml(runXml(`ផែនការសិក្សារបស់សិស្ស ឆ្នាំសិក្សា ${yearKh}`, { font: FONT_MUOL, sz: 22 }), { jc: 'center', before: 60, after: 90 });
 
       // 3. Student info + Photo box (1460 + 2540 + 5440 + 1560 = 11000)
-      const infoRowXml = (label, val, midRuns, rightCellXml, { boldLabel = false, boldVal = false } = {}) => `
+      // Uses native OOXML right-aligned dot-leader tab stops so every dotted line ends evenly on both columns
+      const dotTabRun = `<w:r><w:rPr><w:rFonts w:ascii="${FONT_BODY}" w:hAnsi="${FONT_BODY}" w:cs="${FONT_BODY}"/><w:color w:val="000000"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr><w:tab/></w:r>`;
+      const leftDotTabs = '<w:tab w:val="right" w:leader="dot" w:pos="2320"/>';
+      const midRow1Tabs = '<w:tab w:val="right" w:leader="dot" w:pos="5200"/>';
+      const midContactTabs = '<w:tab w:val="left" w:pos="2250"/><w:tab w:val="right" w:leader="dot" w:pos="5200"/>';
+
+      const infoRowXml = (label, valText, valIsDots, midRuns, midTabs, rightCellXml, { boldLabel = false, boldVal = false } = {}) => {
+        const valPara = valIsDots
+          ? paraXml(dotTabRun, { line: 240, tabs: leftDotTabs })
+          : paraXml(runXml(valText || ' ', { sz: 18, bold: boldVal }), { line: 240 });
+        return `
         <w:tr><w:trPr><w:trHeight w:val="310" w:hRule="atLeast"/></w:trPr>
           ${tcXml(paraXml(runXml(label, { sz: 18, bold: boldLabel }), { line: 240 }), { w: 1460, border: borderAllXml('none'), mar: { t: 15, l: 20, b: 15, r: 20 } })}
-          ${tcXml(paraXml(runXml(val || ' ', { sz: 18, bold: boldVal }), { line: 240 }), { w: 2540, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
-          ${tcXml(paraXml(midRuns, { line: 240, tabs: '<w:tab w:val="left" w:pos="2350"/>' }), { w: 5440, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
+          ${tcXml(valPara, { w: 2540, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
+          ${tcXml(paraXml(midRuns, { line: 240, tabs: midTabs }), { w: 5440, border: borderAllXml('none'), mar: { t: 15, l: 30, b: 15, r: 30 } })}
           ${rightCellXml}
         </w:tr>`;
+      };
       const photoContent = photoRid
         ? inlineImgParagraph(photoRid, 685800, 889000, 'center', { before: 10, after: 10 })
         : paraXml(runXml('រូបថត ៤×៦', { sz: 17 }), { jc: 'center' });
@@ -13554,23 +14003,27 @@ class ScoreManagementApp {
       const photoTopCell = tcXml(photoContent, { w: 1560, vMerge: 'restart', border: borderAllXml('single', 6), mar: photoMar, vAlign: 'center' });
       const photoContCell = tcXml('<w:p/>', { w: 1560, vMerge: 'continue', border: borderAllXml('single', 6), mar: photoMar });
 
+      const stuNameIsDots = isBlank || !s.studentName;
+      const teacherNameIsDots = isBlank && !meta.teacherName;
+      const teacherPhoneIsDots = isBlank && !meta.teacherPhone;
+      const tabRun = '<w:r><w:tab/></w:r>';
       const row1Mid =
         runXml('ភេទ ', { sz: 18 }) + runXml(genderDisp, { sz: 18, bold: true }) +
-        runXml('    ថ្នាក់ទី ', { sz: 18 }) + runXml(classDisp, { sz: 18, bold: true }) +
-        runXml('    ស្ថានភាពគ្រួសារ  ', { sz: 18 }) + runXml(famDisp, { sz: 18 });
-      const tabRun = '<w:r><w:tab/></w:r>';
-      const row2Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + runXml(fatherContactDisp, { sz: 18 });
-      const row3Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + runXml(motherContactDisp, { sz: 18 });
-      const row4Mid = runXml('លេខទូរស័ព្ទ', { sz: 18 }) + tabRun + runXml(teacherPhoneDisp, { sz: 18 });
+        runXml('   ថ្នាក់ទី ', { sz: 18 }) + runXml(classDisp, { sz: 18, bold: true }) +
+        runXml('   ស្ថានភាពគ្រួសារ  ', { sz: 18 }) +
+        (useParentDots ? dotTabRun : runXml(famDisp, { sz: 18 }));
+      const row2Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + (useParentDots ? dotTabRun : runXml(fatherContactDisp, { sz: 18 }));
+      const row3Mid = runXml('លេខទូរស័ព្ទ/ហ្វេសបុក', { sz: 18 }) + tabRun + (useParentDots ? dotTabRun : runXml(motherContactDisp, { sz: 18 }));
+      const row4Mid = runXml('លេខទូរស័ព្ទ', { sz: 18 }) + tabRun + (teacherPhoneIsDots ? dotTabRun : runXml(teacherPhoneDisp, { sz: 18 }));
 
       const infoTbl = `
         <w:tbl>
           <w:tblPr><w:tblW w:w="11000" w:type="dxa"/>${tblBordersXml(false)}<w:tblLayout w:type="fixed"/></w:tblPr>
           ${gridColsXml([1460, 2540, 5440, 1560])}
-          ${infoRowXml('សិស្សឈ្មោះ៖', stuNameDisp, row1Mid, photoTopCell, { boldVal: true })}
-          ${infoRowXml('ឪពុកឈ្មោះ៖', fatherNameDisp, row2Mid, photoContCell)}
-          ${infoRowXml('ម្តាយឈ្មោះ៖', motherNameDisp, row3Mid, photoContCell)}
-          ${infoRowXml('គ្រូបន្ទុកថ្នាក់', teacherNameDisp, row4Mid, photoContCell, { boldLabel: true, boldVal: true })}
+          ${infoRowXml('សិស្សឈ្មោះ៖', stuNameDisp, stuNameIsDots, row1Mid, midRow1Tabs, photoTopCell, { boldVal: true })}
+          ${infoRowXml('ឪពុកឈ្មោះ៖', fatherNameDisp, useParentDots, row2Mid, midContactTabs, photoContCell)}
+          ${infoRowXml('ម្តាយឈ្មោះ៖', motherNameDisp, useParentDots, row3Mid, midContactTabs, photoContCell)}
+          ${infoRowXml('គ្រូបន្ទុកថ្នាក់', teacherNameDisp, teacherNameIsDots, row4Mid, midContactTabs, photoContCell, { boldLabel: true, boldVal: true })}
         </w:tbl>`;
 
       // 4. 25-col grades matrix with genuine vertical bottom-to-top headers (w:textDirection w:val="btLr") & RED early test grades
@@ -13584,8 +14037,8 @@ class ScoreManagementApp {
           ${tcXml(paraXml(runXml('ល.រ', { sz: 16, bold: true }), { jc: 'center' }), { w: M_COLS[0], vMerge: 'restart', mar: thMar })}
           ${tcXml(paraXml(runXml('មុខវិជ្ជា', { sz: 17, bold: true }), { jc: 'center' }), { w: M_COLS[1], vMerge: 'restart', mar: thMar })}
           ${tcXml(paraXml(runXml('តេស្ត', { sz: 16, bold: true }) + brXml + runXml('ដើមឆ្នាំ', { sz: 16, bold: true }), { jc: 'center', line: 220 }), { w: M_COLS[2], vMerge: 'restart', mar: thMar })}
-          ${tcXml(paraXml(runXml('លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ', { sz: 16, bold: true }), { jc: 'center' }), { w: 7320, span: 20, mar: thMar })}
-          ${tcXml(paraXml(runXml('ពិន្ទុ', { sz: 16, bold: true }) + brXml + runXml('ចុងឆ្នាំ', { sz: 16, bold: true }), { jc: 'center', line: 220 }), { w: 1104, span: 2, vMerge: 'restart', mar: thMar })}
+          ${tcXml(paraXml(runXml('លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ', { sz: 16, bold: true }), { jc: 'center' }), { w: 7280, span: 20, mar: thMar })}
+          ${tcXml(paraXml(runXml('ពិន្ទុ', { sz: 16, bold: true }) + brXml + runXml('ចុងឆ្នាំ', { sz: 16, bold: true }), { jc: 'center', line: 220 }), { w: 840, span: 2, vMerge: 'restart', mar: thMar })}
         </w:tr>`;
 
       const mHeader2 = `
@@ -13593,8 +14046,8 @@ class ScoreManagementApp {
           ${tcXml('<w:p/>', { w: M_COLS[0], vMerge: 'continue', mar: thMar })}
           ${tcXml('<w:p/>', { w: M_COLS[1], vMerge: 'continue', mar: thMar })}
           ${tcXml('<w:p/>', { w: M_COLS[2], vMerge: 'continue', mar: thMar })}
-          ${periods.map(p => tcXml(paraXml(runXml((p && p.label) || '', { sz: 15, bold: true }), { jc: 'center' }), { w: 732, span: 2, mar: thMar })).join('')}
-          ${tcXml('<w:p/>', { w: 1104, span: 2, vMerge: 'continue', mar: thMar })}
+          ${periods.map(p => tcXml(paraXml(runXml((p && p.label) || '', { sz: 15, bold: true }), { jc: 'center' }), { w: 728, span: 2, mar: thMar })).join('')}
+          ${tcXml('<w:p/>', { w: 840, span: 2, vMerge: 'continue', mar: thMar })}
         </w:tr>`;
 
       const vertHeaderCell = (label, w) => tcXml(
@@ -13606,26 +14059,31 @@ class ScoreManagementApp {
           ${tcXml('<w:p/>', { w: M_COLS[0], vMerge: 'continue', mar: thMar })}
           ${tcXml('<w:p/>', { w: M_COLS[1], vMerge: 'continue', mar: thMar })}
           ${tcXml('<w:p/>', { w: M_COLS[2], vMerge: 'continue', mar: thMar })}
-          ${periods.map(() => `${vertHeaderCell('គ្រោង', 366)}${vertHeaderCell('ជាក់ស្តែង', 366)}`).join('')}
-          ${vertHeaderCell('គ្រោង', 552)}${vertHeaderCell('ជាក់ស្តែង', 552)}
+          ${periods.map(() => `${vertHeaderCell('គ្រោង', 364)}${vertHeaderCell('ជាក់ស្តែង', 364)}`).join('')}
+          ${vertHeaderCell('គ្រោង', 420)}${vertHeaderCell('ជាក់ស្តែង', 420)}
         </w:tr>`;
 
+      const isCompactRows = rows.length > 12;
+      const bodyRowH = isCompactRows ? 295 : 340;
+      const bodyTdMar = isCompactRows ? { t: 14, l: 12, b: 14, r: 12 } : tdMar;
       const gradeCell = (val, w, color) => tcXml(
-        paraXml(val ? runXml(val, { sz: 18, bold: true, color }) : '', { jc: 'center' }),
-        { w, mar: tdMar }
+        paraXml(val ? runXml(val, { sz: isCompactRows ? 17 : 18, bold: true, color }) : '', { jc: 'center' }),
+        { w, mar: bodyTdMar }
       );
       const mBodyRows = rows.map(r => {
+        const subNameStr = String(r.name || '');
+        const subNameSz = subNameStr.length > 14 ? 16 : (isCompactRows ? 16 : 17);
         const pCells = (r.periods || []).map(p =>
-          `${gradeCell(isBlank ? '' : (p.plan || ''), 366, '1D4ED8')}${gradeCell(isBlank ? '' : (p.act || ''), 366, 'DC2626')}`
+          `${gradeCell(isBlank ? '' : (p.plan || ''), 364, '1D4ED8')}${gradeCell(isBlank ? '' : (p.act || ''), 364, 'DC2626')}`
         ).join('');
         return `
-          <w:tr><w:trPr><w:trHeight w:val="340" w:hRule="atLeast"/><w:cantSplit/></w:trPr>
-            ${tcXml(paraXml(runXml(r.index, { sz: 17 }), { jc: 'center' }), { w: M_COLS[0], mar: tdMar })}
-            ${tcXml(paraXml(runXml(r.name, { sz: 17 }), { jc: 'left' }), { w: M_COLS[1], mar: { t: 20, l: 45, b: 20, r: 30 } })}
+          <w:tr><w:trPr><w:trHeight w:val="${bodyRowH}" w:hRule="atLeast"/><w:cantSplit/></w:trPr>
+            ${tcXml(paraXml(runXml(r.index, { sz: isCompactRows ? 16 : 17 }), { jc: 'center' }), { w: M_COLS[0], mar: bodyTdMar })}
+            ${tcXml(paraXml(runXml(subNameStr, { sz: subNameSz }), { jc: 'left' }), { w: M_COLS[1], mar: { t: bodyTdMar.t, l: 40, b: bodyTdMar.b, r: 24 } })}
             ${gradeCell(isBlank ? '' : (r.early || ''), M_COLS[2], 'DC2626')}
             ${pCells}
-            ${gradeCell(isBlank ? '' : (r.finalPlan || ''), 552, '1D4ED8')}
-            ${gradeCell(isBlank ? '' : (r.finalAct || ''), 552, 'DC2626')}
+            ${gradeCell(isBlank ? '' : (r.finalPlan || ''), 420, '1D4ED8')}
+            ${gradeCell(isBlank ? '' : (r.finalAct || ''), 420, 'DC2626')}
           </w:tr>`;
       }).join('');
 
@@ -13682,7 +14140,7 @@ class ScoreManagementApp {
 
       const tblSep = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="40" w:lineRule="exact"/></w:pPr></w:p>';
       const pageBreak = sIdx > 0 ? '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' : '';
-      return `${pageBreak}${headerTbl}${titlePara}${infoTbl}${tblSep}${matrixTbl}${legendPara1}${legendPara2}${sigTbl}`;
+      return `${pageBreak}${headerXml}${titlePara}${infoTbl}${tblSep}${matrixTbl}${legendPara1}${legendPara2}${sigTbl}`;
     }).join('\n');
 
     const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -14588,6 +15046,16 @@ class ScoreManagementApp {
     const esc = v => this.escapeReportHtml(v);
     let clsName = f.classVal;
 
+    if (itemKey === 'class_teaching_plan') {
+      const resolvedCls = (!clsName || clsName === 'ALL') ? 'ALL' : clsName;
+      block.setAttribute('data-class-name', resolvedCls);
+      block.setAttribute('data-item-key', itemKey);
+      if (typeof this.renderClassTeachingPlanOptionsView === 'function') {
+        this.renderClassTeachingPlanOptionsView(block, resolvedCls);
+      }
+      return;
+    }
+
     if (!clsName || clsName === 'ALL') {
       const classSel = document.getElementById('reportClassSelect');
       if (classSel && classSel.options.length > 1) {
@@ -14601,11 +15069,13 @@ class ScoreManagementApp {
       block.removeAttribute('data-item-key');
       const targetMsg = itemKey === 'student_study_plan'
         ? 'ដើម្បីកំណត់ និងបោះពុម្ពរបាយការណ៍ផែនការ១ឆ្នាំសិស្ស។'
-        : (itemKey === 'class_study_result'
-          ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពតារាងលទ្ធផលការសិក្សាតាមថ្នាក់។'
-          : (itemKey === 'class_student_plan'
-            ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពរបាយការណ៍ផែនការសិស្សតាមថ្នាក់។'
-            : 'ដើម្បីកំណត់សមាសភាពគណៈកម្មាធិការថ្នាក់។'));
+        : (itemKey === 'class_teaching_plan'
+          ? 'ដើម្បីកំណត់ និងបោះពុម្ពផែនការថ្នាក់រៀន។'
+          : (itemKey === 'class_study_result'
+            ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពតារាងលទ្ធផលការសិក្សាតាមថ្នាក់។'
+            : (itemKey === 'class_student_plan'
+              ? 'ដើម្បីបង្ហាញ និងបោះពុម្ពរបាយការណ៍ផែនការសិស្សតាមថ្នាក់។'
+              : 'ដើម្បីកំណត់សមាសភាពគណៈកម្មាធិការថ្នាក់។')));
       block.innerHTML = `
         <div style="padding: 1.25rem; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; color: #9a3412; font-size: 0.92rem;">
           សូមជ្រើសរើស <strong>កម្រិតថ្នាក់</strong> និង <strong>ថ្នាក់</strong> ជាក់លាក់មួយនៅខាងលើ ${targetMsg}
@@ -14630,6 +15100,12 @@ class ScoreManagementApp {
     }
     if (itemKey === 'class_study_result') {
       this.renderClassStudyResultOptionsView(block, clsName);
+      return;
+    }
+    if (itemKey === 'class_teaching_plan') {
+      if (typeof this.renderClassTeachingPlanOptionsView === 'function') {
+        this.renderClassTeachingPlanOptionsView(block, clsName);
+      }
       return;
     }
 
@@ -16710,7 +17186,13 @@ class ScoreManagementApp {
       if (allowedGrades.length > 0 && !allowedGrades.includes(gradeKey)) {
         gradeKey = allowedGrades[0];
       }
-      if (allowedClasses.length > 0 && !this.isClassAllowedForCurrentUser(classVal)) {
+      const allowAllForClassPlan = Boolean(
+        classVal === 'ALL' &&
+        allowedClasses.length > 1 &&
+        this.reportState &&
+        this.reportState.itemKey === 'class_teaching_plan'
+      );
+      if (!allowAllForClassPlan && allowedClasses.length > 0 && !this.isClassAllowedForCurrentUser(classVal)) {
         classVal = allowedClasses[0];
       }
       schoolLevel = 'ALL';
@@ -17814,6 +18296,11 @@ class ScoreManagementApp {
         return this.buildClassStudentPlanReportData(f);
       case 'class_study_result':
         return this.buildClassStudyResultReportData(f);
+      case 'class_teaching_plan':
+        if (typeof this.buildClassTeachingPlanReportData === 'function') {
+          return this.buildClassTeachingPlanReportData(f);
+        }
+        break;
       default:
         break;
     }
@@ -18052,7 +18539,8 @@ class ScoreManagementApp {
       studyPlanOption: option,
       studyPlanMeta: {
         ...rec,
-        parentInfoDisplayMode: rec.parentInfoDisplayMode === 'dots' ? 'dots' : 'info',
+        parentInfoDisplayMode: rec.parentInfoDisplayMode === 'info' ? 'info' : 'dots',
+        subjectDisplayMode: this.getStudyPlanSubjectDisplayMode(),
         lunarDate: formattedDates.lunarDate,
         solarDate: formattedDates.solarDate,
         periods: (rec.periods || []).map(p => ({ ...p }))
@@ -18490,7 +18978,7 @@ class ScoreManagementApp {
     const stuNameDisp = isBlank ? '................................' : (s.studentName || '................................');
     const genderDisp = isBlank ? '..........' : (s.gender || '......');
     const classDisp = s.className ? esc(s.className) : '..........';
-    const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
+    const useParentDots = isBlank || meta.parentInfoDisplayMode !== 'info';
     const famDisp = useParentDots ? '................' : esc(s.familyStatus || 'មធ្យម');
     const fatherNameDisp = useParentDots ? '................................' : esc(s.fatherName || '');
     const fatherContactDisp = useParentDots ? '............................' : esc(s.fatherContact || '');
@@ -18524,8 +19012,8 @@ class ScoreManagementApp {
     const wordLayoutClass = isWord ? ' class="sp-word-layout-table" border="0" cellspacing="0" cellpadding="0"' : '';
     const sheetTableW = isWord ? '554pt' : '100%';
     const colWidths = isWord
-      ? { no: '19pt', sub: '76pt', early: '35pt', p: '19pt', fin: '22pt' }
-      : { no: '3.5%', sub: '13.5%', early: '6.0%', p: '3.45%', fin: '4.0%' };
+      ? { no: '18pt', sub: '96pt', early: '32pt', p: '18.2pt', fin: '22pt' }
+      : { no: '3.2%', sub: '17.3%', early: '5.7%', p: '3.3%', fin: '3.9%' };
 
     const colGroupHtml = `
       <colgroup>
@@ -18542,7 +19030,7 @@ class ScoreManagementApp {
       : '';
 
     const periodHeaderCells = periods.map(p => `
-      <th colspan="2" style="border:${borderCss}; width:${isWord ? '38pt' : '6.9%'}; padding:2px 1px; font-family:${fontBody}; font-size:8pt; font-weight:700; text-align:center; vertical-align:middle; height:${isWord ? '18pt' : '22px'};">${esc((p && p.label) || '') || '&nbsp;'}</th>`).join('');
+      <th colspan="2" style="border:${borderCss}; width:${isWord ? '36.4pt' : '6.6%'}; padding:2px 1px; font-family:${fontBody}; font-size:8pt; font-weight:700; text-align:center; vertical-align:middle; height:${isWord ? '18pt' : '22px'};">${esc((p && p.label) || '') || '&nbsp;'}</th>`).join('');
 
     const subHeaderCell = (label, colW) => isWord
       ? `<th class="sp-vert-th" style="border:${borderCss}; width:${colW}; height:56pt; layout-flow:vertical-ideographic; mso-layout-flow-alt:bottom-to-top; writing-mode:tb-rl; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:7.8pt; font-weight:bold; padding:2pt 0; white-space:nowrap;"><p style="margin:0; text-align:center; line-height:1.05; white-space:nowrap;">${label}</p></th>`
@@ -18551,16 +19039,18 @@ class ScoreManagementApp {
     const periodSubHeaders = periods.map(() => `${subHeaderCell('គ្រោង', colWidths.p)}${subHeaderCell('ជាក់ស្តែង', colWidths.p)}`).join('');
     const finalSubHeaders = `${subHeaderCell('គ្រោង', colWidths.fin)}${subHeaderCell('ជាក់ស្តែង', colWidths.fin)}`;
 
+    const isCompactRows = rows.length > 12;
+    const rowH = isWord ? (isCompactRows ? '16pt' : '18pt') : (isCompactRows ? '19.5px' : '22px');
     const matrixRowsHtml = rows.map(r => {
       const cell = (val, color, widthVal) =>
-        `<td style="border:${borderCss}; width:${widthVal}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:9pt; font-weight:600; color:${color}; height:${isWord ? '18pt' : '22px'};">${val ? esc(val) : '&nbsp;'}</td>`;
+        `<td style="border:${borderCss}; width:${widthVal}; padding:${isCompactRows ? '1px' : '2px 1px'}; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:${isCompactRows ? '8.5pt' : '9pt'}; font-weight:600; color:${color}; height:${rowH};">${val ? esc(val) : '&nbsp;'}</td>`;
       const pCells = (r.periods || []).map(p =>
         `${cell(isBlank ? '' : p.plan, '#1d4ed8', colWidths.p)}${cell(isBlank ? '' : p.act, '#dc2626', colWidths.p)}`
       ).join('');
       return `
-        <tr style="height:${isWord ? '18pt' : '22px'};">
-          <td style="border:${borderCss}; width:${colWidths.no}; padding:2px 1px; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:8.8pt;">${esc(r.index)}</td>
-          <td style="border:${borderCss}; width:${colWidths.sub}; padding:2px 4px; text-align:left; vertical-align:middle; font-family:${fontBody}; font-size:8.5pt; white-space:nowrap;">${esc(r.name)}</td>
+        <tr style="height:${rowH};">
+          <td style="border:${borderCss}; width:${colWidths.no}; padding:${isCompactRows ? '1px' : '2px 1px'}; text-align:center; vertical-align:middle; font-family:${fontBody}; font-size:${isCompactRows ? '8.2pt' : '8.8pt'};">${esc(r.index)}</td>
+          <td style="border:${borderCss}; width:${colWidths.sub}; padding:${isCompactRows ? '1px 3px' : '2px 4px'}; text-align:left; vertical-align:middle; font-family:${fontBody}; font-size:${isCompactRows ? '8pt' : '8.3pt'}; white-space:nowrap;">${esc(r.name)}</td>
           ${cell(isBlank ? '' : r.early, '#dc2626', colWidths.early)}
           ${pCells}
           ${cell(isBlank ? '' : r.finalPlan, '#1d4ed8', colWidths.fin)}
@@ -18568,44 +19058,62 @@ class ScoreManagementApp {
         </tr>`;
     }).join('');
 
-    const contactRow = (label, value, isBoldRow = false) => `
-      <table${wordLayoutClass} style="width:100%; border-collapse:collapse; border:none;">
-        <tr>
-          <td style="border:none; width:44%; padding:0; text-align:left; white-space:nowrap; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${label}</td>
-          <td style="border:none; width:56%; padding:0; text-align:left; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${value || '&nbsp;'}</td>
-        </tr>
-      </table>`;
+    const dotFillHtml = isWord
+      ? '................................'
+      : `<span class="sp-dot-fill" style="display:block; flex:1; min-width:20px; overflow:hidden; white-space:nowrap; letter-spacing:0.35px; font-weight:400;">................................................................................................</span>`;
+    const leftValHtml = (valText, isDots, isBold = false) => {
+      if (isDots) {
+        return isWord
+          ? '................................'
+          : `<div style="display:flex; align-items:baseline; width:100%; overflow:hidden;">${dotFillHtml}</div>`;
+      }
+      return `<span style="${isBold ? 'font-weight:700;' : ''}">${valText || '&nbsp;'}</span>`;
+    };
+    const contactRow = (label, value, isDots, isBoldRow = false) => isWord
+      ? `<table${wordLayoutClass} style="width:100%; border-collapse:collapse; border:none;">
+          <tr>
+            <td style="border:none; width:43%; padding:0; text-align:left; white-space:nowrap; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${label}</td>
+            <td style="border:none; width:57%; padding:0; text-align:left; font-family:${fontBody}; font-size:9pt;${isBoldRow ? ' font-weight:700;' : ''}">${isDots ? '....................................' : (value || '&nbsp;')}</td>
+          </tr>
+        </table>`
+      : `<div style="display:flex; align-items:baseline; width:100%; overflow:hidden; font-family:${fontBody}; font-size:9pt; white-space:nowrap;${isBoldRow ? ' font-weight:700;' : ''}">
+          <span style="flex:0 0 43%; padding-right:6px; box-sizing:border-box;">${label}</span>
+          ${isDots ? dotFillHtml : `<span style="flex:1; min-width:0;">${value || '&nbsp;'}</span>`}
+        </div>`;
+
+    const stuNameIsDots = isBlank || !s.studentName;
+    const teacherNameIsDots = isBlank && !meta.teacherName;
+    const teacherPhoneIsDots = isBlank && !meta.teacherPhone;
+
+    const row1MidHtml = isWord
+      ? `ភេទ &nbsp;<span style="font-weight:700;">${esc(genderDisp)}</span> &nbsp;&nbsp;&nbsp; ថ្នាក់ទី &nbsp;<span style="font-weight:700;">${classDisp}</span> &nbsp;&nbsp;&nbsp; ស្ថានភាពគ្រួសារ &nbsp;&nbsp;<span>${famDisp}</span>`
+      : `<div style="display:flex; align-items:baseline; width:100%; overflow:hidden; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">
+          <span>ភេទ &nbsp;<strong style="font-weight:700;">${esc(genderDisp)}</strong> &nbsp;&nbsp;&nbsp; ថ្នាក់ទី &nbsp;<strong style="font-weight:700;">${classDisp}</strong> &nbsp;&nbsp;&nbsp; ស្ថានភាពគ្រួសារ&nbsp;&nbsp;</span>
+          ${useParentDots ? dotFillHtml : `<span>${famDisp}</span>`}
+        </div>`;
 
     return `
       <div style="width:${sheetTableW}; color:#000000; font-family:${fontBody};">
-        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none;">
-          <tr>
-            <td style="border:none; width:${isWord ? '332pt' : '60%'}; vertical-align:top; text-align:left; padding:${isWord ? '32pt 0 0 0' : '40px 0 0 0'};">
-              <div style="font-family:${fontMoul}; font-size:9.5pt; font-weight:700; line-height:1.55; color:#000000;">
-                <div>${esc(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប')}</div>
-                <div>${esc(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា')}</div>
-              </div>
-            </td>
-            <td style="border:none; width:${isWord ? '222pt' : '40%'}; vertical-align:top; text-align:center; padding:0;">
-              <div style="font-family:${fontMoul}; font-size:10.5pt; line-height:1.55; color:#000000;">
-                <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
-                <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
-              </div>
-              ${dividerImgHtml}
-            </td>
-          </tr>
-        </table>
+        <div style="text-align:center; padding:0; margin-bottom:${isWord ? '2pt' : '2px'};">
+          <div style="font-family:${fontMoul}; font-size:13pt; font-weight:400; line-height:1.45; color:#000000;">ព្រះរាជាណាចក្រកម្ពុជា</div>
+          <div style="font-family:${fontMoul}; font-size:10.5pt; font-weight:400; line-height:1.45; color:#000000;">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+          ${dividerImgHtml}
+        </div>
+        <div style="text-align:left; font-family:${fontMoul}; font-size:9.5pt; font-weight:400; line-height:1.5; color:#000000; margin-top:${isWord ? '-2pt' : '-2px'};">
+          <div>${esc(meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប')}</div>
+          <div>${esc(meta.schoolName || 'វិទ្យាល័យ ២៨ មករា')}</div>
+        </div>
 
-        <div style="text-align:center; font-family:${fontMoul}; font-size:11pt; font-weight:700; margin:${isWord ? '6pt 0 8pt 0' : '6px 0 8px 0'}; color:#000000;">
+        <div style="text-align:center; font-family:${fontMoul}; font-size:11pt; font-weight:400; margin:${isWord ? '4pt 0 7pt 0' : '4px 0 7px 0'}; color:#000000;">
           ផែនការសិក្សារបស់សិស្ស ឆ្នាំសិក្សា ${esc(yearKh)}
         </div>
 
-        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none; margin-bottom:${isWord ? '6pt' : '6px'};">
+        <table${wordLayoutClass} style="width:${sheetTableW}; border-collapse:collapse; border:none; table-layout:fixed; margin-bottom:${isWord ? '6pt' : '6px'};">
           <tr>
             <td style="border:none; width:${isWord ? '76pt' : '14%'}; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">សិស្សឈ្មោះ៖</td>
-            <td style="border:none; width:${isWord ? '128pt' : '23%'}; padding:1.5px 4px; font-family:${fontBody}; font-size:9.2pt; font-weight:700; white-space:nowrap;">${esc(stuNameDisp)}</td>
-            <td style="border:none; width:${isWord ? '266pt' : '48%'}; padding:1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">
-              ភេទ &nbsp;<span style="font-weight:700;">${esc(genderDisp)}</span> &nbsp;&nbsp;&nbsp; ថ្នាក់ទី &nbsp;<span style="font-weight:700;">${classDisp}</span> &nbsp;&nbsp;&nbsp; ស្ថានភាពគ្រួសារ &nbsp;&nbsp;<span>${famDisp}</span>
+            <td style="border:none; width:${isWord ? '128pt' : '24%'}; padding:1.5px 12px 1.5px 4px; font-family:${fontBody}; font-size:9.2pt; white-space:nowrap; overflow:hidden;">${leftValHtml(esc(stuNameDisp), stuNameIsDots, true)}</td>
+            <td style="border:none; width:${isWord ? '266pt' : '47%'}; padding:1.5px 10px 1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap; overflow:hidden;">
+              ${row1MidHtml}
             </td>
             <td rowspan="4" style="border:none; width:${isWord ? '84pt' : '15%'}; padding:0; text-align:right; vertical-align:top;">
               ${photoBoxHtml}
@@ -18613,18 +19121,18 @@ class ScoreManagementApp {
           </tr>
           <tr>
             <td style="border:none; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">ឪពុកឈ្មោះ៖</td>
-            <td style="border:none; padding:1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">${fatherNameDisp || '&nbsp;'}</td>
-            <td style="border:none; padding:1.5px 4px;">${contactRow('លេខទូរស័ព្ទ/ហ្វេសបុក', fatherContactDisp, false)}</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap; overflow:hidden;">${leftValHtml(fatherNameDisp, useParentDots, false)}</td>
+            <td style="border:none; padding:1.5px 10px 1.5px 4px; overflow:hidden;">${contactRow('លេខទូរស័ព្ទ/ហ្វេសបុក', fatherContactDisp, useParentDots, false)}</td>
           </tr>
           <tr>
             <td style="border:none; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">ម្តាយឈ្មោះ៖</td>
-            <td style="border:none; padding:1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap;">${motherNameDisp || '&nbsp;'}</td>
-            <td style="border:none; padding:1.5px 4px;">${contactRow('លេខទូរស័ព្ទ/ហ្វេសបុក', motherContactDisp, false)}</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; font-family:${fontBody}; font-size:9pt; white-space:nowrap; overflow:hidden;">${leftValHtml(motherNameDisp, useParentDots, false)}</td>
+            <td style="border:none; padding:1.5px 10px 1.5px 4px; overflow:hidden;">${contactRow('លេខទូរស័ព្ទ/ហ្វេសបុក', motherContactDisp, useParentDots, false)}</td>
           </tr>
           <tr>
             <td style="border:none; padding:1.5px 2px; font-family:${fontBody}; font-size:9pt; font-weight:700; white-space:nowrap;">គ្រូបន្ទុកថ្នាក់</td>
-            <td style="border:none; padding:1.5px 4px; font-family:${fontBody}; font-size:9.2pt; font-weight:700; white-space:nowrap;">${teacherNameDisp || '&nbsp;'}</td>
-            <td style="border:none; padding:1.5px 4px;">${contactRow('លេខទូរស័ព្ទ', teacherPhoneDisp, false)}</td>
+            <td style="border:none; padding:1.5px 12px 1.5px 4px; font-family:${fontBody}; font-size:9.2pt; white-space:nowrap; overflow:hidden;">${leftValHtml(teacherNameDisp, teacherNameIsDots, true)}</td>
+            <td style="border:none; padding:1.5px 10px 1.5px 4px; overflow:hidden;">${contactRow('លេខទូរស័ព្ទ', teacherPhoneDisp, teacherPhoneIsDots, false)}</td>
           </tr>
         </table>
 
@@ -18635,8 +19143,8 @@ class ScoreManagementApp {
               <th rowspan="3" style="border:${borderCss}; width:${colWidths.no}; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">ល.រ</th>
               <th rowspan="3" style="border:${borderCss}; width:${colWidths.sub}; font-family:${fontBody}; font-size:8.6pt; font-weight:700; text-align:center; vertical-align:middle;">មុខវិជ្ជា</th>
               <th rowspan="3" style="border:${borderCss}; width:${colWidths.early}; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.2;">តេស្ត<br>ដើមឆ្នាំ</th>
-              <th colspan="20" style="border:${borderCss}; width:${isWord ? '380pt' : '69%'}; padding:3px 2px; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ</th>
-              <th colspan="2" rowspan="2" style="border:${borderCss}; width:${isWord ? '44pt' : '8.0%'}; padding:2px 1px; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.2;">ពិន្ទុ<br>ចុងឆ្នាំ</th>
+              <th colspan="20" style="border:${borderCss}; width:${isWord ? '364pt' : '66%'}; padding:3px 2px; font-family:${fontBody}; font-size:8.4pt; font-weight:700; text-align:center; vertical-align:middle;">លទ្ធផលពិន្ទុសម្រេចបានតាមខែ ផ្អែកលើផែនការរៀនសូត្រប្រចាំខែ</th>
+              <th colspan="2" rowspan="2" style="border:${borderCss}; width:${isWord ? '44pt' : '7.8%'}; padding:2px 1px; font-family:${fontBody}; font-size:8.2pt; font-weight:700; text-align:center; vertical-align:middle; line-height:1.2;">ពិន្ទុ<br>ចុងឆ្នាំ</th>
             </tr>
             <tr style="height:${isWord ? '18pt' : '22px'};">
               ${periodHeaderCells}
@@ -22286,6 +22794,9 @@ class ScoreManagementApp {
     if (data.isTeacherTeachingPlan && typeof this.buildTeacherTeachingPlanHtml === 'function') {
       return this.buildTeacherTeachingPlanHtml(data);
     }
+    if (data.isClassTeachingPlan && typeof this.buildClassTeachingPlanHtml === 'function') {
+      return this.buildClassTeachingPlanHtml(data);
+    }
     if (data.isClassStudyResult) {
       return this.buildClassStudyResultHtml(data);
     }
@@ -23196,7 +23707,7 @@ class ScoreManagementApp {
       ? !!data.isLandscape
       : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
         ? true
-        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan)
+        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
           : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7))));
     const sheetCls = 'pdf-a4-sheet' + (isLandscape
@@ -23205,7 +23716,7 @@ class ScoreManagementApp {
         ? ' att-portrait-sheet'
         : (data.isStudentStudyPlan
           ? ' sp-portrait-sheet'
-          : ((data.isClassStudyResult || data.isClassStudentPlan || data.isTeacherTeachingPlan) ? ' csr-portrait-sheet' : ''))));
+          : ((data.isClassStudyResult || data.isClassStudentPlan || data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? ' csr-portrait-sheet' : ''))));
 
     // Signatures / Footer
     let signHtml = '';
@@ -23254,14 +23765,14 @@ class ScoreManagementApp {
             ? this.buildReportCardsHtml(data.cards)
             : this.buildReportTableHtml(data))));
 
-    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
 
     const combinedHtml = `
       ${headerHtml}
       ${tableHtml}
-      ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
-      ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
-      ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : signHtml}
+      ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan && !data.isClassTeachingPlan ? `<div style="margin-top: 6px; font-size: 9pt; color: #475569;">${esc(data.note)}</div>` : ''}
+      ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan && !data.isClassTeachingPlan ? `<div class="doc-summary-note">${esc(data.summary)}</div>` : ''}
+      ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? '' : signHtml}
     `;
 
     // Split multi-page reports (.csr-page-sheet, .sp-page-sheet, .att-page-sep) into individual A4 slots like Student Management
@@ -23405,7 +23916,7 @@ class ScoreManagementApp {
       ? !!data.isLandscape
       : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
         ? true
-        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan)
+        : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
           : (data.isBookLending ? !!data.isLandscape : (data.columns.length > 7))));
 
@@ -23451,12 +23962,12 @@ class ScoreManagementApp {
         : (data.isMonthlyAttendance
           ? this.buildMonthlyAttendanceTableHtml(data)
           : (data.cards ? this.buildReportCardsHtml(data.cards) : this.buildReportTableHtml(data))));
-    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
+    const headerHtml = (data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? '' : this.buildReportHeaderHtml(data);
     const fullHtml = `<!DOCTYPE html>
       <html lang="km"><head><meta charset="UTF-8"><title>${esc(data.title)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&family=Moul&family=Siemreap&display=swap" rel="stylesheet">
       <style>
-        @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: ${data.isMonthlyAttendance ? '6mm 6mm' : '8mm 8mm'}; }
+        @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: ${data.isMonthlyAttendance ? '6mm 6mm' : ((data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? '6mm 7mm' : '8mm 8mm')}; }
         .att-page-sep { page-break-after: always; }
         .att-page-sep:last-child { page-break-after: auto; }
         .att-print-table thead { display: table-header-group; }
@@ -23520,9 +24031,9 @@ class ScoreManagementApp {
       </style></head><body>
         ${headerHtml}
         ${content}
-        ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
-        ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan ? `<div class="summary">${esc(data.summary)}</div>` : ''}
-        ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan) ? '' : signHtml}
+        ${data.note && !data.isS5S6Report && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan && !data.isClassTeachingPlan ? `<div style="margin-top:6px; font-size:9.5pt;">${esc(data.note)}</div>` : ''}
+        ${data.summary && !data.isS5S6Report && !data.isGrade7 && !data.isMonthlyAttendance && !data.isStudentStudyPlan && !data.isExamCandidates && !data.isStudyResultSummary && !data.isClassStudentPlan && !data.isClassStudyResult && !data.isTeacherTeachingPlan && !data.isClassTeachingPlan ? `<div class="summary">${esc(data.summary)}</div>` : ''}
+        ${(data.isS5S6Report || data.isMonthlyAttendance || data.isStudentStudyPlan || data.isExamCandidates || data.isStudyResultSummary || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan) ? '' : signHtml}
       </body></html>`;
 
     this.printHtmlDirectly(fullHtml);
@@ -23580,6 +24091,11 @@ class ScoreManagementApp {
 
     if ((data.isTeacherTeachingPlan || itemKey === 'teacher_teaching_plan') && typeof this.exportTeacherTeachingPlanExcel === 'function') {
       await this.exportTeacherTeachingPlanExcel(data);
+      return;
+    }
+
+    if ((data.isClassTeachingPlan || itemKey === 'class_teaching_plan') && typeof this.exportClassTeachingPlanExcel === 'function') {
+      await this.exportClassTeachingPlanExcel(data);
       return;
     }
 
@@ -24295,7 +24811,7 @@ class ScoreManagementApp {
 
     ws.columns = [
       { width: 4.5 },
-      { width: 15.5 },
+      { width: 19.5 },
       { width: 9.5 },
       ...Array.from({ length: 20 }, () => ({ width: 4.1 })),
       { width: 4.5 },
@@ -24310,25 +24826,25 @@ class ScoreManagementApp {
       right: { style: 'thin', color: { argb: 'FF000000' } }
     };
 
-    ws.getRow(1).height = 20;
-    ws.getRow(2).height = 20;
+    ws.getRow(1).height = 22;
+    ws.getRow(2).height = 19;
     ws.getRow(3).height = 12;
 
-    ws.mergeCells('Q1:Y1');
-    ws.getCell('Q1').value = 'ព្រះរាជាណាចក្រកម្ពុជា';
-    ws.getCell('Q1').font = { name: FONT_MUOL, size: 11 };
-    ws.getCell('Q1').alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells('A1:Y1');
+    ws.getCell('A1').value = 'ព្រះរាជាណាចក្រកម្ពុជា';
+    ws.getCell('A1').font = { name: FONT_MUOL, size: 13 };
+    ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
 
-    ws.mergeCells('Q2:Y2');
-    ws.getCell('Q2').value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
-    ws.getCell('Q2').font = { name: FONT_MUOL, size: 10 };
-    ws.getCell('Q2').alignment = { horizontal: 'center', vertical: 'middle' };
+    ws.mergeCells('A2:Y2');
+    ws.getCell('A2').value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ';
+    ws.getCell('A2').font = { name: FONT_MUOL, size: 10.5 };
+    ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
 
     if (dividerImgId !== null) {
-      ws.addImage(dividerImgId, { tl: { col: 18.2, row: 2.05 }, ext: { width: 92, height: 9 } });
+      ws.addImage(dividerImgId, { tl: { col: 10.2, row: 2.05 }, ext: { width: 100, height: 9 } });
     }
 
-    ws.getRow(4).height = 14;
+    ws.getRow(4).height = 4;
     const leftLines = [
       meta.schoolProvinceHeader || 'មន្ទីរអប់រំយុវជន និងកីឡា ខេត្តសៀមរាប',
       meta.schoolName || 'វិទ្យាល័យ ២៨ មករា'
@@ -24350,12 +24866,15 @@ class ScoreManagementApp {
     ws.getCell('A8').font = { name: FONT_MUOL, size: 11, bold: true };
     ws.getCell('A8').alignment = { horizontal: 'center', vertical: 'middle' };
 
-    const useParentDots = isBlank || meta.parentInfoDisplayMode === 'dots';
+    const useParentDots = isBlank || meta.parentInfoDisplayMode !== 'info';
+    const leftDotsEx = '.'.repeat(32);
+    const famDotsEx = '.'.repeat(26);
+    const contactDotsEx = '.'.repeat(42);
     const metaRows = [
-      { label: 'សិស្សឈ្មោះ៖', val: isBlank ? '........................' : (s.studentName || ''), right: `ភេទ ${isBlank ? '......' : (s.gender || '')}   ថ្នាក់ទី ${s.className || '......'}   ស្ថានភាពគ្រួសារ ${useParentDots ? '................' : (s.familyStatus || 'មធ្យម')}`, bold: true },
-      { label: 'ឪពុកឈ្មោះ៖', val: useParentDots ? '........................' : (s.fatherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${useParentDots ? '....................' : (s.fatherContact || '')}`, bold: false },
-      { label: 'ម្តាយឈ្មោះ៖', val: useParentDots ? '........................' : (s.motherName || ''), right: `លេខទូរស័ព្ទ/ហ្វេសបុក  ${useParentDots ? '....................' : (s.motherContact || '')}`, bold: false },
-      { label: 'គ្រូបន្ទុកថ្នាក់', val: meta.teacherName || (isBlank ? '........................' : ''), right: `លេខទូរស័ព្ទ  ${meta.teacherPhone || (isBlank ? '....................' : '')}`, bold: true }
+      { label: 'សិស្សឈ្មោះ៖', val: isBlank ? leftDotsEx : (s.studentName || leftDotsEx), rLabel: `ភេទ ${isBlank ? '......' : (s.gender || '')}   ថ្នាក់ទី ${s.className || '......'}   ស្ថានភាពគ្រួសារ`, rVal: useParentDots ? famDotsEx : (s.familyStatus || 'មធ្យម'), rSplit: ['H', 'P', 'Q', 'U'], bold: true },
+      { label: 'ឪពុកឈ្មោះ៖', val: useParentDots ? leftDotsEx : (s.fatherName || ''), rLabel: 'លេខទូរស័ព្ទ/ហ្វេសបុក', rVal: useParentDots ? contactDotsEx : (s.fatherContact || ''), rSplit: ['H', 'M', 'N', 'U'], bold: false },
+      { label: 'ម្តាយឈ្មោះ៖', val: useParentDots ? leftDotsEx : (s.motherName || ''), rLabel: 'លេខទូរស័ព្ទ/ហ្វេសបុក', rVal: useParentDots ? contactDotsEx : (s.motherContact || ''), rSplit: ['H', 'M', 'N', 'U'], bold: false },
+      { label: 'គ្រូបន្ទុកថ្នាក់', val: meta.teacherName || (isBlank ? leftDotsEx : ''), rLabel: 'លេខទូរស័ព្ទ', rVal: meta.teacherPhone || (isBlank ? contactDotsEx : ''), rSplit: ['H', 'M', 'N', 'U'], bold: true }
     ];
     metaRows.forEach((mr, i) => {
       const rIdx = 10 + i;
@@ -24367,13 +24886,19 @@ class ScoreManagementApp {
 
       ws.mergeCells(`C${rIdx}:G${rIdx}`);
       ws.getCell(`C${rIdx}`).value = mr.val;
-      ws.getCell(`C${rIdx}`).font = { name: FONT_BODY, size: 9.5, bold: mr.bold };
+      ws.getCell(`C${rIdx}`).font = { name: FONT_BODY, size: 9.5, bold: mr.bold && mr.val !== leftDotsEx };
       ws.getCell(`C${rIdx}`).alignment = { horizontal: 'left', vertical: 'middle' };
 
-      ws.mergeCells(`H${rIdx}:U${rIdx}`);
-      ws.getCell(`H${rIdx}`).value = mr.right;
-      ws.getCell(`H${rIdx}`).font = { name: FONT_BODY, size: 9 };
-      ws.getCell(`H${rIdx}`).alignment = { horizontal: 'left', vertical: 'middle' };
+      const [c1, c2, c3, c4] = mr.rSplit;
+      ws.mergeCells(`${c1}${rIdx}:${c2}${rIdx}`);
+      ws.getCell(`${c1}${rIdx}`).value = mr.rLabel;
+      ws.getCell(`${c1}${rIdx}`).font = { name: FONT_BODY, size: 9 };
+      ws.getCell(`${c1}${rIdx}`).alignment = { horizontal: 'left', vertical: 'middle' };
+
+      ws.mergeCells(`${c3}${rIdx}:${c4}${rIdx}`);
+      ws.getCell(`${c3}${rIdx}`).value = mr.rVal;
+      ws.getCell(`${c3}${rIdx}`).font = { name: FONT_BODY, size: 9 };
+      ws.getCell(`${c3}${rIdx}`).alignment = { horizontal: 'left', vertical: 'middle' };
     });
 
     ws.mergeCells('V10:Y13');
@@ -24449,9 +24974,10 @@ class ScoreManagementApp {
       }
     }
 
+    const excelRowHeight = rows.length > 12 ? 18.5 : 20;
     rows.forEach((r, idx) => {
       const rowNum = 18 + idx;
-      ws.getRow(rowNum).height = 20;
+      ws.getRow(rowNum).height = excelRowHeight;
       const c1 = ws.getCell(rowNum, 1);
       c1.value = r.index;
       c1.font = { name: FONT_BODY, size: 9 };
@@ -26412,11 +26938,27 @@ class ScoreManagementApp {
     // Combined string for substring checks (class + classType)
     const clsNorm = cls + ' ' + clsType;
 
-    // Enhanced section checks for Social vs Science (D, E, ឃ, ង vs A, B, C, ក, ខ, គ, SS vs SC)
-    const isSocSection = /\b(11|12)[-_\s]*[DEឃង]\b/i.test(normalized) || /(11|12)[DEឃង]$/i.test(normalized.trim()) ||
-      /\b(11|12)[-_\s]*SS\b/i.test(normalized) || /(11|12)SS$/i.test(normalized.trim());
-    const isSciSection = /\b(11|12)[-_\s]*[ABCកខគ]\b/i.test(normalized) || /(11|12)[ABCកខគ]$/i.test(normalized.trim()) ||
-      /\b(11|12)[-_\s]*SC\b/i.test(normalized) || /(11|12)SC$/i.test(normalized.trim());
+    // Enhanced section checks for Social vs Science (respecting configured classSections when classType is absent)
+    let configuredStream = '';
+    if (!clsType && (gradeNum === 11 || gradeNum === 12) && Array.isArray(this.classSections)) {
+      const secLetter = normalized.replace(/^(11|12)[-_\s]*/i, '').trim().toUpperCase();
+      if (secLetter && /^[A-Z]+$/.test(secLetter)) {
+        const prefix = `grade_${gradeNum}_`;
+        const inSocCfg = this.classSections.some(c => c && c.gradeLevel === `${prefix}soc` && Array.isArray(c.sections) && c.sections.includes(secLetter));
+        const inSciCfg = this.classSections.some(c => c && c.gradeLevel === `${prefix}sci` && Array.isArray(c.sections) && c.sections.includes(secLetter));
+        if (inSocCfg && !inSciCfg) configuredStream = 'soc';
+        else if (inSciCfg && !inSocCfg) configuredStream = 'sci';
+      }
+    }
+
+    const isSocSection = configuredStream === 'soc' || (configuredStream !== 'sci' && (
+      /\b(11|12)[-_\s]*[DEFGឃង]\b/i.test(normalized) || /(11|12)[DEFGឃង]$/i.test(normalized.trim()) ||
+      /\b(11|12)[-_\s]*SS\b/i.test(normalized) || /(11|12)SS$/i.test(normalized.trim())
+    ));
+    const isSciSection = configuredStream === 'sci' || (configuredStream !== 'soc' && (
+      /\b(11|12)[-_\s]*[ABCកខគ]\b/i.test(normalized) || /(11|12)[ABCកខគ]$/i.test(normalized.trim()) ||
+      /\b(11|12)[-_\s]*SC\b/i.test(normalized) || /(11|12)SC$/i.test(normalized.trim())
+    ));
 
     // isSoc must be checked first (it is a superset of isSci label-wise)
     const isSoc = clsType === 'វិទ្យាសាស្ត្រសង្គម' || typeLower === 'social' || typeLower === 'soc' ||
@@ -30174,6 +30716,7 @@ class ScoreManagementApp {
     return (this.students || []).filter(
       s => s && !s.isDeleted &&
         !(typeof this.isIncompleteLateStudent === 'function' && this.isIncompleteLateStudent(s)) &&
+        this.studentMatchesGrade(s, gradeKey) &&
         (s.class === formattedClassCode || (legacyClassName && s.class === legacyClassName))
     ).length;
   }
@@ -30251,7 +30794,10 @@ class ScoreManagementApp {
     let moved = 0;
     (this.students || []).forEach(s => {
       if (!s || s.isDeleted) return;
-      if (s.class === formattedClassCode || (legacyClassName && s.class === legacyClassName)) {
+      if (
+        this.studentMatchesGrade(s, gradeKey) &&
+        (s.class === formattedClassCode || (legacyClassName && s.class === legacyClassName))
+      ) {
         s.oldClass = s.oldClass || s.class;
         s.class = fallbackGradeClass;
         s.newClass = fallbackGradeClass;
@@ -30268,7 +30814,10 @@ class ScoreManagementApp {
     let renamed = 0;
     (this.students || []).forEach(s => {
       if (!s || s.isDeleted) return;
-      if (s.class === oldCode || (legacyOld && s.class === legacyOld)) {
+      if (
+        this.studentMatchesGrade(s, gradeKey) &&
+        (s.class === oldCode || (legacyOld && s.class === legacyOld))
+      ) {
         s.class = newCode;
         s.newClass = newCode;
         renamed++;
@@ -41301,13 +41850,11 @@ class ScoreManagementApp {
     if (/^(ថ្នាក់ទី\s*)?(7|8|9|10|[៧៨៩]|១០)/i.test(selectedClass)) {
       this.importDefaultClassType.value = 'ទូទៅ';
       this.importDefaultClassType.disabled = true;
-    } else if (selectedClass.includes('សង្គម') || /^(11|12)[D-Z]/i.test(selectedClass)) {
-      this.importDefaultClassType.value = 'វិទ្យាសាស្ត្រសង្គម';
-      this.importDefaultClassType.disabled = false;
-    } else if (selectedClass.includes('វិទ្យាសាស្ត្រ') || /^(11|12)[A-C]/i.test(selectedClass)) {
-      this.importDefaultClassType.value = 'វិទ្យាសាស្ត្រ';
-      this.importDefaultClassType.disabled = false;
     } else {
+      const derivedType = this.resolveUpperSecondaryStreamFromClass(selectedClass);
+      if (derivedType) {
+        this.importDefaultClassType.value = derivedType;
+      }
       this.importDefaultClassType.disabled = false;
     }
   }
@@ -41783,6 +42330,11 @@ class ScoreManagementApp {
       return;
     }
 
+    // Auto-detect MoEYS SLP 95-column format before GEIP
+    if (typeof this.isSlpFormat === 'function' && this.isSlpFormat(rawRows)) {
+      return this.processSlpImportRows(rawRows);
+    }
+
     // Auto-detect GEIP MoEYS format
     if (this.isGeipFormat(rawRows)) {
       return this.processGeipImportRows(rawRows);
@@ -42045,14 +42597,7 @@ class ScoreManagementApp {
         }
 
         if (!stuClassType) {
-          const lowerClass = stuClass.toLowerCase();
-          if (lowerClass.includes('សង្គម') || /^(11|12)[D-Z]/i.test(stuClass)) {
-            stuClassType = 'វិទ្យាសាស្ត្រសង្គម';
-          } else if (lowerClass.includes('វិទ្យាសាស្ត្រ') || /^(11|12)[A-C]/i.test(stuClass)) {
-            stuClassType = 'វិទ្យាសាស្ត្រ';
-          } else {
-            stuClassType = defaultClassType || 'វិទ្យាសាស្ត្រ';
-          }
+          stuClassType = this.resolveUpperSecondaryStreamFromClass(stuClass) || defaultClassType || 'វិទ្យាសាស្ត្រ';
         }
       }
 
@@ -42114,12 +42659,7 @@ class ScoreManagementApp {
       if (/^(ថ្នាក់ទី\s*)?(7|8|9|10|[៧៨៩]|១០)/i.test(stuClass)) {
         stuClassType = 'ទូទៅ';
       } else if (!stuClassType || stuClassType === 'ទូទៅ') {
-        const lowerClass = stuClass.toLowerCase();
-        if (lowerClass.includes('វិទ្យាសាស្ត្រសង្គម') || lowerClass.includes('សង្គម') || lowerClass.includes('soc') || /^(11|12)[D-Z]/i.test(stuClass)) {
-          stuClassType = 'វិទ្យាសាស្ត្រសង្គម';
-        } else {
-          stuClassType = 'វិទ្យាសាស្ត្រ';
-        }
+        stuClassType = this.resolveUpperSecondaryStreamFromClass(stuClass) || 'វិទ្យាសាស្ត្រ';
       }
 
       students.push({

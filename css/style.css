@@ -7006,6 +7006,11 @@ body.sms-auth-locked {
   overflow: hidden;
 }
 
+body.sms-auth-locked .app-layout {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .sms-login-overlay {
   position: fixed;
   inset: 0;
@@ -7014,7 +7019,7 @@ body.sms-auth-locked {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at top left, rgba(49, 46, 129, 0.94), rgba(15, 23, 42, 0.96));
+  background: radial-gradient(circle at top left, #312e81, #0f172a);
   backdrop-filter: blur(8px);
 }
 
@@ -7260,6 +7265,21 @@ body.sms-auth-locked {
   height: 1px;
   background: var(--border-color, #e2e8f0);
   margin: 4px 0;
+}
+
+/* Sidebar User Accounts button styling (keeps white text/icon when active) */
+.nav-item.nav-item-user-accounts {
+  color: #4338ca;
+  font-weight: 700;
+}
+
+.nav-item.nav-item-user-accounts i {
+  color: #4f46e5;
+}
+
+.nav-item.nav-item-user-accounts.active,
+.nav-item.nav-item-user-accounts.active i {
+  color: #ffffff;
 }
 
 /* Admin User Accounts Workspace Panel (Full Main View) */

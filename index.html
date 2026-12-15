@@ -27,12 +27,12 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261210_1">
+  <link rel="stylesheet" href="css/style.css?v=20261212_5">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_3">
 </head>
 
-<body>
+<body class="sms-auth-locked">
   <div class="app-layout">
     <!-- Top Navigation Header -->
     <header class="app-header">
@@ -364,10 +364,12 @@
           <div class="nav-section">
             <span class="nav-section-title"><i class="ri-settings-4-line"></i> ការកំណត់ប្រព័ន្ធ</span>
             <ul class="nav-menu">
-              <li>
-                <button class="nav-item" id="btnOpenUserAccountsModal" style="color: #4338ca; font-weight: 700;">
-                  <i class="ri-shield-user-line" style="color: #4f46e5;"></i>
+              <li id="navUserAccountsSection">
+                <button type="button" class="nav-item nav-item-user-accounts" data-period="user_accounts"
+                  id="btnOpenUserAccountsModal">
+                  <i class="ri-shield-user-line"></i>
                   <span>គ្រប់គ្រងគណនី និងសិទ្ធិ</span>
+                  <span class="student-count-badge" id="sidebarUserCount">0</span>
                 </button>
               </li>
               <li>
@@ -493,6 +495,11 @@
                 </button>
                 <button id="btnExportStudentsCSV" class="btn btn-outline" title="ទាញយកបញ្ជីឈ្មោះសិស្ស">
                   <i class="ri-file-excel-2-line"></i> <span>នាំចេញបញ្ជីសិស្ស</span>
+                </button>
+                <button id="btnOpenSlpManagerModal" class="btn"
+                  style="background: linear-gradient(135deg, #0ea5e9, #0369a1); color: #ffffff; border: none; font-weight: 700;"
+                  title="នាំចូលទម្រង់ SLP ដើម្បីបំពេញទិន្នន័យសិស្សរួច នាំចេញមកវិញ (ឬនាំចូលទិន្នន័យសិស្សពីឯកសារ SLP)">
+                  <i class="ri-file-transfer-line"></i> <span>ទម្រង់ SLP (បំពេញ &amp; នាំចេញ)</span>
                 </button>
                 <button id="btnOpenDeletedStudentsModal" class="btn btn-outline"
                   style="border-color: #fca5a5; color: #dc2626;"
@@ -749,6 +756,110 @@
 
         <!-- VIEW T: Teacher Management Panel (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
         <section class="view-panel" id="teacherManagementPanel" style="display: none;"></section>
+
+        <!-- VIEW U: Admin User Accounts & Permissions Panel (ការគ្រប់គ្រងគណនី និងកំណត់សិទ្ធិ SIS) -->
+        <section class="view-panel" id="userAccountsPanel" style="display: none;">
+          <div class="ua-workspace-card">
+            <div class="ua-workspace-header">
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.6rem;">
+                <h3
+                  style="margin:0; font-size:1.05rem; font-weight:700; color:#0f172a; display:flex; align-items:center; gap:0.45rem;">
+                  <i class="ri-shield-user-line" style="color:#4f46e5;"></i> គ្រប់គ្រងគណនី និងកំណត់សិទ្ធិអ្នកប្រើប្រាស់
+                  (SIS)
+                </h3>
+                <span id="uaTotalCountBadge" class="student-count-badge"
+                  style="background:#eef2ff; color:#4338ca; border:1px solid #c7d2fe;">0 គណនី</span>
+              </div>
+              <p style="margin:0; font-size:0.8rem; color:#64748b;">បង្កើតគណនីអ្នកគ្រប់គ្រង (Admin) ឬគ្រូបន្ទុកថ្នាក់
+                និងកំណត់សិទ្ធិថ្នាក់រៀនដែលអាចប្រើប្រាស់បានក្នុងប្រព័ន្ធ</p>
+            </div>
+            <div class="ua-workspace-body">
+              <!-- Left: Add / Edit Account Form -->
+              <form id="userAccountForm" class="ua-form-panel">
+                <input type="hidden" id="uaEditId" value="">
+                <h4 id="uaFormTitle" class="ua-form-title"><i class="ri-user-add-line"></i> បង្កើតគណនីអ្នកប្រើប្រាស់ថ្មី
+                </h4>
+
+                <div class="ua-field">
+                  <label for="uaRoleSelect">តួនាទី និងកម្រិតសិទ្ធិ (Role)</label>
+                  <select id="uaRoleSelect" class="form-input">
+                    <option value="homeroom_teacher" selected>គ្រូបន្ទុកថ្នាក់ (ប្រើបានតែថ្នាក់របស់គាត់)</option>
+                    <option value="admin">អ្នកគ្រប់គ្រងប្រព័ន្ធ - Admin (សិទ្ធិពេញលេញ)</option>
+                  </select>
+                </div>
+
+                <!-- Homeroom Scope Block (Teacher Link + Class Selection) -->
+                <div id="uaHomeroomScopeBlock" class="ua-homeroom-scope">
+                  <div class="ua-field">
+                    <label for="uaTeacherSelect">ភ្ជាប់ឈ្មោះគ្រូពីបញ្ជីគ្រូ (ទាញថ្នាក់បន្ទុកស្វ័យប្រវត្តិ)</label>
+                    <select id="uaTeacherSelect" class="form-input">
+                      <option value="">-- មិនភ្ជាប់ / វាយឈ្មោះដោយដៃ --</option>
+                    </select>
+                  </div>
+                  <div class="ua-field">
+                    <label>ជ្រើសរើសថ្នាក់ដែលអនុញ្ញាតឲ្យប្រើប្រាស់ (ឧ. 7A) <span style="color:#dc2626;">*</span></label>
+                    <div id="uaAssignedClassesGrid" class="ua-classes-grid"></div>
+                    <div class="ua-hint">គ្រូបន្ទុកថ្នាក់អាចប្រើបានតែ៖ ព័ត៌មានសិស្ស, បញ្ចូលពិន្ទុ,
+                      របាយការណ៍គ្រូបន្ទុកថ្នាក់
+                      និងរបាយការណ៍សិស្ស/សិក្សា ក្នុងថ្នាក់ដែលបានជ្រើសប៉ុណ្ណោះ។</div>
+                  </div>
+                </div>
+
+                <div class="ua-field">
+                  <label for="uaDisplayNameInput">ឈ្មោះបង្ហាញ (ឧ. គ្រូ សុក្រ) <span
+                      style="color:#dc2626;">*</span></label>
+                  <input type="text" id="uaDisplayNameInput" class="form-input" placeholder="ឧ. គ្រូ សុក្រ" required>
+                </div>
+
+                <div class="ua-field-row">
+                  <div class="ua-field">
+                    <label for="uaUsernameInput">Username (សម្រាប់ Login) <span style="color:#dc2626;">*</span></label>
+                    <input type="text" id="uaUsernameInput" class="form-input" placeholder="ឧ. sok ឬ sok_7a" required
+                      autocomplete="off">
+                  </div>
+                  <div class="ua-field">
+                    <label for="uaPasswordInput">ពាក្យសម្ងាត់ (Password)</label>
+                    <input type="password" id="uaPasswordInput" class="form-input" placeholder="យ៉ាងតិច ៤ តួអក្សរ"
+                      autocomplete="new-password">
+                  </div>
+                </div>
+
+                <label class="ua-active-toggle">
+                  <input type="checkbox" id="uaIsActiveChk" checked>
+                  <span>បើកដំណើរការគណនីនេះ (អាច Login ចូលប្រព័ន្ធបាន)</span>
+                </label>
+
+                <div class="ua-form-actions">
+                  <button type="button" id="btnUaResetForm" class="btn btn-outline btn-sm">សម្អាត / បង្កើតថ្មី</button>
+                  <button type="submit" id="btnUaSaveAccount" class="btn btn-primary btn-sm">
+                    <i class="ri-save-line"></i> រក្សាទុកគណនី
+                  </button>
+                </div>
+              </form>
+
+              <!-- Right: Existing User Accounts List -->
+              <div class="ua-list-panel">
+                <div class="ua-list-header">
+                  <i class="ri-group-line"></i> បញ្ជីគណនីអ្នកប្រើប្រាស់ក្នុងប្រព័ន្ធ
+                </div>
+                <div class="ua-table-wrap">
+                  <table class="ua-table">
+                    <thead>
+                      <tr>
+                        <th>អ្នកប្រើប្រាស់</th>
+                        <th>តួនាទី</th>
+                        <th>សិទ្ធិ / ថ្នាក់</th>
+                        <th>ស្ថានភាព</th>
+                        <th style="text-align:right;">សកម្មភាព</th>
+                      </tr>
+                    </thead>
+                    <tbody id="userAccountsTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
 
         <!-- VIEW 1: Student Information Table -->
         <section class="view-panel" id="studentInfoPanel">
@@ -3633,6 +3744,21 @@
       </form>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('sms_current_user_session_v1');
+        var sess = raw ? JSON.parse(raw) : null;
+        if (!sess || !sess.username) {
+          var ov = document.getElementById('smsLoginOverlay');
+          if (ov) ov.classList.add('open');
+        }
+      } catch (_) {
+        var ov = document.getElementById('smsLoginOverlay');
+        if (ov) ov.classList.add('open');
+      }
+    })();
+  </script>
 
   <!-- MODAL: Subject Configuration & Coefficients -->
   <div class="modal-backdrop" id="subjectModal">
@@ -5347,6 +5473,251 @@
     </div>
   </div>
 
+  <!-- MODAL: SLP Template Auto-Fill & Export / Import (នាំចូលទម្រង់ SLP បំពេញទិន្នន័យរួច និងនាំចេញមកវិញ) -->
+  <div class="modal-backdrop" id="slpManagerModal">
+    <div class="modal-dialog modal-xl" style="max-width: 1120px;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #0369a1, #0284c7); color: #ffffff;">
+        <h3 style="color: #ffffff; display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+          <i class="ri-file-transfer-line"></i> គ្រប់គ្រងទម្រង់ SLP (បំពេញទិន្នន័យ &amp; នាំចេញមកវិញ / នាំចូលប្រព័ន្ធ)
+        </h3>
+        <button class="btn-close" id="btnCloseSlpManagerModal" style="color: #ffffff;">&times;</button>
+      </div>
+      <div class="modal-body" style="max-height: 84vh; overflow-y: auto;">
+        <!-- Mode Tabs -->
+        <div id="slpModeTabs"
+          style="display: flex; gap: 0.5rem; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.65rem; margin-bottom: 1rem; flex-wrap: wrap;">
+          <button type="button" class="btn btn-primary btn-sm slp-mode-tab active" data-slp-tab="fill_export"
+            style="font-weight: 700;">
+            <i class="ri-magic-line"></i> ១. នាំចូលទម្រង់ SLP → បំពេញទិន្នន័យ → នាំចេញមកវិញ
+          </button>
+          <button type="button" class="btn btn-outline btn-sm slp-mode-tab" data-slp-tab="import_sms"
+            style="font-weight: 700;">
+            <i class="ri-database-2-line"></i> ២. នាំចូលទិន្នន័យសិស្សពីឯកសារ SLP ចូលប្រព័ន្ធ SMS
+          </button>
+        </div>
+
+        <!-- TAB 1: Import Blank SLP Template -> Fill Data -> Export Back -->
+        <div id="slpTabFillExport" class="slp-tab-pane">
+          <div class="import-help-box" style="background: #f0f9ff; border-color: #bae6fd; margin-bottom: 1rem;">
+            <i class="ri-information-line" style="color: #0284c7;"></i>
+            <div>
+              <strong>របៀបប្រើប្រាស់៖</strong> នាំចូលឯកសារទម្រង់ <strong>SLP (.xlsx)</strong> ដែលទាញយកពីប្រព័ន្ធ SLP
+              (មានសន្លឹក <code>ទិន្នន័យ</code>, <code>សេចក្តីណែនាំ</code>, <code>បញ្ជីជម្រើស</code> ៩៥ ជួរឈរ)
+              រួចប្រព័ន្ធនឹងបំពេញព័ត៌មានសិស្សដោយស្វ័យប្រវត្តិចាប់ពីជួរទី ៤ ដោយរក្សាទម្រង់ដើម សន្លឹកណែនាំ និងបញ្ជីជម្រើសទាំងស្រុង
+              ហើយនាំចេញជាឯកសារ <strong>.xlsx</strong> មកវិញ។ <em>(ឬអាចនាំចេញដោយប្រើទម្រង់ស្តង់ដារក្នុងប្រព័ន្ធផ្ទាល់ក៏បាន)</em>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+            <!-- Left: SLP Template Upload -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; gap: 0.5rem; flex-wrap: wrap;">
+                <label style="font-weight: 700; color: #0f172a; margin: 0;">
+                  <i class="ri-file-excel-2-line" style="color: #15803d;"></i> ជំហានទី ១៖ នាំចូលឯកសារទម្រង់ SLP (.xlsx)
+                </label>
+                <button type="button" class="btn btn-outline btn-sm" id="btnSlpClearTemplate"
+                  style="padding: 0.2rem 0.55rem; font-size: 0.76rem; display: none;">
+                  <i class="ri-close-circle-line"></i> លុបឯកសារ (ប្រើទម្រង់ស្តង់ដារ)
+                </button>
+              </div>
+              <div class="file-dropzone" id="slpTemplateDropzone" style="padding: 1rem; min-height: 112px;">
+                <input type="file" id="slpTemplateFileInput" accept=".xlsx" style="display: none;">
+                <i class="ri-upload-cloud-2-line dropzone-icon" style="font-size: 1.8rem;"></i>
+                <div class="dropzone-text" style="font-size: 0.88rem;">
+                  <span style="font-weight: 700; color: #0284c7;">ចុចជ្រើសរើសឯកសារទម្រង់ SLP (.xlsx)</span>
+                  ឬអូសទម្លាក់ចូលទីនេះ
+                </div>
+                <small class="dropzone-hint">រក្សាសន្លឹក «ទិន្នន័យ», «សេចក្តីណែនាំ», «បញ្ជីជម្រើស» និង Validation ដើម</small>
+              </div>
+              <div id="slpTemplateStatus" style="margin-top: 0.55rem; font-size: 0.82rem; color: #475569;">
+                <span style="color: #0369a1;"><i class="ri-sparkling-line"></i> កំពុងប្រើទម្រង់គំរូ SLP ស្តង់ដារ ៩៥ ជួរឈរ (អាចនាំចូលឯកសារ .xlsx របស់សាលាផ្ទាល់បាន)</span>
+              </div>
+            </div>
+
+            <!-- Right: Scope & Mapping Options -->
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.9rem; display: flex; flex-direction: column; gap: 0.65rem;">
+              <label style="font-weight: 700; color: #0f172a; margin: 0;">
+                <i class="ri-settings-3-line" style="color: #0284c7;"></i> ជំហានទី ២៖ កំណត់វិសាលភាព &amp; ជម្រើសបំពេញ
+              </label>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+                <div class="form-group" style="margin: 0;">
+                  <label for="slpExportScope" style="font-size: 0.8rem; font-weight: 600;">វិសាលភាពសិស្ស</label>
+                  <select id="slpExportScope" class="form-select" style="padding: 0.45rem; font-size: 0.84rem;">
+                    <option value="current">ថ្នាក់បច្ចុប្បន្នដែលកំពុងជ្រើស</option>
+                    <option value="all">សិស្សទាំងអស់ក្នុងប្រព័ន្ធ (All)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                  <label for="slpStudentFilterMode" style="font-size: 0.8rem; font-weight: 600;">ការច្រោះស្ថានភាពសិស្ស</label>
+                  <select id="slpStudentFilterMode" class="form-select" style="padding: 0.45rem; font-size: 0.84rem;">
+                    <option value="active_only" selected>តែសិស្សរៀនជាក់ស្ដែង (Active)</option>
+                    <option value="all_raw">ទាំងអស់ (រួមទាំងសិស្សផ្ញើ/ឈប់/ផ្ទេរ)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem;">
+                <div class="form-group" style="margin: 0;">
+                  <label for="slpStudentIdSource" style="font-size: 0.8rem; font-weight: 600;">អត្តលេខ (Student ID*)</label>
+                  <select id="slpStudentIdSource" class="form-select" style="padding: 0.45rem; font-size: 0.84rem;">
+                    <option value="id">ប្រើអត្តលេខ SMS (id)</option>
+                    <option value="geip_then_id">GEIP-ID ជាមុន (បើគ្មានយក id)</option>
+                    <option value="id_then_geip">id ជាមុន (បើគ្មានយក GEIP-ID)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                  <label for="slpDefaultNationality" style="font-size: 0.8rem; font-weight: 600;">សញ្ជាតិលំនាំដើម</label>
+                  <select id="slpDefaultNationality" class="form-select" style="padding: 0.45rem; font-size: 0.84rem;">
+                    <option value="ខ្មែរ" selected>ខ្មែរ</option>
+                    <option value="វៀតណាម">វៀតណាម</option>
+                    <option value="ថៃ">ថៃ</option>
+                    <option value="ឡាវ">ឡាវ</option>
+                    <option value="ចិន">ចិន</option>
+                    <option value="ផ្សេងៗ">ផ្សេងៗ</option>
+                    <option value="">ទុកទទេ (បើគ្មាន)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                  <label for="slpDefaultStatus" style="font-size: 0.8rem; font-weight: 600;">ស្ថានភាពលំនាំដើម</label>
+                  <select id="slpDefaultStatus" class="form-select" style="padding: 0.45rem; font-size: 0.84rem;">
+                    <option value="រៀនជាក់ស្ដែង (Active)" selected>រៀនជាក់ស្ដែង (Active)</option>
+                    <option value="">ទុកទទេ (បើគ្មាន)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style="display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.8rem; padding-top: 0.15rem;">
+                <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer;">
+                  <input type="checkbox" id="slpKeepExampleRows" checked>
+                  <span>រក្សាជួរឧទាហរណ៍ទី ២–៣ (សរសេរចាប់ពីជួរទី ៤)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer;">
+                  <input type="checkbox" id="slpClearExistingRows" checked>
+                  <span>សម្អាតជួរចាស់ចាប់ពីជួរទី ៤ មុនបំពេញ</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Preview Summary + Table -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div style="font-size: 0.9rem; font-weight: 700; color: #0f172a;">
+              <i class="ri-eye-line" style="color: #0284c7;"></i> ជំហានទី ៣៖ ពិនិត្យទិន្នន័យត្រៀមបំពេញចូលទម្រង់ SLP
+              <span id="slpFillSummaryBadge" style="font-size: 0.82rem; font-weight: 600; color: #0369a1; margin-left: 0.4rem;"></span>
+            </div>
+            <div id="slpValidationAlert" style="font-size: 0.8rem;"></div>
+          </div>
+
+          <div class="data-table-container" style="max-height: 290px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+            <table class="modern-table" style="font-size: 0.81rem; min-width: 960px;">
+              <thead>
+                <tr>
+                  <th style="width: 55px; text-align: center;">ជួរទី</th>
+                  <th>អត្តលេខ*</th>
+                  <th>នាមត្រកូល*</th>
+                  <th>នាមខ្លួន*</th>
+                  <th>ឈ្មោះអង់គ្លេស</th>
+                  <th style="text-align: center;">ភេទ*</th>
+                  <th>ថ្ងៃកំណើត</th>
+                  <th>ថ្នាក់ទី*</th>
+                  <th style="text-align: center;">ថ្នាក់*</th>
+                  <th>គន្លងសិក្សា</th>
+                  <th>ស្ថានភាព</th>
+                  <th>ឪពុក / ម្តាយ</th>
+                  <th style="text-align: center;">ផ្ទៀងផ្ទាត់</th>
+                </tr>
+              </thead>
+              <tbody id="slpFillPreviewBody"></tbody>
+            </table>
+          </div>
+
+          <div class="modal-footer" style="margin-top: 1.15rem; display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline" id="btnCancelSlpModal">បោះបង់</button>
+            <button type="button" class="btn btn-outline" id="btnSlpDownloadBlankStd"
+              title="ទាញយកទម្រង់គំរូ SLP ទទេ (៩៥ ជួរឈរ + សេចក្តីណែនាំ + បញ្ជីជម្រើស)">
+              <i class="ri-file-download-line"></i> ទាញយកទម្រង់គំរូ SLP ទទេ
+            </button>
+            <button type="button" class="btn btn-success" id="btnSlpFillAndExport"
+              style="background: linear-gradient(135deg, #15803d, #16a34a); color: #ffffff; border: none; font-weight: 700;">
+              <i class="ri-file-excel-2-line"></i> បំពេញទិន្នន័យ និងនាំចេញ SLP (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Import Filled SLP Excel -> SMS -->
+        <div id="slpTabImportSms" class="slp-tab-pane" style="display: none;">
+          <div class="import-help-box" style="background: #ecfdf5; border-color: #a7f3d0; margin-bottom: 1rem;">
+            <i class="ri-upload-2-line" style="color: #047857;"></i>
+            <div>
+              <strong>នាំចូលទិន្នន័យសិស្សពីឯកសារ SLP (.xlsx)៖</strong> ប្រព័ន្ធនឹងអានសន្លឹក <code>ទិន្នន័យ</code>
+              ចាប់ពីជួរទី ២ ឬជួរទី ៤ (រំលងជួរឧទាហរណ៍ទី ២–៣ ដោយស្វ័យប្រវត្តិ) ហើយបញ្ចូលទិន្នន័យ ឬប្តូរអត្តលេខ (Update ID) ទៅក្នុងប្រព័ន្ធ SMS។
+            </div>
+          </div>
+
+          <div class="file-dropzone" id="slpImportDropzone" style="padding: 1.15rem;">
+            <input type="file" id="slpImportFileInput" accept=".xlsx, .xls" style="display: none;">
+            <i class="ri-file-upload-line dropzone-icon"></i>
+            <div class="dropzone-text">
+              <span style="font-weight: 700; color: #047857;">ចុចជ្រើសរើសឯកសារ SLP ដែលមានទិន្នន័យ (.xlsx)</span>
+              ឬអូសទម្លាក់ចូលទីនេះ
+            </div>
+            <small class="dropzone-hint">គាំទ្រឯកសារ SLP ៩៥ ជួរឈរ (ទាំងឯកសារចាប់ពីជួរទី ២ និងជួរទី ៤)</small>
+          </div>
+
+          <div id="slpImportStatus" style="margin-top: 0.65rem; font-size: 0.84rem;"></div>
+
+          <div style="display: flex; gap: 1.5rem; margin-top: 0.75rem; flex-wrap: wrap; font-size: 0.85rem;">
+            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-weight: 600; color: #1e40af;">
+              <input type="radio" name="slpImportModeRadio" value="update" checked>
+              <span>ធ្វើបច្ចុប្បន្នភាពលើសិស្សមានស្រាប់ + បន្ថែមសិស្សថ្មី (Update / Merge)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-weight: 600; color: #b45309;">
+              <input type="radio" name="slpImportModeRadio" value="update_id">
+              <span>ប្តូរអត្តលេខ (Update ID) តាម ឈ្មោះ + ភេទ + ថ្នាក់ (រក្សាពិន្ទុដើម)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer;">
+              <input type="radio" name="slpImportModeRadio" value="append">
+              <span>បន្ថែមសិស្សថ្មី (Append)</span>
+            </label>
+          </div>
+
+          <div id="slpImportPreviewContainer" style="display: none; margin-top: 0.9rem;">
+            <div style="font-size: 0.88rem; font-weight: 700; color: #065f46; margin-bottom: 0.45rem;">
+              <i class="ri-eye-line"></i> សិស្សដែលរកឃើញក្នុងឯកសារ SLP៖
+              <span id="slpImportCountBadge"></span>
+            </div>
+            <div class="data-table-container" style="max-height: 250px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+              <table class="modern-table" style="font-size: 0.81rem;">
+                <thead>
+                  <tr>
+                    <th style="width: 45px; text-align: center;">ល.រ</th>
+                    <th>អត្តលេខ</th>
+                    <th>គោត្តនាម និងនាម</th>
+                    <th>ឈ្មោះអង់គ្លេស</th>
+                    <th style="text-align: center;">ភេទ</th>
+                    <th>ថ្ងៃកំណើត</th>
+                    <th style="text-align: center;">ថ្នាក់</th>
+                    <th>គន្លង</th>
+                    <th style="text-align: center;">ស្ថានភាពបញ្ចូល</th>
+                  </tr>
+                </thead>
+                <tbody id="slpImportPreviewBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="modal-footer" style="margin-top: 1.15rem; display: flex; justify-content: flex-end; gap: 0.75rem;">
+            <button type="button" class="btn btn-outline" id="btnCancelSlpImportModal">បោះបង់</button>
+            <button type="button" class="btn btn-primary" id="btnConfirmSlpImportToSms" disabled>
+              <i class="ri-check-line"></i> នាំចូលទៅក្នុងប្រព័ន្ធ SMS
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Auto Class Placement / Reassignment (បែងចែកថ្នាក់ស្វ័យប្រវត្តិ ២ដងក្នុងមួយឆ្នាំ) -->
   <div class="modal-backdrop" id="autoClassAssignModal">
     <div class="modal-dialog modal-xl" style="max-width: 1080px;">
@@ -6223,12 +6594,6 @@
         <p>សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងពាក្យសម្ងាត់ដែល Admin បានផ្តល់ជូន</p>
       </div>
 
-      <div id="smsLoginDefaultHint" class="sms-login-hint" style="display: none;">
-        <i class="ri-information-line"></i>
-        <span>គណនី Admin ដំបូង៖ Username <strong>admin</strong> / Password <strong>admin123</strong>
-          (សូមប្តូរពាក្យសម្ងាត់ក្រោយចូលប្រព័ន្ធ)</span>
-      </div>
-
       <div id="smsLoginError" class="sms-login-error" style="display: none;"></div>
 
       <form id="smsLoginForm" class="sms-login-form" autocomplete="on">
@@ -6254,115 +6619,30 @@
       </form>
     </div>
   </div>
-
-  <!-- Admin User Accounts & Permissions Modal (SIS Role Management) -->
-  <div class="modal-overlay" id="userAccountsModal">
-    <div class="modal-card ua-modal-card">
-      <div class="modal-header">
-        <div style="display:flex; align-items:center; gap:0.6rem;">
-          <h3 style="margin:0; display:flex; align-items:center; gap:0.45rem;">
-            <i class="ri-shield-user-line" style="color:#4f46e5;"></i> គ្រប់គ្រងគណនី និងកំណត់សិទ្ធិអ្នកប្រើប្រាស់ (SIS)
-          </h3>
-          <span id="uaTotalCountBadge" class="student-count-badge" style="background:#eef2ff; color:#4338ca;">0
-            គណនី</span>
-        </div>
-        <button type="button" class="btn-icon" id="btnCloseUserAccountsModal" title="បិទ">
-          <i class="ri-close-line"></i>
-        </button>
-      </div>
-      <div class="modal-body ua-modal-body">
-        <!-- Left: Add / Edit Account Form -->
-        <form id="userAccountForm" class="ua-form-panel">
-          <input type="hidden" id="uaEditId" value="">
-          <h4 id="uaFormTitle" class="ua-form-title"><i class="ri-user-add-line"></i> បង្កើតគណនីអ្នកប្រើប្រាស់ថ្មី</h4>
-
-          <div class="ua-field">
-            <label for="uaRoleSelect">តួនាទី និងកម្រិតសិទ្ធិ (Role)</label>
-            <select id="uaRoleSelect" class="form-input">
-              <option value="homeroom_teacher" selected>គ្រូបន្ទុកថ្នាក់ (ប្រើបានតែថ្នាក់របស់គាត់)</option>
-              <option value="admin">អ្នកគ្រប់គ្រងប្រព័ន្ធ - Admin (សិទ្ធិពេញលេញ)</option>
-            </select>
-          </div>
-
-          <!-- Homeroom Scope Block (Teacher Link + Class Selection) -->
-          <div id="uaHomeroomScopeBlock" class="ua-homeroom-scope">
-            <div class="ua-field">
-              <label for="uaTeacherSelect">ភ្ជាប់ឈ្មោះគ្រូពីបញ្ជីគ្រូ (ទាញថ្នាក់បន្ទុកស្វ័យប្រវត្តិ)</label>
-              <select id="uaTeacherSelect" class="form-input">
-                <option value="">-- មិនភ្ជាប់ / វាយឈ្មោះដោយដៃ --</option>
-              </select>
-            </div>
-            <div class="ua-field">
-              <label>ជ្រើសរើសថ្នាក់ដែលអនុញ្ញាតឲ្យប្រើប្រាស់ (ឧ. 7A) <span style="color:#dc2626;">*</span></label>
-              <div id="uaAssignedClassesGrid" class="ua-classes-grid"></div>
-              <div class="ua-hint">គ្រូបន្ទុកថ្នាក់អាចប្រើបានតែ៖ ព័ត៌មានសិស្ស, បញ្ចូលពិន្ទុ, របាយការណ៍គ្រូបន្ទុកថ្នាក់
-                និងរបាយការណ៍សិស្ស/សិក្សា ក្នុងថ្នាក់ដែលបានជ្រើសប៉ុណ្ណោះ។</div>
-            </div>
-          </div>
-
-          <div class="ua-field">
-            <label for="uaDisplayNameInput">ឈ្មោះបង្ហាញ (ឧ. គ្រូ សុក្រ) <span style="color:#dc2626;">*</span></label>
-            <input type="text" id="uaDisplayNameInput" class="form-input" placeholder="ឧ. គ្រូ សុក្រ" required>
-          </div>
-
-          <div class="ua-field-row">
-            <div class="ua-field">
-              <label for="uaUsernameInput">Username (សម្រាប់ Login) <span style="color:#dc2626;">*</span></label>
-              <input type="text" id="uaUsernameInput" class="form-input" placeholder="ឧ. sok ឬ sok_7a" required
-                autocomplete="off">
-            </div>
-            <div class="ua-field">
-              <label for="uaPasswordInput">ពាក្យសម្ងាត់ (Password)</label>
-              <input type="password" id="uaPasswordInput" class="form-input" placeholder="យ៉ាងតិច ៤ តួអក្សរ"
-                autocomplete="new-password">
-            </div>
-          </div>
-
-          <label class="ua-active-toggle">
-            <input type="checkbox" id="uaIsActiveChk" checked>
-            <span>បើកដំណើរការគណនីនេះ (អាច Login ចូលប្រព័ន្ធបាន)</span>
-          </label>
-
-          <div class="ua-form-actions">
-            <button type="button" id="btnUaResetForm" class="btn btn-outline btn-sm">សម្អាត / បង្កើតថ្មី</button>
-            <button type="submit" id="btnUaSaveAccount" class="btn btn-primary btn-sm">
-              <i class="ri-save-line"></i> រក្សាទុកគណនី
-            </button>
-          </div>
-        </form>
-
-        <!-- Right: Existing User Accounts List -->
-        <div class="ua-list-panel">
-          <div class="ua-list-header">
-            <i class="ri-group-line"></i> បញ្ជីគណនីអ្នកប្រើប្រាស់ក្នុងប្រព័ន្ធ
-          </div>
-          <div class="ua-table-wrap">
-            <table class="ua-table">
-              <thead>
-                <tr>
-                  <th>អ្នកប្រើប្រាស់</th>
-                  <th>តួនាទី</th>
-                  <th>សិទ្ធិ / ថ្នាក់</th>
-                  <th>ស្ថានភាព</th>
-                  <th style="text-align:right;">សកម្មភាព</th>
-                </tr>
-              </thead>
-              <tbody id="userAccountsTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('sms_current_user_session_v1');
+        var sess = raw ? JSON.parse(raw) : null;
+        if (!sess || !sess.username) {
+          var ov = document.getElementById('smsLoginOverlay');
+          if (ov) ov.classList.add('open');
+        }
+      } catch (_) {
+        var ov = document.getElementById('smsLoginOverlay');
+        if (ov) ov.classList.add('open');
+      }
+    })();
+  </script>
 
   <!-- Change Own Password Modal -->
-  <div class="modal-overlay" id="changePasswordModal">
-    <div class="modal-card" style="max-width: 430px;">
+  <div class="modal-backdrop" id="changePasswordModal">
+    <div class="modal-dialog" style="max-width: 430px;">
       <div class="modal-header">
         <h3 style="margin:0; display:flex; align-items:center; gap:0.45rem;">
           <i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន
         </h3>
-        <button type="button" class="btn-icon" id="btnCloseChangePasswordModal" title="បិទ">
+        <button type="button" class="btn-close" id="btnCloseChangePasswordModal" title="បិទ">
           <i class="ri-close-line"></i>
         </button>
       </div>
@@ -6387,6 +6667,21 @@
       </form>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('sms_current_user_session_v1');
+        var sess = raw ? JSON.parse(raw) : null;
+        if (!sess || !sess.username) {
+          var ov = document.getElementById('smsLoginOverlay');
+          if (ov) ov.classList.add('open');
+        }
+      } catch (_) {
+        var ov = document.getElementById('smsLoginOverlay');
+        if (ov) ov.classList.add('open');
+      }
+    })();
+  </script>
 
   <!-- Notification Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
@@ -6398,18 +6693,21 @@
   <script src="js/embedded_assets.js?v=20261114_1"></script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261210_6"></script>
+  <script src="js/app.js?v=20261212_7"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
 
-  <script src="js/teacher_plan_report.js?v=20261210_6"></script>
+  <script src="js/teacher_plan_report.js?v=20261212_6"></script>
 
   <!-- MoEYS S5 & S6 Reports Module (របាយការណ៍ S5, S6 នាបវេសនកាល) -->
   <script src="js/s5_s6_reports.js?v=20261207_1"></script>
 
+  <!-- SLP Template Auto-Fill & Export / Import Module -->
+  <script src="js/slp_manager.js?v=20261214_4"></script>
+
   <!-- SIS Authentication & Role-Based Access Control Module -->
-  <script src="js/auth_rbac.js?v=20261210_1"></script>
+  <script src="js/auth_rbac.js?v=20261212_6"></script>
 </body>
 
 </html>
