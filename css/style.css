@@ -7016,59 +7016,271 @@ body.sms-auth-locked .app-layout {
   inset: 0;
   z-index: 99990;
   display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: radial-gradient(circle at top left, #312e81, #0f172a);
-  backdrop-filter: blur(8px);
+  padding: 0;
+  background: #f3f5f8;
+  overflow-y: auto;
 }
 
 .sms-login-overlay.open {
+  display: block;
+}
+
+.sms-login-split {
   display: flex;
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Left Blue Hero Panel */
+.sms-login-hero {
+  position: relative;
+  flex: 1 1 68%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px 56px 28px;
+  color: #ffffff;
+  background-color: #267cb8;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 20% 20%, rgba(125, 211, 252, 0.22), transparent 55%),
+    linear-gradient(135deg, #2d87c5 0%, #2477b3 52%, #1d649a 100%);
+  background-size: 46px 46px, 46px 46px, 100% 100%, 100% 100%;
+  overflow: hidden;
+}
+
+.sms-login-hero-inner {
+  max-width: 780px;
+  margin-top: auto;
+  margin-bottom: auto;
+  padding: 12px 0 24px;
+}
+
+.sms-login-emblem-box {
+  width: 96px;
+  height: 96px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 12px 28px rgba(12, 45, 72, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  margin-bottom: 24px;
+  backdrop-filter: blur(6px);
+}
+
+.sms-login-emblem-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.2));
+}
+
+.sms-login-gateway-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  color: rgba(255, 255, 255, 0.95);
+  margin-bottom: 16px;
+}
+
+.sms-login-gateway-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e0f2fe;
+  box-shadow: 0 0 8px rgba(224, 242, 254, 0.9);
+}
+
+.sms-login-ministry {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  margin-bottom: 8px;
+}
+
+.sms-login-hero-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.8rem, 3vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.3;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.sms-login-hero-subtitle {
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: rgba(224, 242, 254, 0.85);
+  margin-bottom: 20px;
+}
+
+.sms-login-accent-bars {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 30px;
+}
+
+.sms-login-accent-bars span {
+  display: inline-block;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.sms-login-accent-bars .bar-white {
+  width: 30px;
+  background: #ffffff;
+}
+
+.sms-login-accent-bars .bar-red {
+  width: 14px;
+  background: #ef4444;
+}
+
+.sms-login-accent-bars .bar-yellow {
+  width: 8px;
+  background: #facc15;
+}
+
+.sms-login-features {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sms-login-feature-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.sms-login-feature-card:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+
+.sms-login-feature-icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  color: #ffffff;
+}
+
+.sms-login-feature-text h3 {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.4;
+}
+
+.sms-login-feature-text p {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.55;
+  color: rgba(236, 248, 255, 0.84);
+}
+
+.sms-login-hero-footer {
+  font-size: 0.76rem;
+  color: rgba(224, 242, 254, 0.78);
+  padding-top: 12px;
+}
+
+/* Right Login Form Panel */
+.sms-login-panel {
+  position: relative;
+  flex: 0 0 32%;
+  min-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 36px 28px 24px;
+  background: #f3f5f8;
+  overflow: hidden;
+}
+
+.sms-login-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.sms-login-watermark img {
+  width: 520px;
+  max-width: 125%;
+  height: auto;
+  opacity: 0.055;
+  filter: grayscale(100%);
+  user-select: none;
 }
 
 .sms-login-card {
+  position: relative;
+  z-index: 1;
   width: 100%;
-  max-width: 420px;
+  max-width: 390px;
+  margin-top: auto;
+  margin-bottom: auto;
   background: #ffffff;
   border-radius: 18px;
-  padding: 28px 26px 24px;
-  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 34px 30px 30px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.09), 0 2px 8px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   color: #0f172a;
 }
 
 .sms-login-brand {
-  text-align: center;
-  margin-bottom: 18px;
+  text-align: left;
+  margin-bottom: 24px;
 }
 
-.sms-login-logo {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 10px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #4f46e5, #2563eb);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.8rem;
-  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.32);
+.sms-login-card-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #5b7a99;
+  text-transform: uppercase;
+  margin-bottom: 8px;
 }
 
 .sms-login-brand h2 {
-  margin: 0 0 6px;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.sms-login-brand p {
   margin: 0;
-  font-size: 0.82rem;
-  color: #64748b;
-  line-height: 1.45;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1.5;
 }
 
 .sms-login-hint {
@@ -7086,8 +7298,8 @@ body.sms-auth-locked .app-layout {
 }
 
 .sms-login-error {
-  padding: 9px 12px;
-  margin-bottom: 14px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
   border-radius: 10px;
   background: #fef2f2;
   border: 1px solid #fecaca;
@@ -7099,42 +7311,52 @@ body.sms-auth-locked .app-layout {
 .sms-login-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .sms-login-field label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   font-size: 0.82rem;
   font-weight: 700;
   color: #334155;
-  margin-bottom: 5px;
+  margin-bottom: 7px;
+}
+
+.sms-login-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sms-login-input-icon {
+  position: absolute;
+  left: 13px;
+  font-size: 1.02rem;
+  color: #94a3b8;
+  pointer-events: none;
 }
 
 .sms-login-field input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid #cbd5e1;
+  padding: 11px 14px 11px 38px;
+  border: 1.5px solid #e2e8f0;
   border-radius: 10px;
   font-size: 0.92rem;
   font-family: inherit;
   color: #0f172a;
   background: #f8fafc;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+
+.sms-login-field input::placeholder {
+  color: #94a3b8;
 }
 
 .sms-login-field input:focus {
   outline: none;
-  border-color: #4f46e5;
+  border-color: #2b7fc1;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-}
-
-.sms-login-pw-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
+  box-shadow: 0 0 0 3px rgba(43, 127, 193, 0.14);
 }
 
 .sms-login-pw-wrap input {
@@ -7152,14 +7374,82 @@ body.sms-auth-locked .app-layout {
   font-size: 1.05rem;
 }
 
+.sms-login-pw-toggle:hover {
+  color: #2b7fc1;
+}
+
 .sms-login-submit {
   width: 100%;
   justify-content: center;
-  padding: 11px 14px;
-  font-size: 0.94rem;
+  padding: 12px 16px;
+  font-size: 0.95rem;
   font-weight: 700;
   border-radius: 10px;
-  margin-top: 2px;
+  margin-top: 4px;
+  border: none;
+  background: linear-gradient(135deg, #3288c9 0%, #2474b4 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(36, 116, 180, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.sms-login-submit:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px rgba(36, 116, 180, 0.36);
+}
+
+.sms-login-panel-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 18px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #64748b;
+  text-align: center;
+}
+
+.sms-login-footer-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sms-login-footer-dots i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.sms-login-footer-dots .dot-blue { background: #2563eb; }
+.sms-login-footer-dots .dot-red { background: #ef4444; }
+.sms-login-footer-dots .dot-yellow { background: #eab308; }
+
+@media (max-width: 980px) {
+  .sms-login-split {
+    flex-direction: column;
+  }
+
+  .sms-login-hero {
+    flex: none;
+    padding: 32px 24px 24px;
+  }
+
+  .sms-login-features {
+    grid-template-columns: 1fr;
+  }
+
+  .sms-login-panel {
+    flex: none;
+    min-width: 0;
+    width: 100%;
+    padding: 28px 18px 24px;
+  }
 }
 
 /* Header User Account Pill & Dropdown */

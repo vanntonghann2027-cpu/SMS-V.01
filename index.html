@@ -27,7 +27,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261212_5">
+  <link rel="stylesheet" href="css/style.css?v=20261215_1">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_3">
 </head>
@@ -6585,38 +6585,121 @@
     <!-- Master class sheet dynamically built for printing -->
   </div>
 
-  <!-- SIS Login Gate Overlay -->
+  <!-- SIS Login Gate Overlay (MoEYS SMIS Portal Split Design) -->
   <div id="smsLoginOverlay" class="sms-login-overlay" role="dialog" aria-modal="true" aria-labelledby="smsLoginTitle">
-    <div class="sms-login-card">
-      <div class="sms-login-brand">
-        <div class="sms-login-logo"><i class="ri-graduation-cap-fill"></i></div>
-        <h2 id="smsLoginTitle">ចូលប្រើប្រព័ន្ធគ្រប់គ្រងសិស្ស (SMS)</h2>
-        <p>សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ និងពាក្យសម្ងាត់ដែល Admin បានផ្តល់ជូន</p>
-      </div>
+    <div class="sms-login-split">
+      <!-- Left Hero Panel -->
+      <section class="sms-login-hero" aria-label="System Overview">
+        <div class="sms-login-hero-inner">
+          <div class="sms-login-emblem-box">
+            <img id="smsLoginEmblemImg" src="assets/moeys-emblem.png" alt="MoEYS Emblem">
+          </div>
 
-      <div id="smsLoginError" class="sms-login-error" style="display: none;"></div>
+          <div class="sms-login-gateway-pill">
+            <span class="sms-login-gateway-dot"></span>
+            <span>PORTAL GATEWAY</span>
+          </div>
 
-      <form id="smsLoginForm" class="sms-login-form" autocomplete="on">
-        <div class="sms-login-field">
-          <label for="smsLoginUsername"><i class="ri-user-line"></i> ឈ្មោះអ្នកប្រើប្រាស់ (Username)</label>
-          <input type="text" id="smsLoginUsername" name="username" placeholder="ឧ. admin ឬ sok" required
-            autocomplete="username">
-        </div>
-        <div class="sms-login-field">
-          <label for="smsLoginPassword"><i class="ri-lock-password-line"></i> ពាក្យសម្ងាត់ (Password)</label>
-          <div class="sms-login-pw-wrap">
-            <input type="password" id="smsLoginPassword" name="password" placeholder="បញ្ចូលពាក្យសម្ងាត់" required
-              autocomplete="current-password">
-            <button type="button" id="btnToggleLoginPassword" class="sms-login-pw-toggle"
-              title="បង្ហាញ / លាក់ពាក្យសម្ងាត់">
-              <i class="ri-eye-line"></i>
-            </button>
+          <div class="sms-login-ministry">ក្រសួងអប់រំ យុវជន និងកីឡា</div>
+          <h1 class="sms-login-hero-title">ប្រព័ន្ធគ្រប់គ្រងទិន្នន័យសាលារៀន</h1>
+          <div class="sms-login-hero-subtitle">SCHOOL MANAGEMENT INFORMATION SYSTEM</div>
+
+          <div class="sms-login-accent-bars" aria-hidden="true">
+            <span class="bar-white"></span>
+            <span class="bar-red"></span>
+            <span class="bar-yellow"></span>
+          </div>
+
+          <div class="sms-login-features">
+            <div class="sms-login-feature-card">
+              <div class="sms-login-feature-icon"><i class="ri-shield-check-line"></i></div>
+              <div class="sms-login-feature-text">
+                <h3>ទិន្នន័យពិតប្រាកដ</h3>
+                <p>ទិន្នន័យជាតិសម្រាប់ការពិនិត្យវឌ្ឍនភាពជាក់ស្ដែង</p>
+              </div>
+            </div>
+
+            <div class="sms-login-feature-card">
+              <div class="sms-login-feature-icon"><i class="ri-file-text-line"></i></div>
+              <div class="sms-login-feature-text">
+                <h3>របាយការណ៍លឿន</h3>
+                <p>បង្កើតរបាយការណ៍ប្រចាំត្រីមាសបានភ្លាមៗសម្រាប់គ្រូបន្ទុកថ្នាក់ និងប្រធានអង្គភាព</p>
+              </div>
+            </div>
+
+            <div class="sms-login-feature-card">
+              <div class="sms-login-feature-icon"><i class="ri-book-open-line"></i></div>
+              <div class="sms-login-feature-text">
+                <h3>ប្រវត្តិ និងដំណើរការសិក្សា</h3>
+                <p>តាមដានប្រវត្តិនៃការសិក្សា និងដំណើររៀនរបស់សិស្សម្នាក់ៗចាប់តាំងពីចូលរៀនរហូតដល់បញ្ចប់ការសិក្សា</p>
+              </div>
+            </div>
+
+            <div class="sms-login-feature-card">
+              <div class="sms-login-feature-icon"><i class="ri-arrow-left-right-line"></i></div>
+              <div class="sms-login-feature-text">
+                <h3>ការផ្ទេរការសិក្សា និងសត្យាប័នទូទាំងប្រទេស</h3>
+                <p>ប្រើប្រាស់គ្រប់សាលារៀនក្នុងប្រព័ន្ធតែមួយ និងអាចផ្ទេរការសិក្សារបស់សិស្សពីសាលាមួយទៅសាលាមួយបានយ៉ាងងាយស្រួល</p>
+              </div>
+            </div>
           </div>
         </div>
-        <button type="submit" class="btn btn-primary sms-login-submit">
-          <i class="ri-login-box-line"></i> ចូលប្រព័ន្ធ (Login)
-        </button>
-      </form>
+
+        <footer class="sms-login-hero-footer">
+          &copy; 2026 Ministry of Education, Youth and Sport - Kingdom of Cambodia
+        </footer>
+      </section>
+
+      <!-- Right Form Panel -->
+      <section class="sms-login-panel">
+        <div class="sms-login-watermark" aria-hidden="true">
+          <img id="smsLoginWatermarkImg" src="assets/moeys-emblem.png" alt="">
+        </div>
+
+        <div class="sms-login-card">
+          <div class="sms-login-brand">
+            <div class="sms-login-card-eyebrow">SCHOOL MANAGEMENT INFORMATION SYSTEM</div>
+            <h2 id="smsLoginTitle">សូមស្វាគមន៍មកកាន់ប្រព័ន្ធគ្រប់គ្រងទិន្នន័យសាលារៀន SMIS</h2>
+          </div>
+
+          <div id="smsLoginError" class="sms-login-error" style="display: none;"></div>
+
+          <form id="smsLoginForm" class="sms-login-form" autocomplete="on">
+            <div class="sms-login-field">
+              <label for="smsLoginUsername">ឈ្មោះអ្នកប្រើប្រាស់</label>
+              <div class="sms-login-input-wrap">
+                <i class="ri-user-line sms-login-input-icon" aria-hidden="true"></i>
+                <input type="text" id="smsLoginUsername" name="username" placeholder="email or username" required
+                  autocomplete="username">
+              </div>
+            </div>
+            <div class="sms-login-field">
+              <label for="smsLoginPassword">ពាក្យសម្ងាត់សុវត្ថិភាព</label>
+              <div class="sms-login-pw-wrap sms-login-input-wrap">
+                <i class="ri-lock-line sms-login-input-icon" aria-hidden="true"></i>
+                <input type="password" id="smsLoginPassword" name="password" placeholder="••••••••" required
+                  autocomplete="current-password">
+                <button type="button" id="btnToggleLoginPassword" class="sms-login-pw-toggle"
+                  title="បង្ហាញ / លាក់ពាក្យសម្ងាត់">
+                  <i class="ri-eye-line"></i>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary sms-login-submit">
+              ផ្ទៀងផ្ទាត់ និងចូលប្រើប្រាស់
+            </button>
+          </form>
+        </div>
+
+        <footer class="sms-login-panel-footer">
+          <span class="sms-login-footer-dots" aria-hidden="true">
+            <i class="dot-blue"></i>
+            <i class="dot-red"></i>
+            <i class="dot-yellow"></i>
+          </span>
+          <span>បង្កើតដោយក្រុមការងារ ICT វិទ្យាល័យ ២៨ មករា</span>
+        </footer>
+      </section>
     </div>
   </div>
   <script>
@@ -6691,9 +6774,20 @@
 
   <!-- Embedded Image Assets (kept separate for faster IDE performance) -->
   <script src="js/embedded_assets.js?v=20261114_1"></script>
+  <script>
+    (function () {
+      var emb = window.SMS_EMBEDDED_ASSETS && window.SMS_EMBEDDED_ASSETS.moeysEmblemPng;
+      if (emb) {
+        var img1 = document.getElementById('smsLoginEmblemImg');
+        var img2 = document.getElementById('smsLoginWatermarkImg');
+        if (img1) img1.src = emb;
+        if (img2) img2.src = emb;
+      }
+    })();
+  </script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261212_7"></script>
+  <script src="js/app.js?v=20261215_1"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
