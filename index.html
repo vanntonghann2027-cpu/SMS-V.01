@@ -27,7 +27,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261215_1">
+  <link rel="stylesheet" href="css/style.css?v=20261215_10">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_3">
 </head>
@@ -6588,78 +6588,24 @@
   <!-- SIS Login Gate Overlay (MoEYS SMIS Portal Split Design) -->
   <div id="smsLoginOverlay" class="sms-login-overlay" role="dialog" aria-modal="true" aria-labelledby="smsLoginTitle">
     <div class="sms-login-split">
-      <!-- Left Hero Panel -->
-      <section class="sms-login-hero" aria-label="System Overview">
-        <div class="sms-login-hero-inner">
-          <div class="sms-login-emblem-box">
-            <img id="smsLoginEmblemImg" src="assets/moeys-emblem.png" alt="MoEYS Emblem">
-          </div>
-
-          <div class="sms-login-gateway-pill">
-            <span class="sms-login-gateway-dot"></span>
-            <span>PORTAL GATEWAY</span>
-          </div>
-
-          <div class="sms-login-ministry">ក្រសួងអប់រំ យុវជន និងកីឡា</div>
-          <h1 class="sms-login-hero-title">ប្រព័ន្ធគ្រប់គ្រងទិន្នន័យសាលារៀន</h1>
-          <div class="sms-login-hero-subtitle">SCHOOL MANAGEMENT INFORMATION SYSTEM</div>
-
-          <div class="sms-login-accent-bars" aria-hidden="true">
-            <span class="bar-white"></span>
-            <span class="bar-red"></span>
-            <span class="bar-yellow"></span>
-          </div>
-
-          <div class="sms-login-features">
-            <div class="sms-login-feature-card">
-              <div class="sms-login-feature-icon"><i class="ri-shield-check-line"></i></div>
-              <div class="sms-login-feature-text">
-                <h3>ទិន្នន័យពិតប្រាកដ</h3>
-                <p>ទិន្នន័យជាតិសម្រាប់ការពិនិត្យវឌ្ឍនភាពជាក់ស្ដែង</p>
-              </div>
-            </div>
-
-            <div class="sms-login-feature-card">
-              <div class="sms-login-feature-icon"><i class="ri-file-text-line"></i></div>
-              <div class="sms-login-feature-text">
-                <h3>របាយការណ៍លឿន</h3>
-                <p>បង្កើតរបាយការណ៍ប្រចាំត្រីមាសបានភ្លាមៗសម្រាប់គ្រូបន្ទុកថ្នាក់ និងប្រធានអង្គភាព</p>
-              </div>
-            </div>
-
-            <div class="sms-login-feature-card">
-              <div class="sms-login-feature-icon"><i class="ri-book-open-line"></i></div>
-              <div class="sms-login-feature-text">
-                <h3>ប្រវត្តិ និងដំណើរការសិក្សា</h3>
-                <p>តាមដានប្រវត្តិនៃការសិក្សា និងដំណើររៀនរបស់សិស្សម្នាក់ៗចាប់តាំងពីចូលរៀនរហូតដល់បញ្ចប់ការសិក្សា</p>
-              </div>
-            </div>
-
-            <div class="sms-login-feature-card">
-              <div class="sms-login-feature-icon"><i class="ri-arrow-left-right-line"></i></div>
-              <div class="sms-login-feature-text">
-                <h3>ការផ្ទេរការសិក្សា និងសត្យាប័នទូទាំងប្រទេស</h3>
-                <p>ប្រើប្រាស់គ្រប់សាលារៀនក្នុងប្រព័ន្ធតែមួយ និងអាចផ្ទេរការសិក្សារបស់សិស្សពីសាលាមួយទៅសាលាមួយបានយ៉ាងងាយស្រួល</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
+      <!-- Left Hero Photo Panel (Clean, Bright 28 Makara High School & Students) -->
+      <section class="sms-login-hero" aria-label="28 Makara High School">
         <footer class="sms-login-hero-footer">
-          &copy; 2026 Ministry of Education, Youth and Sport - Kingdom of Cambodia
+          រៀបចំដោយក្រុមការងារ ICT វិទ្យាល័យ ២៨ មករា
         </footer>
       </section>
 
-      <!-- Right Form Panel -->
+      <!-- Right Floating Login Card Area -->
       <section class="sms-login-panel">
-        <div class="sms-login-watermark" aria-hidden="true">
-          <img id="smsLoginWatermarkImg" src="assets/moeys-emblem.png" alt="">
-        </div>
-
         <div class="sms-login-card">
+          <div class="sms-login-card-badge" aria-hidden="true">
+            <img src="css/school-logo-28makara.jpg" alt="28 Makara High School Logo" class="sms-login-school-logo-img">
+          </div>
+
           <div class="sms-login-brand">
             <div class="sms-login-card-eyebrow">SCHOOL MANAGEMENT INFORMATION SYSTEM</div>
-            <h2 id="smsLoginTitle">សូមស្វាគមន៍មកកាន់ប្រព័ន្ធគ្រប់គ្រងទិន្នន័យសាលារៀន SMIS</h2>
+            <h2 id="smsLoginTitle">សូមស្វាគមន៍មកកាន់ប្រព័ន្ធគ្រប់គ្រងទិន្នន័យសាលារៀន SMS</h2>
+            <div class="sms-login-card-school">វិទ្យាល័យ ២៨ មករា • 28MAKARA HIGH SCHOOL</div>
           </div>
 
           <div id="smsLoginError" class="sms-login-error" style="display: none;"></div>
@@ -6685,8 +6631,12 @@
                 </button>
               </div>
             </div>
+            <label class="sms-login-remember" for="smsLoginRememberMe">
+              <input type="checkbox" id="smsLoginRememberMe" checked>
+              <span>ចងចាំខ្ញុំ (Remember me)</span>
+            </label>
             <button type="submit" class="btn btn-primary sms-login-submit">
-              ផ្ទៀងផ្ទាត់ និងចូលប្រើប្រាស់
+              ផ្ទៀងផ្ទាត់ និងចូលប្រើប្រាស់ / Log In
             </button>
           </form>
         </div>
@@ -6779,7 +6729,7 @@
       var emb = window.SMS_EMBEDDED_ASSETS && window.SMS_EMBEDDED_ASSETS.moeysEmblemPng;
       if (emb) {
         var img1 = document.getElementById('smsLoginEmblemImg');
-        var img2 = document.getElementById('smsLoginWatermarkImg');
+        var img2 = document.getElementById('smsLoginCardEmblemImg');
         if (img1) img1.src = emb;
         if (img2) img2.src = emb;
       }
