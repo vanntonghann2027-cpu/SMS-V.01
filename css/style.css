@@ -7048,7 +7048,7 @@ body.sms-auth-locked .app-layout {
   background-color: #0b3375;
   background-image:
     linear-gradient(0deg, rgba(6, 24, 64, 0.42) 0%, rgba(6, 24, 64, 0.04) 18%, transparent 38%),
-    url('login-hero-bg.jpg?v=20261215_10');
+    url('login-hero-bg-students.jpg?v=20261216_01');
   background-size: 100% 100%, cover;
   background-position: center, 44% center;
   background-repeat: no-repeat;
@@ -7871,5 +7871,560 @@ body.sms-auth-locked .app-layout {
 @media (max-width: 960px) {
   .ua-workspace-body {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   TAB 4: Exam Room Summary & Shared-Room Planner (ចំនួនសិស្សតាមបន្ទប់)
+   ========================================================================== */
+.rs-round-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  padding: 0.6rem 0.85rem;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+}
+
+.rs-round-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rs-round-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.rs-round-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.rs-round-btn:hover {
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.rs-round-btn.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+.room-summary-quota-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.rs-quota-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.rs-quota-chip.ok {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.rs-quota-chip.warn {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.rs-quota-chip.over {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.rs-quota-chip.summary-total {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+  margin-left: auto;
+}
+
+.room-summary-preview-wrapper {
+  background: #f1f5f9;
+  padding: 1.25rem;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  overflow-x: auto;
+}
+
+.room-summary-sheet {
+  max-width: 920px;
+  margin: 0 auto;
+  background: #ffffff;
+  padding: 28px 32px 34px;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+  color: #111827;
+  font-family: 'Khmer OS Siemreap', 'Battambang', 'Noto Sans Khmer', sans-serif;
+}
+
+.room-summary-doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 10px;
+}
+
+.room-summary-header-left {
+  text-align: left;
+  padding-top: 4.5em;
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.7;
+  color: #111827;
+}
+
+.room-summary-header-right {
+  text-align: center;
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: #111827;
+}
+
+.room-summary-doc-title-block {
+  text-align: center;
+  margin: 8px 0 18px;
+}
+
+.rs-main-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.6;
+}
+
+.rs-sub-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-top: 2px;
+}
+
+.room-summary-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.room-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.95rem;
+}
+
+.room-summary-table th,
+.room-summary-table td {
+  border: 1.5px solid #111827;
+  text-align: center;
+  vertical-align: middle;
+  padding: 6px 4px;
+}
+
+.room-summary-table thead th {
+  background-color: #fce4d6;
+  color: #111827;
+  font-family: 'Khmer OS Muol Light', 'Khmer OS Siemreap', 'Battambang', sans-serif;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.room-summary-table tbody td {
+  height: 36px;
+  background: #ffffff;
+}
+
+.room-summary-table tbody tr:hover td {
+  background: #fffaf5;
+}
+
+.room-summary-table tfoot td {
+  background-color: #fef3c7;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #111827;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.rs-cell-room-input,
+.rs-cell-num-input,
+.rs-cell-note-input {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: center;
+  font-family: inherit;
+  font-size: 0.96rem;
+  color: #111827;
+  padding: 3px 2px;
+  border-radius: 4px;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.rs-cell-room-input {
+  font-weight: 800;
+}
+
+.rs-cell-note-input {
+  text-align: left;
+  padding-left: 6px;
+  font-size: 0.86rem;
+}
+
+.rs-cell-room-input:focus,
+.rs-cell-num-input:focus,
+.rs-cell-note-input:focus {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.rs-cell-num-input::-webkit-outer-spin-button,
+.rs-cell-num-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.rs-cell-total {
+  font-weight: 800;
+  font-size: 0.98rem;
+  color: #0f172a;
+}
+
+.rs-btn-del-row {
+  border: none;
+  background: transparent;
+  color: #ef4444;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rs-btn-del-row:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.room-summary-doc-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 22px;
+  padding-right: 24px;
+}
+
+.rs-footer-sign-box {
+  text-align: center;
+  font-size: 0.92rem;
+  line-height: 1.75;
+  min-width: 240px;
+}
+
+.rs-footer-sign-role {
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+@media print {
+  .rs-round-bar,
+  .room-summary-quota-bar,
+  .room-summary-controls-row,
+  .rs-col-action,
+  .no-print,
+  #examPrepPeriodBar {
+    display: none !important;
+  }
+
+  .room-summary-preview-wrapper {
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .room-summary-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    padding: 6mm 8mm !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .room-summary-table th,
+  .room-summary-table td {
+    border: 1px solid #000000 !important;
+    padding: 4px 3px !important;
+  }
+
+  .room-summary-table thead th {
+    background-color: #fce4d6 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .room-summary-table tfoot td {
+    background-color: #fef3c7 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .rs-cell-room-input,
+  .rs-cell-num-input,
+  .rs-cell-note-input {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   TAB 2: Official Secret Code Printable Sheets (បោះពុម្ពអក្សរសម្ងាត់ផ្លូវការ)
+   ========================================================================== */
+.secret-print-area {
+  display: none;
+}
+
+.secret-print-sheet {
+  width: 100%;
+  background: #ffffff;
+  color: #111827;
+  font-family: 'Khmer OS Siemreap', 'Battambang', 'Noto Sans Khmer', sans-serif;
+  page-break-after: always;
+  break-after: page;
+}
+
+.secret-print-sheet:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+
+.secret-print-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 8px;
+}
+
+.secret-print-header-left {
+  text-align: left;
+  padding-top: 3.4em;
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: #0f172a;
+}
+
+.secret-print-header-right {
+  text-align: center;
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: #0f172a;
+}
+
+.secret-print-title-block {
+  text-align: center;
+  margin: 6px 0 14px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #1e3a8a;
+}
+
+.secret-print-main-title {
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  line-height: 1.6;
+}
+
+.secret-print-sub-title {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #1e40af;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.75rem;
+  border: 1.5px solid #1e3a8a;
+}
+
+.secret-print-table th,
+.secret-print-table td {
+  border: 1px solid #475569;
+  text-align: center;
+  vertical-align: middle;
+  padding: 5px 2px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.secret-print-table thead tr:first-child th {
+  background-color: #1e3a8a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  border-color: #1e3a8a;
+  border-right-color: #3b5998;
+  padding: 6px 2px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table thead tr:nth-child(2) th {
+  background-color: #dbeafe;
+  color: #1e3a8a;
+  font-weight: 700;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  padding: 4px 2px;
+  border-bottom: 1.5px solid #1e3a8a;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table tbody tr:nth-child(odd) td {
+  background-color: #ffffff;
+}
+
+.secret-print-table tbody tr:nth-child(even) td {
+  background-color: #f8fafc;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table tbody td {
+  font-family: 'Inter', 'Khmer OS Siemreap', sans-serif;
+  font-weight: 700;
+  color: #0f172a;
+  letter-spacing: 0.015em;
+}
+
+.secret-print-table tbody td:first-child {
+  background-color: #eff6ff !important;
+  color: #1e3a8a;
+  font-weight: 800;
+  font-size: 0.8rem;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table tbody td:nth-child(2) {
+  background-color: #f1f5f9 !important;
+  color: #334155;
+  font-weight: 700;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-table tfoot td {
+  background-color: #fef3c7;
+  color: #92400e;
+  font-weight: 800;
+  font-size: 0.78rem;
+  border-top: 1.5px solid #1e3a8a;
+  padding: 6px 4px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.secret-print-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-right: 24px;
+}
+
+.secret-print-sign-box {
+  text-align: center;
+  font-size: 0.86rem;
+  line-height: 1.75;
+  min-width: 240px;
+  color: #0f172a;
+}
+
+.secret-print-sign-role {
+  font-family: 'Khmer OS Muol Light', 'Moul', 'Khmer OS Siemreap', sans-serif;
+  font-weight: 700;
+  color: #1e3a8a;
+  margin-top: 2px;
+}
+
+@media print {
+  body.printing-secret-codes #examTabSecretContent .secret-matrix-table-wrap {
+    display: none !important;
+  }
+
+  body.printing-secret-codes #examSecretPrintArea {
+    display: block !important;
   }
 }

@@ -786,6 +786,8 @@ class ScoreManagementApp {
     this.examLateStudentCountsByPeriod = {};
     this.examGradeSettings = {};
     this.examGradeSettingsByPeriod = {};
+    this.examRoomPlansByPeriod = {};
+    this.activeExamRoomRound = 'all';
     this.selectedExamPrepPeriod = null;
     this.examMetaUpdatedAt = null;
     this.roomSubjectSecrets = {};
@@ -959,6 +961,7 @@ class ScoreManagementApp {
             examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod,
             examGradeSettings: this.examGradeSettings,
             examGradeSettingsByPeriod: this.examGradeSettingsByPeriod,
+            examRoomPlansByPeriod: this.examRoomPlansByPeriod,
             roomSubjectSecrets: this.roomSubjectSecrets,
             roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod,
             activeScorePeriod: this.activeScorePeriod,
@@ -1338,6 +1341,12 @@ class ScoreManagementApp {
     this.examGradeSettingsByPeriod = (parsed.examGradeSettingsByPeriod && typeof parsed.examGradeSettingsByPeriod === 'object')
       ? JSON.parse(JSON.stringify(parsed.examGradeSettingsByPeriod))
       : {};
+    // Room sharing plans (រៀបចំចំនួនសិស្សតាមបន្ទប់) per exam period
+    if (parsed.examRoomPlansByPeriod && typeof parsed.examRoomPlansByPeriod === 'object') {
+      this.examRoomPlansByPeriod = JSON.parse(JSON.stringify(parsed.examRoomPlansByPeriod));
+    } else if (!this.examRoomPlansByPeriod || typeof this.examRoomPlansByPeriod !== 'object') {
+      this.examRoomPlansByPeriod = {};
+    }
 
     // Migrate legacy single examArrangements into examArrangementsByPeriod cleanly (preserving all existing data!)
     const seedExamPeriod = this.selectedExamPrepPeriod || initPeriodKey;
@@ -1681,6 +1690,7 @@ class ScoreManagementApp {
       examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
       examGradeSettings: this.examGradeSettings || {},
       examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+      examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
       curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
@@ -1771,6 +1781,7 @@ class ScoreManagementApp {
         examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
         examGradeSettings: this.examGradeSettings || {},
         examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+        examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
         roomSubjectSecrets: this.roomSubjectSecrets || {},
         roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
         examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
@@ -3632,6 +3643,7 @@ class ScoreManagementApp {
         examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
         examGradeSettings: this.examGradeSettings || {},
         examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+        examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
         curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
         bookLending: this.bookLending || {},
         homeroomCommittees: this.homeroomCommittees || {},
@@ -3889,6 +3901,7 @@ class ScoreManagementApp {
       examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
       examGradeSettings: this.examGradeSettings || {},
       examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+      examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
       roomSubjectSecrets: this.roomSubjectSecrets || {},
       roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
       examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
@@ -6774,11 +6787,39 @@ class ScoreManagementApp {
     this.tabExamListBtn = document.getElementById('tabExamListBtn');
     this.tabExamSecretBtn = document.getElementById('tabExamSecretBtn');
     this.tabExamAttendanceBtn = document.getElementById('tabExamAttendanceBtn');
+    this.tabExamRoomSummaryBtn = document.getElementById('tabExamRoomSummaryBtn');
     this.tabExamScoreEntryBtn = document.getElementById('tabExamScoreEntryBtn');
     this.examTabListContent = document.getElementById('examTabListContent');
     this.examTabSecretContent = document.getElementById('examTabSecretContent');
     this.examTabAttendanceContent = document.getElementById('examTabAttendanceContent');
+    this.examTabRoomSummaryContent = document.getElementById('examTabRoomSummaryContent');
     this.examTabScoreEntryContent = document.getElementById('examTabScoreEntryContent');
+
+    // Tab 4 Elements: Room Summary & Shared-Room Planner (ចំនួនសិស្សតាមបន្ទប់)
+    this.btnRoomRound1 = document.getElementById('btnRoomRound1');
+    this.btnRoomRound2 = document.getElementById('btnRoomRound2');
+    this.btnRoomRoundAll = document.getElementById('btnRoomRoundAll');
+    this.examRoomSummaryTitleInput = document.getElementById('examRoomSummaryTitleInput');
+    this.examRoomSummaryDatePicker = document.getElementById('examRoomSummaryDatePicker');
+    this.examRoomSummaryDateInput = document.getElementById('examRoomSummaryDateInput');
+    this.examRoomSummaryPerGradeInput = document.getElementById('examRoomSummaryPerGradeInput');
+    this.examRoomSummaryModeSelect = document.getElementById('examRoomSummaryModeSelect');
+    this.examRoomSummaryAutoCascadeChk = document.getElementById('examRoomSummaryAutoCascadeChk');
+    this.btnAutoBuildRoomSummary = document.getElementById('btnAutoBuildRoomSummary');
+    this.btnSyncRoomSummaryFromTab1 = document.getElementById('btnSyncRoomSummaryFromTab1');
+    this.btnAddRoomSummaryRow = document.getElementById('btnAddRoomSummaryRow');
+    this.btnClearRoomSummaryTable = document.getElementById('btnClearRoomSummaryTable');
+    this.btnSaveRoomSummary = document.getElementById('btnSaveRoomSummary');
+    this.btnApplyRoomSummaryToTab1 = document.getElementById('btnApplyRoomSummaryToTab1');
+    this.btnExportRoomSummaryExcel = document.getElementById('btnExportRoomSummaryExcel');
+    this.btnPrintRoomSummary = document.getElementById('btnPrintRoomSummary');
+    this.examRoomSummaryQuotaBar = document.getElementById('examRoomSummaryQuotaBar');
+    this.rsDocMainTitle = document.getElementById('rsDocMainTitle');
+    this.rsDocSubTitle = document.getElementById('rsDocSubTitle');
+    this.rsMottoDivider = document.getElementById('rsMottoDivider');
+    this.examRoomSummaryTableBody = document.getElementById('examRoomSummaryTableBody');
+    this.examRoomSummaryTableFoot = document.getElementById('examRoomSummaryTableFoot');
+    this.examRoomSummaryDocFooter = document.getElementById('examRoomSummaryDocFooter');
 
     // Tab 1 Elements
     this.examGradeSelect = document.getElementById('examGradeSelect');
@@ -6804,6 +6845,8 @@ class ScoreManagementApp {
     this.btnResetSecretCodes = document.getElementById('btnResetSecretCodes');
     this.btnSaveSecretMatrix = document.getElementById('btnSaveSecretMatrix');
     this.btnPrintSecretCodes = document.getElementById('btnPrintSecretCodes');
+    this.btnPrintAllSecretCodes = document.getElementById('btnPrintAllSecretCodes');
+    this.examSecretPrintArea = document.getElementById('examSecretPrintArea');
     this.examSecretMatrixTable = document.getElementById('examSecretMatrixTable');
     this.examSecretMatrixHead = document.getElementById('examSecretMatrixHead');
     this.examSecretMatrixBody = document.getElementById('examSecretMatrixBody');
@@ -8046,8 +8089,81 @@ class ScoreManagementApp {
     if (this.tabExamAttendanceBtn) {
       this.tabExamAttendanceBtn.addEventListener('click', () => this.switchExamTab('examAttendance'));
     }
+    if (this.tabExamRoomSummaryBtn) {
+      this.tabExamRoomSummaryBtn.addEventListener('click', () => this.switchExamTab('examRoomSummary'));
+    }
     if (this.tabExamScoreEntryBtn) {
       this.tabExamScoreEntryBtn.addEventListener('click', () => this.switchExamTab('examScoreEntry'));
+    }
+
+    // Tab 4: Room Summary & Shared-Room Planner Events
+    if (this.btnRoomRound1) {
+      this.btnRoomRound1.addEventListener('click', () => this.switchExamRoomRound('round_1'));
+    }
+    if (this.btnRoomRound2) {
+      this.btnRoomRound2.addEventListener('click', () => this.switchExamRoomRound('round_2'));
+    }
+    if (this.btnRoomRoundAll) {
+      this.btnRoomRoundAll.addEventListener('click', () => this.switchExamRoomRound('all'));
+    }
+    if (this.examRoomSummaryDatePicker) {
+      this.examRoomSummaryDatePicker.addEventListener('change', () => {
+        const iso = this.examRoomSummaryDatePicker.value;
+        const plan = this.getOrCreateExamRoomPlan();
+        plan.dateIso = iso;
+        if (iso) {
+          const formatted = this.formatExamDateIsoToKhmerSubtitle(iso);
+          plan.dateText = formatted;
+          if (this.examRoomSummaryDateInput) this.examRoomSummaryDateInput.value = formatted;
+          if (this.rsDocSubTitle) this.rsDocSubTitle.textContent = formatted;
+          this.syncRoomRoundDateToExamDateConfigs(iso);
+          this.markExamMetaUpdated();
+          this.saveState();
+          this.renderExamPrepPeriodBar();
+        }
+      });
+    }
+    if (this.examRoomSummaryTitleInput) {
+      this.examRoomSummaryTitleInput.addEventListener('input', () => {
+        const plan = this.getOrCreateExamRoomPlan();
+        plan.title = this.examRoomSummaryTitleInput.value;
+        if (this.rsDocMainTitle) {
+          this.rsDocMainTitle.textContent = plan.title.trim() || this.getDefaultRoomSummaryTitle();
+        }
+      });
+    }
+    if (this.examRoomSummaryDateInput) {
+      this.examRoomSummaryDateInput.addEventListener('input', () => {
+        const plan = this.getOrCreateExamRoomPlan();
+        plan.dateText = this.examRoomSummaryDateInput.value;
+        if (this.rsDocSubTitle) {
+          this.rsDocSubTitle.textContent = plan.dateText.trim() || this.getDefaultRoomSummaryDateText();
+        }
+      });
+    }
+    if (this.btnAutoBuildRoomSummary) {
+      this.btnAutoBuildRoomSummary.addEventListener('click', () => this.autoBuildExamRoomSummaryPlan());
+    }
+    if (this.btnSyncRoomSummaryFromTab1) {
+      this.btnSyncRoomSummaryFromTab1.addEventListener('click', () => this.syncExamRoomSummaryFromTab1());
+    }
+    if (this.btnAddRoomSummaryRow) {
+      this.btnAddRoomSummaryRow.addEventListener('click', () => this.addExamRoomSummaryRow());
+    }
+    if (this.btnClearRoomSummaryTable) {
+      this.btnClearRoomSummaryTable.addEventListener('click', () => this.clearExamRoomSummaryTable());
+    }
+    if (this.btnSaveRoomSummary) {
+      this.btnSaveRoomSummary.addEventListener('click', () => this.saveExamRoomSummaryPlan());
+    }
+    if (this.btnApplyRoomSummaryToTab1) {
+      this.btnApplyRoomSummaryToTab1.addEventListener('click', () => this.applyExamRoomSummaryToTab1());
+    }
+    if (this.btnExportRoomSummaryExcel) {
+      this.btnExportRoomSummaryExcel.addEventListener('click', () => this.exportExamRoomSummaryExcel());
+    }
+    if (this.btnPrintRoomSummary) {
+      this.btnPrintRoomSummary.addEventListener('click', () => this.printExamRoomSummary());
     }
 
     // Monthly Exam Period Selector Bar Events (រក្សាទុកបញ្ជីឈ្មោះសិស្សប្រឡងតាមខែ)
@@ -8195,7 +8311,12 @@ class ScoreManagementApp {
             return;
           }
         }
-        window.print();
+        this.printExamSecretCodes({ allGrades: false });
+      });
+    }
+    if (this.btnPrintAllSecretCodes) {
+      this.btnPrintAllSecretCodes.addEventListener('click', () => {
+        this.printExamSecretCodes({ allGrades: true });
       });
     }
 
@@ -31851,6 +31972,7 @@ class ScoreManagementApp {
       examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
       examGradeSettings: this.examGradeSettings || {},
       examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+      examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
       roomSubjectSecrets: this.roomSubjectSecrets || {},
       roomSubjectSecretsByPeriod: this.roomSubjectSecretsByPeriod || {},
       examConfigs: this.examConfigs || this.getDefaultExamConfigs(),
@@ -32700,11 +32822,13 @@ class ScoreManagementApp {
     if (this.tabExamListBtn) this.tabExamListBtn.classList.toggle('active', tabName === 'examList');
     if (this.tabExamSecretBtn) this.tabExamSecretBtn.classList.toggle('active', tabName === 'examSecret');
     if (this.tabExamAttendanceBtn) this.tabExamAttendanceBtn.classList.toggle('active', tabName === 'examAttendance');
+    if (this.tabExamRoomSummaryBtn) this.tabExamRoomSummaryBtn.classList.toggle('active', tabName === 'examRoomSummary');
 
     // Toggle tab content display
     if (this.examTabListContent) this.examTabListContent.style.display = tabName === 'examList' ? 'block' : 'none';
     if (this.examTabSecretContent) this.examTabSecretContent.style.display = tabName === 'examSecret' ? 'block' : 'none';
     if (this.examTabAttendanceContent) this.examTabAttendanceContent.style.display = tabName === 'examAttendance' ? 'block' : 'none';
+    if (this.examTabRoomSummaryContent) this.examTabRoomSummaryContent.style.display = tabName === 'examRoomSummary' ? 'block' : 'none';
 
     this.renderExamView();
   }
@@ -32724,7 +32848,943 @@ class ScoreManagementApp {
       this.renderExamSecretMatrixTable();
     } else if (this.activeExamTab === 'examAttendance') {
       this.renderExamAttendanceDoc();
+    } else if (this.activeExamTab === 'examRoomSummary') {
+      this.renderExamRoomSummaryTab();
     }
+  }
+
+  // ==========================================================================
+  // TAB 4: Room Distribution & Shared-Room Planner (ចំនួនសិស្សតាមបន្ទប់)
+  // ==========================================================================
+  getRoomSummaryGradeColumns() {
+    return [
+      { key: 'grade_10', label: '10', level: 'high' },
+      { key: 'grade_11_sci', label: '11ពិត', level: 'high' },
+      { key: 'grade_11_soc', label: '11សង្គម', level: 'high' },
+      { key: 'grade_12_sci', label: '12ពិត', level: 'high' },
+      { key: 'grade_12_soc', label: '12សង្គម', level: 'high' },
+      { key: 'grade_7', label: '7', level: 'secondary' },
+      { key: 'grade_8', label: '8', level: 'secondary' },
+      { key: 'grade_9', label: '9', level: 'secondary' }
+    ];
+  }
+
+  getActiveRoomSummaryGradeColumns(roundKey) {
+    const r = roundKey || this.activeExamRoomRound || 'all';
+    const all = this.getRoomSummaryGradeColumns();
+    if (r === 'round_1') return all.filter(c => c.level === 'high');
+    if (r === 'round_2') return all.filter(c => c.level === 'secondary');
+    return all;
+  }
+
+  getRoomPlanStorageKey(periodKey, roundKey) {
+    const p = this.normalizeExamPeriodKey(periodKey || this.getCurrentExamPrepPeriod());
+    const r = roundKey || this.activeExamRoomRound || 'all';
+    return r === 'all' ? p : `${p}__${r}`;
+  }
+
+  switchExamRoomRound(roundKey) {
+    this.activeExamRoomRound = roundKey || 'all';
+    if (this.btnRoomRound1) this.btnRoomRound1.classList.toggle('active', this.activeExamRoomRound === 'round_1');
+    if (this.btnRoomRound2) this.btnRoomRound2.classList.toggle('active', this.activeExamRoomRound === 'round_2');
+    if (this.btnRoomRoundAll) this.btnRoomRoundAll.classList.toggle('active', this.activeExamRoomRound === 'all');
+    this.renderExamRoomSummaryTab();
+  }
+
+  formatExamDateIsoToKhmerSubtitle(dateIso) {
+    const khmerMonths = [
+      '', 'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា',
+      'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
+    ];
+    if (dateIso && dateIso.includes('-')) {
+      const parts = dateIso.split('-');
+      if (parts.length === 3) {
+        const yKh = this.toKhmerNum(parts[0]);
+        const mName = khmerMonths[parseInt(parts[1], 10)] || '';
+        const dKh = this.toKhmerNum(String(parseInt(parts[2], 10)).padStart(2, '0'));
+        return `សម័យប្រឡង ${dKh} ${mName} ${yKh}`;
+      }
+    }
+    return 'សម័យប្រឡង ................................';
+  }
+
+  syncRoomRoundDateToExamDateConfigs(dateIso, periodKey, roundKey) {
+    if (!dateIso) return;
+    const p = this.normalizeExamPeriodKey(periodKey || this.getCurrentExamPrepPeriod());
+    const activeCols = this.getActiveRoomSummaryGradeColumns(roundKey);
+    if (!this.examDateConfigs) this.examDateConfigs = {};
+    if (!this.examDateConfigs[p]) this.examDateConfigs[p] = {};
+    activeCols.forEach(col => {
+      if (!this.examDateConfigs[p][col.key]) {
+        this.examDateConfigs[p][col.key] = { examDate: '', resultDate: '', closeDate: '' };
+      }
+      this.examDateConfigs[p][col.key].examDate = dateIso;
+    });
+  }
+
+  getDefaultRoomSummaryTitle(periodKey, roundKey) {
+    const p = periodKey || this.getCurrentExamPrepPeriod();
+    const r = roundKey || this.activeExamRoomRound || 'all';
+    const periodTitle = this.getExamPeriodTitle(p) || '';
+    const base = periodTitle ? `ចំនួនសិស្សតាមបន្ទប់${periodTitle}` : 'ចំនួនសិស្សតាមបន្ទប់ប្រឡង';
+    if (r === 'round_1') return `${base} (លើកទី១ ថ្នាក់វិទ្យាល័យ)`;
+    if (r === 'round_2') return `${base} (លើកទី២ ថ្នាក់អនុវិទ្យាល័យ)`;
+    return base;
+  }
+
+  getDefaultRoomSummaryDateIso(periodKey, roundKey) {
+    const p = periodKey || this.getCurrentExamPrepPeriod();
+    const activeCols = this.getActiveRoomSummaryGradeColumns(roundKey);
+    for (const col of activeCols) {
+      const cfg = this.getExamConfigForGrade(col.key, p);
+      if (cfg && cfg.date) return cfg.date;
+    }
+    return '';
+  }
+
+  getDefaultRoomSummaryDateText(periodKey, roundKey) {
+    const iso = this.getDefaultRoomSummaryDateIso(periodKey, roundKey);
+    return this.formatExamDateIsoToKhmerSubtitle(iso);
+  }
+
+  getAvailableStudentCountsByGrade() {
+    const cols = this.getRoomSummaryGradeColumns();
+    const counts = {};
+    const arrangements = this.examArrangements || [];
+    cols.forEach(col => {
+      const arrangedCount = arrangements.filter(item => this.studentMatchesGrade(item, col.key)).length;
+      if (arrangedCount > 0) {
+        counts[col.key] = arrangedCount;
+      } else {
+        counts[col.key] = (this.students || []).filter(
+          s => !s.excludedFromExam && !this.isIncompleteLateStudent(s) && this.studentMatchesGrade(s, col.key)
+        ).length;
+      }
+    });
+    return counts;
+  }
+
+  buildRoomSummaryRowsFromTab1(roundKey) {
+    const allCols = this.getRoomSummaryGradeColumns();
+    const activeCols = this.getActiveRoomSummaryGradeColumns(roundKey);
+    const activeKeySet = new Set(activeCols.map(c => c.key));
+    const arrangements = this.examArrangements || [];
+    if (arrangements.length === 0) return [];
+
+    const roomMap = {};
+    arrangements.forEach(item => {
+      const matchedCol = allCols.find(c => this.studentMatchesGrade(item, c.key));
+      if (!matchedCol || !activeKeySet.has(matchedCol.key)) return;
+      const rmNum = parseInt(item.roomNumber, 10);
+      const rmKey = !isNaN(rmNum) ? String(rmNum) : String(item.roomNumber || '1').trim();
+      if (!roomMap[rmKey]) {
+        const counts = {};
+        allCols.forEach(c => { counts[c.key] = 0; });
+        roomMap[rmKey] = { room: rmKey, counts, note: '' };
+      }
+      roomMap[rmKey].counts[matchedCol.key] = (roomMap[rmKey].counts[matchedCol.key] || 0) + 1;
+    });
+
+    return Object.values(roomMap).sort((a, b) => {
+      const na = parseInt(a.room, 10);
+      const nb = parseInt(b.room, 10);
+      if (!isNaN(na) && !isNaN(nb)) return na - nb;
+      return String(a.room).localeCompare(String(b.room), undefined, { numeric: true });
+    });
+  }
+
+  generatePairedRoomSummaryRows(perGrade = 25, mode = 'pair_by_level', roundKey = null) {
+    const allCols = this.getRoomSummaryGradeColumns();
+    const activeCols = this.getActiveRoomSummaryGradeColumns(roundKey);
+    const studentCounts = this.getAvailableStudentCountsByGrade();
+    const maxPerGrade = Math.max(1, parseInt(perGrade, 10) || 25);
+
+    const makeGradeQueues = (gradeCols) => {
+      const queues = {};
+      gradeCols.forEach(col => {
+        let rem = studentCounts[col.key] || 0;
+        const chunks = [];
+        while (rem > 0) {
+          const take = Math.min(maxPerGrade, rem);
+          chunks.push(take);
+          rem -= take;
+        }
+        if (chunks.length > 0) {
+          queues[col.key] = chunks;
+        }
+      });
+      return queues;
+    };
+
+    const packGroup = (gradeCols, allowPair) => {
+      const queues = makeGradeQueues(gradeCols);
+      const groupRooms = [];
+      const orderIndex = {};
+      gradeCols.forEach((c, idx) => { orderIndex[c.key] = idx; });
+
+      while (true) {
+        const activeKeys = Object.keys(queues).filter(k => queues[k] && queues[k].length > 0);
+        if (activeKeys.length === 0) break;
+
+        activeKeys.sort((a, b) => {
+          if (queues[b].length !== queues[a].length) return queues[b].length - queues[a].length;
+          return orderIndex[a] - orderIndex[b];
+        });
+
+        const counts = {};
+        allCols.forEach(c => { counts[c.key] = 0; });
+
+        const primaryKey = activeKeys[0];
+        counts[primaryKey] = queues[primaryKey].shift();
+
+        if (allowPair && activeKeys.length >= 2) {
+          const secondaryKey = activeKeys[1];
+          counts[secondaryKey] = queues[secondaryKey].shift();
+        }
+
+        groupRooms.push({ room: '', counts, note: '' });
+      }
+      return groupRooms;
+    };
+
+    let rows = [];
+    if (mode === 'single') {
+      rows = packGroup(activeCols, false);
+    } else if (mode === 'pair_all') {
+      rows = packGroup(activeCols, true);
+    } else {
+      const highCols = activeCols.filter(c => c.level === 'high');
+      const secCols = activeCols.filter(c => c.level === 'secondary');
+      rows = [
+        ...(highCols.length ? packGroup(highCols, true) : []),
+        ...(secCols.length ? packGroup(secCols, true) : [])
+      ];
+    }
+
+    rows.forEach((r, idx) => {
+      r.room = String(idx + 1);
+    });
+
+    if (rows.length === 0) {
+      const emptyCounts = {};
+      allCols.forEach(c => { emptyCounts[c.key] = 0; });
+      rows.push({ room: '1', counts: emptyCounts, note: '' });
+    }
+    return rows;
+  }
+
+  resolvePlannedExamRoomNumber(gradeKey, studentIndex) {
+    if (!gradeKey || typeof studentIndex !== 'number' || studentIndex < 0) return null;
+    if (!this.examRoomPlansByPeriod || typeof this.examRoomPlansByPeriod !== 'object') return null;
+    const p = this.normalizeExamPeriodKey(this.getCurrentExamPrepPeriod());
+    const isHighSchool = ['grade_10', 'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'].includes(gradeKey);
+    const roundKey = isHighSchool ? `${p}__round_1` : `${p}__round_2`;
+    const candidateKeys = [roundKey, p];
+
+    for (const key of candidateKeys) {
+      const plan = this.examRoomPlansByPeriod[key];
+      if (!plan || !Array.isArray(plan.rows) || plan.rows.length === 0) continue;
+      let totalForGrade = 0;
+      let lastRoomNum = null;
+      for (const row of plan.rows) {
+        const cnt = Math.max(0, parseInt(row.counts && row.counts[gradeKey], 10) || 0);
+        if (cnt > 0) {
+          const rmNum = parseInt(row.room, 10);
+          const resolved = !isNaN(rmNum) ? rmNum : String(row.room || '1').trim();
+          if (studentIndex < totalForGrade + cnt) {
+            return resolved;
+          }
+          totalForGrade += cnt;
+          lastRoomNum = resolved;
+        }
+      }
+      if (totalForGrade > 0 && lastRoomNum !== null) {
+        return lastRoomNum;
+      }
+    }
+    return null;
+  }
+
+  getOrCreateExamRoomPlan(periodKey, roundKey) {
+    const p = this.normalizeExamPeriodKey(periodKey || this.getCurrentExamPrepPeriod());
+    const r = roundKey || this.activeExamRoomRound || 'all';
+    const storageKey = this.getRoomPlanStorageKey(p, r);
+    if (!this.examRoomPlansByPeriod || typeof this.examRoomPlansByPeriod !== 'object') {
+      this.examRoomPlansByPeriod = {};
+    }
+    const existing = this.examRoomPlansByPeriod[storageKey];
+    const hasRows = existing && Array.isArray(existing.rows) && existing.rows.length > 0;
+    if (!existing || (!hasRows && !existing.isManuallyCleared)) {
+      const tab1Rows = this.buildRoomSummaryRowsFromTab1(r);
+      const initialRows = tab1Rows.length > 0
+        ? tab1Rows
+        : this.generatePairedRoomSummaryRows(25, 'pair_by_level', r);
+      const defaultIso = (existing && existing.dateIso) || this.getDefaultRoomSummaryDateIso(p, r);
+      this.examRoomPlansByPeriod[storageKey] = {
+        title: (existing && existing.title) || this.getDefaultRoomSummaryTitle(p, r),
+        dateIso: defaultIso,
+        dateText: (existing && existing.dateText) || this.formatExamDateIsoToKhmerSubtitle(defaultIso),
+        perGrade: (existing && existing.perGrade) || 25,
+        mode: (existing && existing.mode) || 'pair_by_level',
+        round: r,
+        isManuallyCleared: false,
+        rows: initialRows
+      };
+    }
+    return this.examRoomPlansByPeriod[storageKey];
+  }
+
+  renderExamRoomSummaryTab() {
+    if (!this.examRoomSummaryTableBody) return;
+    const p = this.getCurrentExamPrepPeriod();
+    const r = this.activeExamRoomRound || 'all';
+    const plan = this.getOrCreateExamRoomPlan(p, r);
+
+    // Sync round selector active pill state
+    if (this.btnRoomRound1) this.btnRoomRound1.classList.toggle('active', r === 'round_1');
+    if (this.btnRoomRound2) this.btnRoomRound2.classList.toggle('active', r === 'round_2');
+    if (this.btnRoomRoundAll) this.btnRoomRoundAll.classList.toggle('active', r === 'all');
+
+    // Sync control inputs
+    if (this.examRoomSummaryTitleInput) {
+      this.examRoomSummaryTitleInput.value = plan.title || this.getDefaultRoomSummaryTitle(p, r);
+    }
+    if (this.examRoomSummaryDatePicker) {
+      this.examRoomSummaryDatePicker.value = plan.dateIso || this.getDefaultRoomSummaryDateIso(p, r) || '';
+    }
+    if (this.examRoomSummaryDateInput) {
+      this.examRoomSummaryDateInput.value = plan.dateText || this.getDefaultRoomSummaryDateText(p, r);
+    }
+    if (this.examRoomSummaryPerGradeInput) {
+      this.examRoomSummaryPerGradeInput.value = plan.perGrade || 25;
+    }
+    if (this.examRoomSummaryModeSelect && plan.mode) {
+      this.examRoomSummaryModeSelect.value = plan.mode;
+    }
+    if (this.rsDocMainTitle) {
+      this.rsDocMainTitle.textContent = (plan.title || '').trim() || this.getDefaultRoomSummaryTitle(p, r);
+    }
+    if (this.rsDocSubTitle) {
+      this.rsDocSubTitle.textContent = (plan.dateText || '').trim() || this.getDefaultRoomSummaryDateText(p, r);
+    }
+    if (this.rsMottoDivider && typeof this.getKhmerHeaderDivider === 'function') {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri) {
+        this.rsMottoDivider.innerHTML = `<img src="${dividerUri}" alt="ក្បាច់ក្រោមបាវចនា" style="height: 12px; width: auto; display: inline-block; margin-top: 2px;">`;
+      }
+    }
+
+    // Render tbody rows
+    this.examRoomSummaryTableBody.innerHTML = '';
+    (plan.rows || []).forEach((row, rowIdx) => {
+      const tr = this.createExamRoomSummaryRowElement(plan, row, rowIdx);
+      this.examRoomSummaryTableBody.appendChild(tr);
+    });
+
+    this.updateExamRoomSummaryTotalsAndQuota();
+    this.renderExamRoomSummaryPrintFooter();
+  }
+
+  createExamRoomSummaryRowElement(plan, row, rowIdx) {
+    const cols = this.getRoomSummaryGradeColumns();
+    const tr = document.createElement('tr');
+    tr.dataset.rowIdx = String(rowIdx);
+
+    // Room number cell
+    const tdRoom = document.createElement('td');
+    const roomInput = document.createElement('input');
+    roomInput.type = 'text';
+    roomInput.className = 'rs-cell-room-input';
+    roomInput.value = row.room !== undefined ? String(row.room) : String(rowIdx + 1);
+    roomInput.addEventListener('input', () => {
+      row.room = roomInput.value;
+    });
+    tdRoom.appendChild(roomInput);
+    tr.appendChild(tdRoom);
+
+    // 8 Grade count cells
+    let rowTotal = 0;
+    cols.forEach(col => {
+      const td = document.createElement('td');
+      const val = parseInt(row.counts && row.counts[col.key], 10) || 0;
+      rowTotal += val;
+      const input = document.createElement('input');
+      input.type = 'number';
+      input.min = '0';
+      input.className = 'rs-cell-num-input';
+      input.value = val > 0 ? String(val) : '';
+      input.dataset.gradeKey = col.key;
+
+      input.addEventListener('input', () => {
+        if (!row.counts) row.counts = {};
+        const num = Math.max(0, parseInt(input.value, 10) || 0);
+        row.counts[col.key] = num;
+        this.updateExamRoomSummaryTotalsAndQuota();
+      });
+
+      input.addEventListener('change', () => {
+        if (!row.counts) row.counts = {};
+        const num = Math.max(0, parseInt(input.value, 10) || 0);
+        row.counts[col.key] = num;
+        input.value = num > 0 ? String(num) : '';
+        const currentRowIdx = plan.rows.indexOf(row);
+        const autoCascade = !this.examRoomSummaryAutoCascadeChk || this.examRoomSummaryAutoCascadeChk.checked;
+        if (autoCascade && num > 0 && currentRowIdx !== -1) {
+          this.cascadeFillExamRoomSummaryColumn(plan, currentRowIdx, col.key, num);
+        } else {
+          this.updateExamRoomSummaryTotalsAndQuota();
+        }
+      });
+
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+      });
+
+      td.appendChild(input);
+      tr.appendChild(td);
+    });
+
+    // Row Total cell
+    const tdTotal = document.createElement('td');
+    tdTotal.className = 'rs-cell-total';
+    tdTotal.textContent = rowTotal > 0 ? String(rowTotal) : '0';
+    tr.appendChild(tdTotal);
+
+    // Note cell (ផ្សេងៗ)
+    const tdNote = document.createElement('td');
+    const noteInput = document.createElement('input');
+    noteInput.type = 'text';
+    noteInput.className = 'rs-cell-note-input';
+    noteInput.value = row.note || '';
+    noteInput.addEventListener('input', () => {
+      row.note = noteInput.value;
+    });
+    tdNote.appendChild(noteInput);
+    tr.appendChild(tdNote);
+
+    // Delete row button (screen-only)
+    const tdAction = document.createElement('td');
+    tdAction.className = 'rs-col-action no-print';
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'rs-btn-del-row';
+    delBtn.title = 'លុបជួរបន្ទប់នេះ';
+    delBtn.innerHTML = '<i class="ri-delete-bin-line"></i>';
+    delBtn.addEventListener('click', () => {
+      const idx = plan.rows.indexOf(row);
+      if (idx !== -1) {
+        plan.rows.splice(idx, 1);
+        this.renderExamRoomSummaryTab();
+      }
+    });
+    tdAction.appendChild(delBtn);
+    tr.appendChild(tdAction);
+
+    return tr;
+  }
+
+  cascadeFillExamRoomSummaryColumn(plan, rowIdx, gradeKey, enteredVal) {
+    const cols = this.getRoomSummaryGradeColumns();
+    const systemCounts = this.getAvailableStudentCountsByGrade();
+    const available = systemCounts[gradeKey] || 0;
+    const perGrade = Math.max(1, parseInt(this.examRoomSummaryPerGradeInput ? this.examRoomSummaryPerGradeInput.value : 25, 10) || 25);
+
+    if (available <= 0) {
+      this.updateExamRoomSummaryTotalsAndQuota();
+      return;
+    }
+
+    // Sum all students of this grade already placed in rooms ABOVE rowIdx
+    let assignedAbove = 0;
+    for (let i = 0; i < rowIdx; i++) {
+      assignedAbove += Math.max(0, parseInt(plan.rows[i].counts && plan.rows[i].counts[gradeKey], 10) || 0);
+    }
+
+    let remaining = Math.max(0, available - assignedAbove - enteredVal);
+
+    // Clear this grade in all rows BELOW rowIdx before distributing remaining
+    for (let i = rowIdx + 1; i < plan.rows.length; i++) {
+      if (!plan.rows[i].counts) plan.rows[i].counts = {};
+      plan.rows[i].counts[gradeKey] = 0;
+    }
+
+    // Distribute remaining students into subsequent rooms in chunks of perGrade (e.g. 25, 25, ..., remainder)
+    let cursor = rowIdx + 1;
+    while (remaining > 0) {
+      if (cursor >= plan.rows.length) {
+        const emptyCounts = {};
+        cols.forEach(c => { emptyCounts[c.key] = 0; });
+        const nextRoomNum = plan.rows.length > 0
+          ? (Math.max(...plan.rows.map(r => parseInt(r.room, 10) || 0)) + 1)
+          : 1;
+        const newRow = { room: String(nextRoomNum), counts: emptyCounts, note: '' };
+        plan.rows.push(newRow);
+        if (this.examRoomSummaryTableBody) {
+          this.examRoomSummaryTableBody.appendChild(this.createExamRoomSummaryRowElement(plan, newRow, plan.rows.length - 1));
+        }
+      }
+      const take = Math.min(perGrade, remaining);
+      plan.rows[cursor].counts[gradeKey] = take;
+      remaining -= take;
+      cursor += 1;
+    }
+
+    // Sync DOM input values in-place for rows below rowIdx (preserves focus/Tab navigation)
+    if (this.examRoomSummaryTableBody) {
+      const trList = Array.from(this.examRoomSummaryTableBody.querySelectorAll('tr'));
+      for (let i = rowIdx + 1; i < plan.rows.length; i++) {
+        const tr = trList[i];
+        if (!tr) continue;
+        const inp = tr.querySelector(`input.rs-cell-num-input[data-grade-key="${gradeKey}"]`);
+        if (inp) {
+          const v = parseInt(plan.rows[i].counts && plan.rows[i].counts[gradeKey], 10) || 0;
+          inp.value = v > 0 ? String(v) : '';
+        }
+      }
+    }
+
+    this.updateExamRoomSummaryTotalsAndQuota();
+  }
+
+  clearExamRoomSummaryTable() {
+    const plan = this.getOrCreateExamRoomPlan();
+    const cols = this.getRoomSummaryGradeColumns();
+    const keepCount = Math.max(10, (plan.rows || []).length);
+    plan.rows = [];
+    plan.isManuallyCleared = true;
+    for (let i = 0; i < keepCount; i++) {
+      const emptyCounts = {};
+      cols.forEach(c => { emptyCounts[c.key] = 0; });
+      plan.rows.push({ room: String(i + 1), counts: emptyCounts, note: '' });
+    }
+    this.renderExamRoomSummaryTab();
+    this.showToast('បានសម្អាតចំនួនសិស្សក្នុងតារាងរួចរាល់! អ្នកអាចវាយបញ្ចូលចំនួនសិស្សចាប់ផ្ដើមក្នុងបន្ទប់ណាក៏បាន។', 'info');
+  }
+
+  updateExamRoomSummaryTotalsAndQuota() {
+    const plan = this.getOrCreateExamRoomPlan();
+    const cols = this.getRoomSummaryGradeColumns();
+    const colTotals = {};
+    cols.forEach(c => { colTotals[c.key] = 0; });
+    let grandTotal = 0;
+
+    // Update each row total cell in place (preserves focus while typing)
+    const trList = this.examRoomSummaryTableBody ? Array.from(this.examRoomSummaryTableBody.querySelectorAll('tr')) : [];
+    (plan.rows || []).forEach((row, idx) => {
+      let rowSum = 0;
+      cols.forEach(c => {
+        const v = Math.max(0, parseInt(row.counts && row.counts[c.key], 10) || 0);
+        rowSum += v;
+        colTotals[c.key] += v;
+      });
+      grandTotal += rowSum;
+      const tr = trList[idx];
+      if (tr) {
+        const totalTd = tr.querySelector('.rs-cell-total');
+        if (totalTd) totalTd.textContent = String(rowSum);
+      }
+    });
+
+    // Update tfoot totals row
+    if (this.examRoomSummaryTableFoot) {
+      const cellsHtml = cols.map(c => `<td>${colTotals[c.key] > 0 ? colTotals[c.key] : ''}</td>`).join('');
+      this.examRoomSummaryTableFoot.innerHTML = `
+        <tr>
+          <td>សរុប</td>
+          ${cellsHtml}
+          <td>${grandTotal}</td>
+          <td>${plan.rows.length} បន្ទប់</td>
+          <td class="rs-col-action no-print"></td>
+        </tr>
+      `;
+    }
+
+    // Update live quota comparison chips (filtered to active round grades)
+    if (this.examRoomSummaryQuotaBar) {
+      const activeCols = this.getActiveRoomSummaryGradeColumns();
+      const systemCounts = this.getAvailableStudentCountsByGrade();
+      const chipsHtml = activeCols.map(c => {
+        const assigned = colTotals[c.key] || 0;
+        const available = systemCounts[c.key] || 0;
+        if (assigned === 0 && available === 0) return '';
+        let statusClass = '';
+        let icon = '';
+        if (assigned === available) {
+          statusClass = 'ok';
+          icon = '✓';
+        } else if (assigned < available) {
+          statusClass = 'warn';
+          icon = `ខ្វះ ${available - assigned}`;
+        } else {
+          statusClass = 'over';
+          icon = `លើស ${assigned - available}`;
+        }
+        return `<span class="rs-quota-chip ${statusClass}">ថ្នាក់ ${c.label}: ${assigned}/${available} ${icon}</span>`;
+      }).filter(Boolean).join('');
+
+      const totalSystem = activeCols.reduce((sum, c) => sum + (systemCounts[c.key] || 0), 0);
+      this.examRoomSummaryQuotaBar.innerHTML = `
+        <span style="font-size: 0.8rem; font-weight: 700; color: #475569;">ស្ថានភាពចំនួនសិស្ស៖</span>
+        ${chipsHtml || '<span style="font-size: 0.8rem; color: #64748b;">មិនទាន់មានទិន្នន័យសិស្ស</span>'}
+        <span class="rs-quota-chip summary-total">🏫 សរុប ${plan.rows.length} បន្ទប់ • ${grandTotal}/${totalSystem} នាក់</span>
+      `;
+    }
+  }
+
+  renderExamRoomSummaryPrintFooter() {
+    if (!this.examRoomSummaryDocFooter) return;
+    const khmerMonths = [
+      '', 'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា',
+      'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
+    ];
+    const now = new Date();
+    const curIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const lunarStr = typeof this.getKhmerLunarDate === 'function' ? this.getKhmerLunarDate(curIso) : '';
+    const dKh = this.toKhmerNum(String(now.getDate()).padStart(2, '0'));
+    const mName = khmerMonths[now.getMonth() + 1] || '';
+    const yKh = this.toKhmerNum(String(now.getFullYear()));
+    const roleTitle = this.sigConfig?.roleTitle || 'ប្រធានមណ្ឌល';
+    const directorName = (this.sigConfig?.directorName || this.examDirectorNameInput?.value || '').trim();
+
+    this.examRoomSummaryDocFooter.innerHTML = `
+      <div class="rs-footer-sign-box">
+        ${lunarStr ? `<div>${lunarStr}</div>` : ''}
+        <div>ស្រីស្នំ ថ្ងៃទី ${dKh} ខែ ${mName} ឆ្នាំ ${yKh}</div>
+        <div class="rs-footer-sign-role">${roleTitle}</div>
+        ${directorName ? `<div style="margin-top: 48px; font-weight: 700;">${directorName}</div>` : '<div style="height: 52px;"></div>'}
+      </div>
+    `;
+  }
+
+  autoBuildExamRoomSummaryPlan() {
+    const p = this.getCurrentExamPrepPeriod();
+    const plan = this.getOrCreateExamRoomPlan(p);
+    const perGrade = Math.max(1, parseInt(this.examRoomSummaryPerGradeInput ? this.examRoomSummaryPerGradeInput.value : 25, 10) || 25);
+    const mode = this.examRoomSummaryModeSelect ? this.examRoomSummaryModeSelect.value : 'pair_by_level';
+
+    plan.perGrade = perGrade;
+    plan.mode = mode;
+    plan.isManuallyCleared = false;
+    plan.rows = this.generatePairedRoomSummaryRows(perGrade, mode);
+
+    this.renderExamRoomSummaryTab();
+    this.markExamMetaUpdated();
+    this.saveState();
+    this.showToast(`បានរៀបចំនួនសិស្សតាមបន្ទប់ស្វ័យប្រវត្តិជោគជ័យ (${plan.rows.length} បន្ទប់)!`, 'success');
+  }
+
+  syncExamRoomSummaryFromTab1() {
+    const p = this.getCurrentExamPrepPeriod();
+    const tab1Rows = this.buildRoomSummaryRowsFromTab1();
+    if (tab1Rows.length === 0) {
+      this.showToast('មិនទាន់មានបញ្ជីរៀបចំបន្ទប់ក្នុងផ្ទាំងទី១ សម្រាប់ខែនេះទេ!', 'error');
+      return;
+    }
+    const plan = this.getOrCreateExamRoomPlan(p);
+    plan.isManuallyCleared = false;
+    plan.rows = tab1Rows;
+    this.renderExamRoomSummaryTab();
+    this.markExamMetaUpdated();
+    this.saveState();
+    this.showToast(`បានទាញយកចំនួនសិស្ស ${tab1Rows.length} បន្ទប់ពីផ្ទាំងទី១ជោគជ័យ!`, 'success');
+  }
+
+  addExamRoomSummaryRow() {
+    const plan = this.getOrCreateExamRoomPlan();
+    const cols = this.getRoomSummaryGradeColumns();
+    const emptyCounts = {};
+    cols.forEach(c => { emptyCounts[c.key] = 0; });
+    const nextRoomNum = plan.rows.length > 0
+      ? (Math.max(...plan.rows.map(r => parseInt(r.room, 10) || 0)) + 1)
+      : 1;
+    plan.rows.push({ room: String(nextRoomNum), counts: emptyCounts, note: '' });
+    this.renderExamRoomSummaryTab();
+  }
+
+  saveExamRoomSummaryPlan() {
+    const p = this.getCurrentExamPrepPeriod();
+    const r = this.activeExamRoomRound || 'all';
+    const storageKey = this.getRoomPlanStorageKey(p, r);
+    const plan = this.getOrCreateExamRoomPlan(p, r);
+    if (this.examRoomSummaryTitleInput) plan.title = this.examRoomSummaryTitleInput.value;
+    if (this.examRoomSummaryDatePicker) plan.dateIso = this.examRoomSummaryDatePicker.value;
+    if (this.examRoomSummaryDateInput) plan.dateText = this.examRoomSummaryDateInput.value;
+    if (this.examRoomSummaryPerGradeInput) plan.perGrade = Math.max(1, parseInt(this.examRoomSummaryPerGradeInput.value, 10) || 25);
+    if (this.examRoomSummaryModeSelect) plan.mode = this.examRoomSummaryModeSelect.value;
+
+    if (plan.dateIso) {
+      this.syncRoomRoundDateToExamDateConfigs(plan.dateIso, p, r);
+    }
+    this.examRoomPlansByPeriod[storageKey] = JSON.parse(JSON.stringify(plan));
+    this.markExamMetaUpdated();
+    this.saveState();
+    this.renderExamPrepPeriodBar();
+    this.showToast(`បានរក្សាទុកតារាងចំនួនសិស្សតាមបន្ទប់ (${plan.rows.length} បន្ទប់) ជោគជ័យ!`, 'success');
+  }
+
+  applyExamRoomSummaryToTab1() {
+    const p = this.getCurrentExamPrepPeriod();
+    const r = this.activeExamRoomRound || 'all';
+    const storageKey = this.getRoomPlanStorageKey(p, r);
+    const plan = this.getOrCreateExamRoomPlan(p, r);
+    const cols = this.getRoomSummaryGradeColumns();
+    const activeCols = this.getActiveRoomSummaryGradeColumns(r);
+
+    if (!plan.rows || plan.rows.length === 0) {
+      this.showToast('មិនមានជួរបន្ទប់សម្រាប់អនុវត្តទេ!', 'error');
+      return;
+    }
+
+    // Collect which grades in this round have > 0 students in the plan
+    const plannedGrades = activeCols.filter(c =>
+      plan.rows.some(row => (parseInt(row.counts && row.counts[c.key], 10) || 0) > 0)
+    );
+    if (plannedGrades.length === 0) {
+      this.showToast('សូមបញ្ចូលចំនួនសិស្សយ៉ាងតិច ១ កម្រិតថ្នាក់ជាមុនសិន!', 'error');
+      return;
+    }
+
+    const gradeNamesStr = plannedGrades.map(g => g.label).join(', ');
+    if (!confirm(`តើអ្នកពិតជាចង់អនុវត្តលេខបន្ទប់ពីតារាងនេះ (${plan.rows.length} បន្ទប់) ទៅកាន់បញ្ជីឈ្មោះសិស្សក្នុងផ្ទាំងទី១ សម្រាប់ថ្នាក់ (${gradeNamesStr}) មែនទេ?`)) {
+      return;
+    }
+
+    // Preserve any grade NOT in plannedGrades
+    const plannedGradeKeys = new Set(plannedGrades.map(g => g.key));
+    const preservedArrangements = (this.examArrangements || []).filter(item => {
+      const matched = cols.find(c => this.studentMatchesGrade(item, c.key));
+      return !matched || !plannedGradeKeys.has(matched.key);
+    });
+
+    // Build ordered student list per planned grade using existing Tab 1 builder (respects MoEYS sorting)
+    const gradeStudentPools = {};
+    plannedGrades.forEach(g => {
+      const existingLate = (this.examLateStudentCounts && this.examLateStudentCounts[g.key]) || 0;
+      const built = this.buildExamArrangementListForGrade(g.key, { explicitLateCount: existingLate });
+      gradeStudentPools[g.key] = built;
+    });
+
+    // Track seat counters per room so two paired grades in the same room get distinct sequential seat numbers (1..25, 26..50)
+    const roomSeatCounter = {};
+    const newlyAssigned = [];
+    const gradeCursors = {};
+    plannedGrades.forEach(g => { gradeCursors[g.key] = 0; });
+
+    plan.rows.forEach((row, rIdx) => {
+      const rmNum = parseInt(row.room, 10);
+      const formattedRoom = !isNaN(rmNum) ? String(rmNum).padStart(2, '0') : String(row.room || (rIdx + 1)).trim();
+      if (!roomSeatCounter[formattedRoom]) roomSeatCounter[formattedRoom] = 0;
+
+      plannedGrades.forEach(g => {
+        const wantCount = Math.max(0, parseInt(row.counts && row.counts[g.key], 10) || 0);
+        if (wantCount <= 0) return;
+
+        const pool = gradeStudentPools[g.key] || [];
+        const startIdx = gradeCursors[g.key] || 0;
+        const slice = pool.slice(startIdx, startIdx + wantCount);
+        gradeCursors[g.key] = startIdx + slice.length;
+
+        slice.forEach(item => {
+          roomSeatCounter[formattedRoom] += 1;
+          newlyAssigned.push({
+            ...item,
+            roomNumber: formattedRoom,
+            deskNumber: String(item.deskNumber || roomSeatCounter[formattedRoom])
+          });
+        });
+      });
+    });
+
+    // If any grade had leftover students beyond the table counts, place them in the last room of that grade
+    plannedGrades.forEach(g => {
+      const pool = gradeStudentPools[g.key] || [];
+      const cursor = gradeCursors[g.key] || 0;
+      if (cursor < pool.length) {
+        const lastRowWithGrade = [...plan.rows].reverse().find(r => (parseInt(r.counts && r.counts[g.key], 10) || 0) > 0);
+        const rmNum = parseInt(lastRowWithGrade ? lastRowWithGrade.room : plan.rows.length, 10);
+        const formattedRoom = !isNaN(rmNum) ? String(rmNum).padStart(2, '0') : String(plan.rows.length).padStart(2, '0');
+        if (!roomSeatCounter[formattedRoom]) roomSeatCounter[formattedRoom] = 0;
+        pool.slice(cursor).forEach(item => {
+          roomSeatCounter[formattedRoom] += 1;
+          newlyAssigned.push({
+            ...item,
+            roomNumber: formattedRoom,
+            deskNumber: String(item.deskNumber || roomSeatCounter[formattedRoom])
+          });
+        });
+      }
+    });
+
+    this.examArrangements = [...preservedArrangements, ...newlyAssigned];
+    if (plan.dateIso) {
+      this.syncRoomRoundDateToExamDateConfigs(plan.dateIso, p, r);
+    }
+    this.examRoomPlansByPeriod[storageKey] = JSON.parse(JSON.stringify(plan));
+    this.syncCurrentPeriodExamSnapshot(p);
+    this.markExamMetaUpdated();
+    this.saveState();
+    this.renderNavigation();
+    this.renderExamView();
+    this.updateKPIOverview();
+
+    this.showToast(`បានអនុវត្តលេខបន្ទប់សិស្ស ${newlyAssigned.length} នាក់ (${plan.rows.length} បន្ទប់) ទៅកាន់ផ្ទាំងទី១ ជោគជ័យ!`, 'success');
+  }
+
+  printExamRoomSummary() {
+    let pageStyleEl = document.getElementById('dynamicExamPrintPageStyle');
+    if (!pageStyleEl) {
+      pageStyleEl = document.createElement('style');
+      pageStyleEl.id = 'dynamicExamPrintPageStyle';
+      document.head.appendChild(pageStyleEl);
+    }
+    pageStyleEl.textContent = '@media print { @page { size: A4 portrait; margin: 8mm 10mm 8mm 10mm; } }';
+    this.renderExamRoomSummaryPrintFooter();
+    window.print();
+  }
+
+  async exportExamRoomSummaryExcel() {
+    const p = this.getCurrentExamPrepPeriod();
+    const plan = this.getOrCreateExamRoomPlan(p);
+    const cols = this.getRoomSummaryGradeColumns();
+
+    if (typeof ExcelJS === 'undefined') {
+      this.showToast('មិនអាចផ្ទុកបណ្ណាល័យ ExcelJS បានទេ!', 'error');
+      return;
+    }
+
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('ចំនួនសិស្សតាមបន្ទប់', {
+      pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+    });
+
+    // Column widths: Room, 8 grades, Total, Notes
+    ws.columns = [
+      { width: 10 },
+      { width: 9 }, { width: 10 }, { width: 11 }, { width: 10 }, { width: 11 },
+      { width: 8 }, { width: 8 }, { width: 8 },
+      { width: 10 }, { width: 18 }
+    ];
+
+    const fontTitle = { name: 'Khmer OS Muol Light', size: 12, bold: true };
+    const fontHeader = { name: 'Khmer OS Muol Light', size: 10, bold: true };
+    const fontBody = { name: 'Khmer OS Siemreap', size: 11 };
+    const fontBold = { name: 'Khmer OS Siemreap', size: 11, bold: true };
+    const thinBorder = {
+      top: { style: 'thin', color: { argb: 'FF000000' } },
+      left: { style: 'thin', color: { argb: 'FF000000' } },
+      bottom: { style: 'thin', color: { argb: 'FF000000' } },
+      right: { style: 'thin', color: { argb: 'FF000000' } }
+    };
+    const peachFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
+    const totalFill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+
+    // Official Header Lines (Motto at top right; Department pushed down 3 lines on left)
+    ws.mergeCells('G1:K1'); ws.getCell('G1').value = 'ព្រះរាជាណាចក្រកម្ពុជា'; ws.getCell('G1').font = fontHeader; ws.getCell('G1').alignment = { horizontal: 'center' };
+    ws.mergeCells('G2:K2'); ws.getCell('G2').value = 'ជាតិ សាសនា ព្រះមហាក្សត្រ'; ws.getCell('G2').font = fontHeader; ws.getCell('G2').alignment = { horizontal: 'center' };
+    if (typeof this.getKhmerHeaderDivider === 'function') {
+      const dividerUri = this.getKhmerHeaderDivider();
+      if (dividerUri && dividerUri.startsWith('data:image/png;base64,')) {
+        const dividerImgId = wb.addImage({ base64: dividerUri, extension: 'png' });
+        ws.addImage(dividerImgId, { tl: { col: 7.2, row: 2.1 }, ext: { width: 145, height: 12 } });
+      }
+    }
+    ws.mergeCells('A4:E4'); ws.getCell('A4').value = 'មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប'; ws.getCell('A4').font = fontHeader;
+    ws.mergeCells('A5:E5'); ws.getCell('A5').value = 'វិទ្យាល័យ ២៨ មករា'; ws.getCell('A5').font = fontHeader;
+
+    const mainTitle = (plan.title || '').trim() || this.getDefaultRoomSummaryTitle(p);
+    const subTitle = (plan.dateText || '').trim() || this.getDefaultRoomSummaryDateText(p);
+    ws.mergeCells('A7:K7'); ws.getCell('A7').value = mainTitle; ws.getCell('A7').font = { ...fontTitle, size: 14 }; ws.getCell('A7').alignment = { horizontal: 'center' };
+    ws.mergeCells('A8:K8'); ws.getCell('A8').value = subTitle; ws.getCell('A8').font = fontTitle; ws.getCell('A8').alignment = { horizontal: 'center' };
+
+    // Table Headers (Rows 10 & 11)
+    ws.mergeCells('A10:A11'); ws.getCell('A10').value = 'លេខ\nបន្ទប់';
+    ws.mergeCells('B10:F10'); ws.getCell('B10').value = 'ថ្នាក់វិទ្យាល័យ';
+    ws.mergeCells('G10:I10'); ws.getCell('G10').value = 'ថ្នាក់អនុវិទ្យាល័យ';
+    ws.mergeCells('J10:J11'); ws.getCell('J10').value = 'សរុប';
+    ws.mergeCells('K10:K11'); ws.getCell('K10').value = 'ផ្សេងៗ';
+
+    cols.forEach((c, idx) => {
+      ws.getCell(11, 2 + idx).value = c.label;
+    });
+
+    for (let r = 10; r <= 11; r++) {
+      ws.getRow(r).height = 24;
+      for (let c = 1; c <= 11; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = fontHeader;
+        cell.fill = peachFill;
+        cell.border = thinBorder;
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      }
+    }
+
+    // Data Rows
+    const colTotals = {};
+    cols.forEach(c => { colTotals[c.key] = 0; });
+    let grandTotal = 0;
+
+    (plan.rows || []).forEach((row, idx) => {
+      const excelRowNum = 12 + idx;
+      const exRow = ws.getRow(excelRowNum);
+      exRow.height = 24;
+
+      const rmVal = !isNaN(parseInt(row.room, 10)) ? parseInt(row.room, 10) : (row.room || (idx + 1));
+      ws.getCell(excelRowNum, 1).value = rmVal;
+      ws.getCell(excelRowNum, 1).font = fontBold;
+
+      let rowSum = 0;
+      cols.forEach((c, cIdx) => {
+        const v = Math.max(0, parseInt(row.counts && row.counts[c.key], 10) || 0);
+        rowSum += v;
+        colTotals[c.key] += v;
+        ws.getCell(excelRowNum, 2 + cIdx).value = v > 0 ? v : '';
+        ws.getCell(excelRowNum, 2 + cIdx).font = fontBody;
+      });
+      grandTotal += rowSum;
+
+      ws.getCell(excelRowNum, 10).value = rowSum;
+      ws.getCell(excelRowNum, 10).font = fontBold;
+      ws.getCell(excelRowNum, 11).value = row.note || '';
+      ws.getCell(excelRowNum, 11).font = fontBody;
+
+      for (let c = 1; c <= 11; c++) {
+        const cell = ws.getCell(excelRowNum, c);
+        cell.border = thinBorder;
+        cell.alignment = { horizontal: c === 11 ? 'left' : 'center', vertical: 'middle' };
+      }
+    });
+
+    // Totals Row
+    const totalRowNum = 12 + (plan.rows || []).length;
+    ws.getRow(totalRowNum).height = 25;
+    ws.getCell(totalRowNum, 1).value = 'សរុប';
+    cols.forEach((c, cIdx) => {
+      ws.getCell(totalRowNum, 2 + cIdx).value = colTotals[c.key] > 0 ? colTotals[c.key] : '';
+    });
+    ws.getCell(totalRowNum, 10).value = grandTotal;
+    ws.getCell(totalRowNum, 11).value = `${(plan.rows || []).length} បន្ទប់`;
+    for (let c = 1; c <= 11; c++) {
+      const cell = ws.getCell(totalRowNum, c);
+      cell.font = fontBold;
+      cell.fill = totalFill;
+      cell.border = thinBorder;
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+
+    const buf = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ចំនួនសិស្សតាមបន្ទប់_${p || 'exam'}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.showToast('បាននាំចេញឯកសារ Excel ជោគជ័យ!', 'success');
   }
 
   updateExamRoomDropdowns() {
@@ -33005,6 +34065,8 @@ class ScoreManagementApp {
     const lateAndTransferredCandidates = [];
     const guestBottomCandidates = [];
 
+    const keepTransferredAtBottom = (sortOrder === 'transferBottom');
+
     gradeMatched.forEach(s => {
       if (this.isIncompleteLateStudent(s)) return;
 
@@ -33014,37 +34076,38 @@ class ScoreManagementApp {
         } else {
           regularCandidates.push(s);
         }
-      } else if (this.isTransferredStudent(s, selectedGrade) || this.isLateJoinStudent(s)) {
+      } else if (keepTransferredAtBottom && (this.isTransferredStudent(s, selectedGrade) || this.isLateJoinStudent(s))) {
+        lateAndTransferredCandidates.push(s);
+      } else if (this.isLateJoinStudent(s)) {
         lateAndTransferredCandidates.push(s);
       } else {
         regularCandidates.push(s);
       }
     });
 
-    regularCandidates.sort((a, b) => (a.khmerName || '').localeCompare(b.khmerName || '', 'km'));
-    guestBottomCandidates.sort((a, b) => (a.khmerName || '').localeCompare(b.khmerName || '', 'km'));
+    const compareKhmerName = (a, b) => {
+      const nameA = (this.cleanStudentName ? this.cleanStudentName(a.khmerName || '') : (a.khmerName || '')).trim();
+      const nameB = (this.cleanStudentName ? this.cleanStudentName(b.khmerName || '') : (b.khmerName || '')).trim();
+      return nameA.localeCompare(nameB, 'km');
+    };
+
+    regularCandidates.sort(compareKhmerName);
+    guestBottomCandidates.sort(compareKhmerName);
 
     // In Group 2 (Transferred & Late-join students):
-    // 1. Transferred students come first
-    // 2. Late-join students (END-xxxx) come after transferred students
-    // 3. For END students, order by their number sequence (e.g. END-1800, END-1801...)
-    // 4. For transferred students, order by natural position / registration sequence
+    // 1. Transferred students come first (sorted alphabetically by Khmer name)
+    // 2. Late-join students (END-xxxx) come after transferred students (ordered by END number, then Khmer name)
     lateAndTransferredCandidates.sort((a, b) => {
       const isEndA = Boolean(String(a.id || '').match(/END-\s*(\d+)/i) || a.isLateEntry);
       const isEndB = Boolean(String(b.id || '').match(/END-\s*(\d+)/i) || b.isLateEntry);
-      if (!isEndA && isEndB) return -1; // Transferred student before late entry
-      if (isEndA && !isEndB) return 1;  // Late entry after transferred student
+      if (!isEndA && isEndB) return -1;
+      if (isEndA && !isEndB) return 1;
       if (isEndA && isEndB) {
         const numA = parseInt((String(a.id || '').match(/END-\s*(\d+)/i) || [0, 0])[1], 10);
         const numB = parseInt((String(b.id || '').match(/END-\s*(\d+)/i) || [0, 0])[1], 10);
         if (numA && numB && numA !== numB) return numA - numB;
       }
-      const idxA = this.students.findIndex(s => s.id === a.id);
-      const idxB = this.students.findIndex(s => s.id === b.id);
-      if (idxA !== -1 && idxB !== -1) {
-        return idxA - idxB;
-      }
-      return (a.khmerName || '').localeCompare(b.khmerName || '', 'km');
+      return compareKhmerName(a, b);
     });
 
     // First reuse any existing incomplete late students belonging to this grade
@@ -33131,7 +34194,11 @@ class ScoreManagementApp {
       }
 
       const deskIndex = idx + 1;
-      const roomNum = startRoom + roomIndex;
+      // Room sharing plan (រៀបចំចំនួនសិស្សតាមបន្ទប់) overrides sequential rooms when active for this grade
+      const plannedRoom = (typeof this.resolvePlannedExamRoomNumber === 'function')
+        ? this.resolvePlannedExamRoomNumber(selectedGrade, idx)
+        : null;
+      const roomNum = plannedRoom !== null ? plannedRoom : (startRoom + roomIndex);
       const existing = (this.examArrangements || []).find(e => e.studentId === stu.id);
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
       const isGuest = !isIncompleteLate && this.isGuestStudent(stu);
@@ -33589,7 +34656,10 @@ class ScoreManagementApp {
         roomIndex = Math.floor(i / studentsPerRoom);
       }
       item.deskNumber = String(i + 1).padStart(2, '0');
-      item.roomNumber = String(startRoom + roomIndex).padStart(2, '0');
+      const plannedRoom = (typeof this.resolvePlannedExamRoomNumber === 'function')
+        ? this.resolvePlannedExamRoomNumber(selectedGrade, i)
+        : null;
+      item.roomNumber = String(plannedRoom !== null ? plannedRoom : (startRoom + roomIndex)).padStart(2, '0');
     });
 
     // Also update relative order in this.students if both exist
@@ -34022,6 +35092,184 @@ class ScoreManagementApp {
       Object.assign(this.scores[stuId]['sem2_exam'], this.scores[stuId][normalizedPeriod]);
       Object.assign(this.scores[stuId]['sem2_overall'], this.scores[stuId][normalizedPeriod]);
     }
+  }
+
+  buildSecretCodePrintSheetHtml(gradeKey, subjects, roomsMap, roomKeys, activePeriodKey) {
+    const gradeLabels = {
+      grade_7: 'ថ្នាក់ទី៧',
+      grade_8: 'ថ្នាក់ទី៨',
+      grade_9: 'ថ្នាក់ទី៩',
+      grade_10: 'ថ្នាក់ទី១០',
+      grade_11_sci: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ (11SC)',
+      grade_11_soc: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម (11SS)',
+      grade_12_sci: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ (12SC)',
+      grade_12_soc: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)'
+    };
+    const gradeTitle = gradeLabels[gradeKey] || gradeKey;
+    const periodTitle = this.getExamPeriodTitle(activePeriodKey) || 'ប្រឡង';
+    const cfg = this.getExamConfigForGrade(gradeKey, activePeriodKey);
+    const examDateSub = (cfg && cfg.date)
+      ? this.formatExamDateIsoToKhmerSubtitle(cfg.date)
+      : 'សម័យប្រឡង ................................';
+
+    const dividerUri = typeof this.getKhmerHeaderDivider === 'function' ? this.getKhmerHeaderDivider() : '';
+    const dividerHtml = dividerUri
+      ? `<img src="${dividerUri}" alt="ក្បាច់ក្រោមបាវចនា" style="height: 11px; width: auto; display: inline-block; margin-top: 2px;">`
+      : '';
+
+    const gradeSecrets = (this.roomSubjectSecrets && this.roomSubjectSecrets[gradeKey]) || {};
+    let totalStudents = 0;
+
+    const headRow1 = subjects.map(s => `<th>${s.code}</th>`).join('');
+    const headRow2 = subjects.map(s => `<th>${s.name}</th>`).join('');
+
+    const bodyRowsHtml = roomKeys.map(rm => {
+      const stuCount = (roomsMap[rm] || []).length;
+      totalStudents += stuCount;
+      const rmSecrets = gradeSecrets[rm] || gradeSecrets[String(rm).padStart(2, '0')] || {};
+      const cells = subjects.map(s => {
+        const val = rmSecrets[s.code] || '';
+        return `<td>${val}</td>`;
+      }).join('');
+      return `
+        <tr>
+          <td style="font-weight: 800;">${rm}</td>
+          <td style="font-weight: 700;">${stuCount}</td>
+          ${cells}
+        </tr>
+      `;
+    }).join('');
+
+    // Official footer (Lunar & Solar date + Role + Director name)
+    const khmerMonths = [
+      '', 'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា',
+      'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
+    ];
+    const now = new Date();
+    const curIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const lunarStr = typeof this.getKhmerLunarDate === 'function' ? this.getKhmerLunarDate(curIso) : '';
+    const dKh = this.toKhmerNum(String(now.getDate()).padStart(2, '0'));
+    const mName = khmerMonths[now.getMonth() + 1] || '';
+    const yKh = this.toKhmerNum(String(now.getFullYear()));
+    const roleTitle = this.sigConfig?.roleTitle || 'ប្រធានមណ្ឌល';
+    const directorName = (this.sigConfig?.directorName || this.examDirectorNameInput?.value || '').trim();
+
+    return `
+      <div class="secret-print-sheet">
+        <div class="secret-print-header">
+          <div class="secret-print-header-left">
+            <div>មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+            <div>វិទ្យាល័យ ២៨ មករា</div>
+          </div>
+          <div class="secret-print-header-right">
+            <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            <div>${dividerHtml}</div>
+          </div>
+        </div>
+
+        <div class="secret-print-title-block">
+          <div class="secret-print-main-title">តារាងអក្សរសម្ងាត់${periodTitle} — ${gradeTitle}</div>
+          <div class="secret-print-sub-title">${examDateSub}</div>
+        </div>
+
+        <table class="secret-print-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width: 54px;">លេខ<br>បន្ទប់</th>
+              <th rowspan="2" style="width: 54px;">ចំនួន<br>សិស្ស</th>
+              ${headRow1}
+            </tr>
+            <tr>
+              ${headRow2}
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRowsHtml}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>សរុប</td>
+              <td>${totalStudents}</td>
+              <td colspan="${subjects.length}" style="text-align: left; padding-left: 10px;">សរុបបន្ទប់៖ ${roomKeys.length} បន្ទប់ • សិស្សសរុប៖ ${totalStudents} នាក់</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="secret-print-footer">
+          <div class="secret-print-sign-box">
+            ${lunarStr ? `<div>${lunarStr}</div>` : ''}
+            <div>ស្រីស្នំ ថ្ងៃទី ${dKh} ខែ ${mName} ឆ្នាំ ${yKh}</div>
+            <div class="secret-print-sign-role">${roleTitle}</div>
+            ${directorName ? `<div style="margin-top: 44px; font-weight: 700;">${directorName}</div>` : '<div style="height: 48px;"></div>'}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  printExamSecretCodes({ allGrades = false } = {}) {
+    if (!this.examSecretPrintArea) {
+      window.print();
+      return;
+    }
+
+    const activePeriodKey = this.getCurrentExamPrepPeriod();
+    const allGradeKeys = [
+      'grade_7', 'grade_8', 'grade_9',
+      'grade_10', 'grade_11_sci', 'grade_11_soc',
+      'grade_12_sci', 'grade_12_soc'
+    ];
+    const currentGrade = this.examSecretGradeSelect ? this.examSecretGradeSelect.value : 'grade_7';
+    const targetGrades = allGrades ? allGradeKeys : [currentGrade];
+
+    const sheetsHtml = [];
+    targetGrades.forEach(gradeKey => {
+      const allSubjects = this.getMatrixSubjectsForGrade(gradeKey);
+      const visibleSubjects = (!allGrades && this.selectedSecretSubjectCodes && this.currentMatrixGrade === gradeKey)
+        ? allSubjects.filter(s => this.selectedSecretSubjectCodes.has(s.code))
+        : allSubjects;
+      if (!visibleSubjects || visibleSubjects.length === 0) return;
+
+      const studentsInGrade = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, gradeKey));
+      if (studentsInGrade.length === 0) return;
+
+      const roomsMap = {};
+      studentsInGrade.forEach(item => {
+        const rawRm = item.roomNumber || '1';
+        const rm = String(parseInt(rawRm, 10) || 1);
+        if (!roomsMap[rm]) roomsMap[rm] = [];
+        roomsMap[rm].push(item);
+      });
+      const roomKeys = Object.keys(roomsMap).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
+      if (roomKeys.length === 0) return;
+
+      sheetsHtml.push(this.buildSecretCodePrintSheetHtml(gradeKey, visibleSubjects, roomsMap, roomKeys, activePeriodKey));
+    });
+
+    if (sheetsHtml.length === 0) {
+      this.showToast('មិនទាន់មានទិន្នន័យបន្ទប់ និងអក្សរសម្ងាត់សម្រាប់បោះពុម្ពទេ!', 'error');
+      return;
+    }
+
+    this.examSecretPrintArea.innerHTML = sheetsHtml.join('');
+
+    let pageStyleEl = document.getElementById('dynamicExamPrintPageStyle');
+    if (!pageStyleEl) {
+      pageStyleEl = document.createElement('style');
+      pageStyleEl.id = 'dynamicExamPrintPageStyle';
+      document.head.appendChild(pageStyleEl);
+    }
+    pageStyleEl.textContent = '@media print { @page { size: A4 portrait; margin: 6mm 6mm 6mm 6mm; } }';
+
+    document.body.classList.add('printing-secret-codes');
+    const cleanup = () => {
+      document.body.classList.remove('printing-secret-codes');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
   }
 
   renderExamSecretMatrixTable() {
@@ -43665,6 +44913,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             examLateStudentCountsByPeriod: this.examLateStudentCountsByPeriod || {},
             examGradeSettings: this.examGradeSettings || {},
             examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
+            examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
             curriculumConfigs: this.curriculumConfigs || {},
             classSections: Array.isArray(this.classSections) ? this.classSections : [],
             examSubjectOrders: this.examSubjectOrders || {},
@@ -43828,6 +45077,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
                 }
                 if (v.examGradeSettingsByPeriod && typeof v.examGradeSettingsByPeriod === 'object') {
                   this.examGradeSettingsByPeriod = { ...(this.examGradeSettingsByPeriod || {}), ...v.examGradeSettingsByPeriod };
+                }
+                if (v.examRoomPlansByPeriod && typeof v.examRoomPlansByPeriod === 'object') {
+                  this.examRoomPlansByPeriod = { ...(this.examRoomPlansByPeriod || {}), ...v.examRoomPlansByPeriod };
                 }
                 if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
                   this.examArrangements = v.examArrangements;

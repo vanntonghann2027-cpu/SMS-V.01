@@ -27,7 +27,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261215_10">
+  <link rel="stylesheet" href="css/style.css?v=20261217_06">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261204_3">
 </head>
@@ -1684,6 +1684,9 @@
             <button type="button" class="exam-tab-btn" id="tabExamAttendanceBtn" data-tab="examAttendance">
               បញ្ជីឈ្មោះនិងបញ្ជីស្រង់អវត្តមានសិស្សតាមបន្ទប់
             </button>
+            <button type="button" class="exam-tab-btn" id="tabExamRoomSummaryBtn" data-tab="examRoomSummary">
+              <span class="tab-icon">🏫</span> ចំនួនសិស្សតាមបន្ទប់
+            </button>
           </div>
 
           <!-- TAB 1: រៀបចំបញ្ជីឈ្មោះ: លេខបន្ទប់និងលេខតុ -->
@@ -1840,8 +1843,14 @@
                     <button type="button" class="btn-exam-purple" id="btnSaveSecretMatrix">
                       <i class="ri-save-line"></i> រក្សាទុក
                     </button>
-                    <button type="button" class="btn-exam-blue" id="btnPrintSecretCodes">
+                    <button type="button" class="btn-exam-blue" id="btnPrintSecretCodes"
+                      title="បោះពុម្ពតារាងអក្សរសម្ងាត់សម្រាប់កម្រិតថ្នាក់ដែលកំពុងជ្រើស (មានក្បាល និងជើងផ្លូវការ)">
                       <i class="ri-printer-line"></i> បោះពុម្ព
+                    </button>
+                    <button type="button" class="btn-exam-blue" id="btnPrintAllSecretCodes"
+                      style="background: linear-gradient(135deg, #0f766e, #0d9488); border-color: #0f766e;"
+                      title="បោះពុម្ពតារាងអក្សរសម្ងាត់គ្រប់កម្រិតថ្នាក់ទាំងអស់ម្ដងតែមួយ (១ កម្រិតថ្នាក់ ១ ទំព័រ)">
+                      <i class="ri-pages-line"></i> បោះពុម្ពគ្រប់កម្រិតថ្នាក់
                     </button>
                   </div>
                 </div>
@@ -1860,6 +1869,9 @@
                     សូមធ្វើការរៀបចំបញ្ជីឈ្មោះក្នុងផ្ទាំងទី១ "រៀបចំបញ្ជីឈ្មោះលេខបន្ទប់និងលេខតុ" ជាមុនសិន!
                   </div>
                 </div>
+
+                <!-- Official Printable Sheets for Secret Codes (Hidden on screen, shown on print) -->
+                <div id="examSecretPrintArea" class="secret-print-area"></div>
               </div>
             </div>
           </div>
@@ -1934,6 +1946,187 @@
                 <!-- Printable Document Preview matching Cambodian MoEYS Standards -->
                 <div class="exam-doc-preview-wrapper" id="examDocPrintableArea">
                   <!-- Generated dynamically for selected room or all rooms -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: រៀបចំនួនសិស្សតាមបន្ទប់ (Room Distribution & Shared-Room Planner) -->
+          <div class="exam-tab-content" id="examTabRoomSummaryContent" style="display: none;">
+            <div class="exam-card">
+              <div class="exam-card-header" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                <div>
+                  <h3 class="exam-card-title" style="margin: 0;">🏫 រៀបចំនួនសិស្សតាមបន្ទប់ប្រឡង (អាចផ្គុំ ២ កម្រិតថ្នាក់ក្នុង ១ បន្ទប់)</h3>
+                  <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+                    ជួយរៀបចំបែងចែក និងផ្គុំសិស្សផ្សេងកម្រិតថ្នាក់ចូលបន្ទប់តែមួយ ដើម្បីសន្សំបន្ទប់ប្រឡង
+                  </div>
+                </div>
+              </div>
+              <div class="exam-card-body">
+                <!-- Round / Shift Selector Bar (រៀបចំការប្រឡង ២ លើក / ២ វេន) -->
+                <div class="rs-round-bar no-print">
+                  <span class="rs-round-label"><i class="ri-calendar-schedule-line"></i> ជ្រើសរើសវេន/លើកប្រឡង៖</span>
+                  <div class="rs-round-switcher">
+                    <button type="button" class="rs-round-btn" id="btnRoomRound1"
+                      title="លើកទី១៖ ថ្នាក់វិទ្យាល័យ (១០, ១១ពិត, ១១សង្គម, ១២ពិត, ១២សង្គម) — អាចកំណត់កាលបរិច្ឆេទដោយឡែក ឧ. ថ្ងៃទី២១">
+                      <i class="ri-number-1"></i> លើកទី១ (វិទ្យាល័យ ១០-១២)
+                    </button>
+                    <button type="button" class="rs-round-btn" id="btnRoomRound2"
+                      title="លើកទី២៖ ថ្នាក់អនុវិទ្យាល័យ (៧, ៨, ៩) — ប្រើបន្ទប់លេខ 1, 2, 3... ឡើងវិញ និងកំណត់កាលបរិច្ឆេទដោយឡែក ឧ. ថ្ងៃទី២៣">
+                      <i class="ri-number-2"></i> លើកទី២ (អនុវិទ្យាល័យ ៧-៩)
+                    </button>
+                    <button type="button" class="rs-round-btn active" id="btnRoomRoundAll"
+                      title="បង្ហាញ និងរៀបចំគ្រប់កម្រិតថ្នាក់ទាំងអស់ក្នុងតារាងតែមួយ">
+                      <i class="ri-layout-grid-line"></i> រួមគ្នាទាំងអស់ (១ លើក)
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Controls Row -->
+                <div class="exam-controls-row room-summary-controls-row" style="flex-wrap: wrap; gap: 0.65rem; align-items: flex-end;">
+                  <div class="exam-control-item" style="min-width: 210px; flex: 1 1 210px;">
+                    <label class="exam-label" for="examRoomSummaryTitleInput">ចំណងជើងតារាង</label>
+                    <input type="text" id="examRoomSummaryTitleInput" class="exam-input-orange"
+                      placeholder="ឧ. ចំនួនសិស្សតាមបន្ទប់តេស្តដើមឆ្នាំ" style="width: 100%;" />
+                  </div>
+
+                  <div class="exam-control-item" style="min-width: 145px;">
+                    <label class="exam-label" for="examRoomSummaryDatePicker">ថ្ងៃខែប្រឡង (លើកនេះ)</label>
+                    <input type="date" id="examRoomSummaryDatePicker" class="exam-input-orange"
+                      title="ជ្រើសរើសថ្ងៃខែប្រឡងសម្រាប់លើកនេះ (ឧ. លើកទី១ ថ្ងៃទី២១ / លើកទី២ ថ្ងៃទី២៣)" style="width: 100%;" />
+                  </div>
+
+                  <div class="exam-control-item" style="min-width: 185px;">
+                    <label class="exam-label" for="examRoomSummaryDateInput">សម័យប្រឡង (បង្ហាញលើតារាង)</label>
+                    <input type="text" id="examRoomSummaryDateInput" class="exam-input-orange"
+                      placeholder="ឧ. សម័យប្រឡង ២១ ធ្នូ ២០២៦" style="width: 100%;" />
+                  </div>
+
+                  <div class="exam-control-item">
+                    <label class="exam-label" for="examRoomSummaryPerGradeInput">សិស្ស/១កម្រិត</label>
+                    <input type="number" id="examRoomSummaryPerGradeInput" class="exam-input-orange exam-num-input"
+                      value="25" min="1" max="100" title="ចំនួនសិស្សអតិបរមាក្នុង ១ កម្រិតថ្នាក់សម្រាប់ ១ បន្ទប់ (ឧ. 25+25 = 50 នាក់)" />
+                  </div>
+
+                  <div class="exam-control-item">
+                    <label class="exam-label" for="examRoomSummaryModeSelect">របៀបផ្គុំបន្ទប់</label>
+                    <select id="examRoomSummaryModeSelect" class="exam-input-orange" style="min-width: 210px;">
+                      <option value="pair_by_level" selected>ផ្គុំសន្សំបន្ទប់ (វិទ្យាល័យ/អនុវិទ្យាល័យ)</option>
+                      <option value="pair_all">ផ្គុំសន្សំបន្ទប់អតិបរមា (គ្រប់កម្រិត)</option>
+                      <option value="single">១ កម្រិតថ្នាក់ / ១ បន្ទប់ (មិនផ្គុំ)</option>
+                    </select>
+                  </div>
+
+                  <div class="exam-control-item" style="display: flex; align-items: center; padding-bottom: 6px;">
+                    <label for="examRoomSummaryAutoCascadeChk"
+                      style="display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.84rem; font-weight: 700; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; padding: 0.42rem 0.7rem; border-radius: 8px; user-select: none;"
+                      title="ពេលបញ្ចូលចំនួនសិស្សក្នុងបន្ទប់ណាមួយ (ឧ. 10 ឬ 25) ប្រព័ន្ធនឹងបំពេញបន្ទប់បន្តបន្ទាប់ 25 នាក់ដោយស្វ័យប្រវត្តិរហូតអស់សិស្ស។ ដកធីកដើម្បីកែដោយដៃតែ ១ ប្រអប់។">
+                      <input type="checkbox" id="examRoomSummaryAutoCascadeChk" checked style="width: 16px; height: 16px; accent-color: #2563eb; cursor: pointer;" />
+                      <span>បំពេញបន្តស្វ័យប្រវត្តិ</span>
+                    </label>
+                  </div>
+
+                  <div class="exam-control-actions" style="display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center;">
+                    <button type="button" class="btn-exam-green" id="btnAutoBuildRoomSummary"
+                      title="រៀបចំនួនសិស្សតាមបន្ទប់ដោយស្វ័យប្រវត្តិ (ផ្គុំ ២ ថ្នាក់ក្នុង ១ បន្ទប់ ដើម្បីសន្សំបន្ទប់)">
+                      <i class="ri-magic-line"></i> រៀបស្វ័យប្រវត្តិ
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnSyncRoomSummaryFromTab1"
+                      style="color: #0369a1; border-color: #7dd3fc; background: #f0f9ff; font-weight: 700;"
+                      title="ទាញយកចំនួនសិស្សតាមបន្ទប់ពីផ្ទាំងទី១ (រៀបចំបញ្ជីឈ្មោះ)">
+                      <i class="ri-download-2-line"></i> ទាញពីផ្ទាំងទី១
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnAddRoomSummaryRow"
+                      style="color: #047857; border-color: #6ee7b7; background: #ecfdf5; font-weight: 700;"
+                      title="បន្ថែមបន្ទប់ថ្មី ១ ជួរ">
+                      <i class="ri-add-line"></i> បន្ថែមបន្ទប់
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnClearRoomSummaryTable"
+                      style="color: #dc2626; border-color: #fca5a5; background: #fef2f2; font-weight: 700;"
+                      title="សម្អាតចំនួនសិស្សទាំងអស់ក្នុងតារាង ដើម្បីវាយបញ្ចូលដោយដៃថ្មី">
+                      <i class="ri-eraser-line"></i> សម្អាត
+                    </button>
+                    <button type="button" class="btn-exam-purple" id="btnSaveRoomSummary"
+                      title="រក្សាទុកតារាងចំនួនសិស្សតាមបន្ទប់">
+                      <i class="ri-save-line"></i> រក្សាទុក
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnApplyRoomSummaryToTab1"
+                      style="color: #b45309; border-color: #fcd34d; background: #fffbeb; font-weight: 700;"
+                      title="អនុវត្តលេខបន្ទប់ដែលបានផ្គុំក្នុងតារាងនេះ ទៅកាន់បញ្ជីឈ្មោះសិស្សក្នុងផ្ទាំងទី១">
+                      <i class="ri-send-plane-2-line"></i> អនុវត្តទៅផ្ទាំងទី១
+                    </button>
+                    <button type="button" class="btn btn-outline" id="btnExportRoomSummaryExcel"
+                      style="color: #15803d; border-color: #86efac; background: #f0fdf4; font-weight: 700;"
+                      title="នាំចេញជាឯកសារ Excel (.xlsx)">
+                      <i class="ri-file-excel-2-line"></i> Excel
+                    </button>
+                    <button type="button" class="btn-exam-blue" id="btnPrintRoomSummary"
+                      title="បោះពុម្ពតារាងចំនួនសិស្សតាមបន្ទប់">
+                      <i class="ri-printer-line"></i> បោះពុម្ព
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Live Quota Summary Strip (screen only, hidden on print) -->
+                <div id="examRoomSummaryQuotaBar" class="room-summary-quota-bar">
+                  <!-- Populated dynamically via JS -->
+                </div>
+
+                <!-- Official Printable Document Sheet -->
+                <div class="exam-doc-preview-wrapper room-summary-preview-wrapper" id="examRoomSummaryPrintableArea">
+                  <div class="room-summary-sheet" id="examRoomSummarySheet">
+                    <div class="room-summary-doc-header">
+                      <div class="room-summary-header-left">
+                        <div class="rs-org-line" id="rsHeaderOffice">មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+                        <div class="rs-org-line" id="rsHeaderSchool">វិទ្យាល័យ ២៨ មករា</div>
+                      </div>
+                      <div class="room-summary-header-right">
+                        <div class="rs-kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div>
+                        <div class="rs-motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+                        <div id="rsMottoDivider"></div>
+                      </div>
+                    </div>
+
+                    <div class="room-summary-doc-title-block">
+                      <div class="rs-main-title" id="rsDocMainTitle">ចំនួនសិស្សតាមបន្ទប់ប្រឡង</div>
+                      <div class="rs-sub-title" id="rsDocSubTitle">សម័យប្រឡង ...</div>
+                    </div>
+
+                    <div class="room-summary-table-wrap">
+                      <table class="room-summary-table" id="examRoomSummaryTable">
+                        <thead>
+                          <tr>
+                            <th rowspan="2" style="width: 68px;">លេខ<br>បន្ទប់</th>
+                            <th colspan="5">ថ្នាក់វិទ្យាល័យ</th>
+                            <th colspan="3">ថ្នាក់អនុវិទ្យាល័យ</th>
+                            <th rowspan="2" style="width: 72px;">សរុប</th>
+                            <th rowspan="2" style="min-width: 110px;">ផ្សេងៗ</th>
+                            <th rowspan="2" class="rs-col-action no-print" style="width: 44px;">លុប</th>
+                          </tr>
+                          <tr>
+                            <th style="width: 66px;">10</th>
+                            <th style="width: 70px;">11ពិត</th>
+                            <th style="width: 76px;">11សង្គម</th>
+                            <th style="width: 70px;">12ពិត</th>
+                            <th style="width: 76px;">12សង្គម</th>
+                            <th style="width: 60px;">7</th>
+                            <th style="width: 60px;">8</th>
+                            <th style="width: 60px;">9</th>
+                          </tr>
+                        </thead>
+                        <tbody id="examRoomSummaryTableBody">
+                          <!-- Populated dynamically via JS -->
+                        </tbody>
+                        <tfoot id="examRoomSummaryTableFoot">
+                          <!-- Totals row populated dynamically via JS -->
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    <div class="room-summary-doc-footer" id="examRoomSummaryDocFooter">
+                      <!-- Official date & signature block for print -->
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -6589,11 +6782,7 @@
   <div id="smsLoginOverlay" class="sms-login-overlay" role="dialog" aria-modal="true" aria-labelledby="smsLoginTitle">
     <div class="sms-login-split">
       <!-- Left Hero Photo Panel (Clean, Bright 28 Makara High School & Students) -->
-      <section class="sms-login-hero" aria-label="28 Makara High School">
-        <footer class="sms-login-hero-footer">
-          រៀបចំដោយក្រុមការងារ ICT វិទ្យាល័យ ២៨ មករា
-        </footer>
-      </section>
+      <section class="sms-login-hero" aria-label="28 Makara High School"></section>
 
       <!-- Right Floating Login Card Area -->
       <section class="sms-login-panel">
@@ -6737,7 +6926,7 @@
   </script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261215_1"></script>
+  <script src="js/app.js?v=20261217_05"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
