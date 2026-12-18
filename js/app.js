@@ -36236,7 +36236,9 @@ class ScoreManagementApp {
       const stuDesk = stu.deskNumber || seqNum;
 
       let val = undefined;
-      const periodsToCheck = [periodKey, 'test_early', 'year_start_test', 'sem1_exam', 'sem1_overall', 'sem2_exam', 'sem2_overall'];
+      const periodsToCheck = (periodKey === 'test_early' || periodKey === 'year_start_test')
+        ? ['test_early', 'year_start_test']
+        : [periodKey];
       for (const p of periodsToCheck) {
         const pd = this.scores[sId]?.[p];
         if (pd) {
@@ -36636,7 +36638,9 @@ class ScoreManagementApp {
       const stuDesk = stu.deskNumber || seqNum;
 
       let val = undefined;
-      const periodsToCheck = [periodKey, 'test_early', 'year_start_test', 'sem1_exam', 'sem1_overall', 'sem2_exam', 'sem2_overall'];
+      const periodsToCheck = (periodKey === 'test_early' || periodKey === 'year_start_test')
+        ? ['test_early', 'year_start_test']
+        : [periodKey];
       for (const p of periodsToCheck) {
         const pd = this.scores[sId]?.[p];
         if (pd) {
@@ -37853,7 +37857,9 @@ class ScoreManagementApp {
       const stuDesk = stu.deskNumber || seqNum;
 
       let val = undefined;
-      const periodsToCheck = [periodKey, 'test_early', 'year_start_test', 'sem1_exam', 'sem1_overall', 'sem2_exam', 'sem2_overall'];
+      const periodsToCheck = (periodKey === 'test_early' || periodKey === 'year_start_test')
+        ? ['test_early', 'year_start_test']
+        : [periodKey];
       for (const p of periodsToCheck) {
         const pd = this.scores[sId]?.[p];
         if (pd) {
@@ -39751,7 +39757,9 @@ class ScoreManagementApp {
       const stuDesk = stu.deskNumber || seqNum;
 
       let val = undefined;
-      const periodsToCheck = [periodKey, 'test_early', 'year_start_test', 'sem1_exam', 'sem1_overall', 'sem2_exam', 'sem2_overall'];
+      const periodsToCheck = (periodKey === 'test_early' || periodKey === 'year_start_test')
+        ? ['test_early', 'year_start_test']
+        : [periodKey];
       for (const p of periodsToCheck) {
         const pd = this.scores[sId]?.[p];
         if (pd) {

@@ -16,7 +16,7 @@ import base64
 import uuid
 import numpy as np
 
-PORT = 8080
+PORT = int(os.environ.get('PORT', 8080))
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 DATA_FILE = os.path.join(DATA_DIR, 'sms_data.json')
 BACKUP_DIR = os.path.join(DATA_DIR, 'backups')
@@ -1238,26 +1238,41 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def handle_api_data(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path in ('/health', '/api/health'):
+            self.end_cors_headers(200, 'application/json; charset=utf-8')
+            self.wfile.write(b'{"status": "ok"}')
+            return True
+
         if parsed.path == '/api/supabase-config':
             cfg_file = os.path.join(DATA_DIR, 'supabase_config.json')
+            env_url = os.environ.get('SUPABASE_URL', '').strip()
+            env_key = (os.environ.get('SUPABASE_ANON_KEY') or os.environ.get('SUPABASE_KEY', '')).strip()
+            env_teacher = os.environ.get('SUPABASE_TEACHER_NAME', '').strip()
             if os.path.exists(cfg_file):
                 try:
-                    with open(cfg_file, 'rb') as f:
-                        content = f.read()
+                    with open(cfg_file, 'r', encoding='utf-8') as f:
+                        file_cfg = json.load(f)
+                    if isinstance(file_cfg, dict):
+                        if not file_cfg.get('url') and env_url:
+                            file_cfg['url'] = env_url
+                        if not file_cfg.get('key') and env_key:
+                            file_cfg['key'] = env_key
+                        if not file_cfg.get('teacherName') and env_teacher:
+                            file_cfg['teacherName'] = env_teacher
                     self.end_cors_headers(200, 'application/json; charset=utf-8')
-                    self.wfile.write(content)
+                    self.wfile.write(json.dumps(file_cfg, ensure_ascii=False).encode('utf-8'))
                     return True
                 except Exception as e:
                     self.send_error(500, f"Read config error: {e}")
                     return True
             else:
                 default_cfg = {
-                    "url": "https://ztyqyvogvvkgaduwdjoy.supabase.co",
-                    "key": "",
-                    "teacherName": "teacher_mobile"
+                    "url": env_url or "https://ztyqyvogvvkgaduwdjoy.supabase.co",
+                    "key": env_key,
+                    "teacherName": env_teacher or "teacher_mobile"
                 }
                 self.end_cors_headers(200, 'application/json; charset=utf-8')
-                self.wfile.write(json.dumps(default_cfg).encode('utf-8'))
+                self.wfile.write(json.dumps(default_cfg, ensure_ascii=False).encode('utf-8'))
                 return True
 
         if parsed.path == '/api/data':
@@ -1294,6 +1309,7 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 body = self.rfile.read(length)
                 cfg = json.loads(body.decode('utf-8'))
                 cfg_file = os.path.join(DATA_DIR, 'supabase_config.json')
+                os.makedirs(DATA_DIR, exist_ok=True)
                 with open(cfg_file, 'w', encoding='utf-8') as f:
                     json.dump(cfg, f, ensure_ascii=False, indent=2)
                 self.end_cors_headers(200)
