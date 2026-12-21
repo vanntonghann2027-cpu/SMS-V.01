@@ -170,6 +170,12 @@
                   <span>Update ព័ត៌មានទៅ SIS</span>
                 </button>
               </li>
+              <li>
+                <button class="nav-item" data-period="student_id_verify" id="navStudentIdVerifyBtn">
+                  <i class="ri-shield-check-line" style="color: #2563eb;"></i>
+                  <span>ផ្ទៀងផ្ទាត់អត្តលេខ (វិ.២៨ មករា)</span>
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -765,6 +771,9 @@
 
         <!-- VIEW S: SMS -> SIS Student Profile Excel Sync Panel -->
         <section class="view-panel" id="sisSyncPanel" style="display: none;"></section>
+
+        <!-- VIEW IDV: School Student ID Verification Panel (វិ.២៨ មករា) -->
+        <section class="view-panel" id="studentIdVerifyPanel" style="display: none;"></section>
 
         <!-- VIEW U: Admin User Accounts & Permissions Panel (ការគ្រប់គ្រងគណនី និងកំណត់សិទ្ធិ SIS) -->
         <section class="view-panel" id="userAccountsPanel" style="display: none;">
@@ -6935,7 +6944,7 @@
   </script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261221_01"></script>
+  <script src="js/app.js?v=20261221_02"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
@@ -6953,6 +6962,9 @@
 
   <!-- SMS -> SIS Student Profile Excel Sync Module -->
   <script src="js/sis_sync.js?v=20261220_6"></script>
+
+  <!-- School Student ID Verification Module (វិ.២៨ មករា) -->
+  <script src="js/student_id_verify.js?v=20261221_3"></script>
 
   <!-- SIS Authentication & Role-Based Access Control Module -->
   <script src="js/auth_rbac.js?v=20261212_6"></script>

@@ -393,6 +393,13 @@ const PERIOD_DEFINITIONS = {
     icon: 'ri-refresh-line',
     type: 'sis_sync'
   },
+  student_id_verify: {
+    id: 'student_id_verify',
+    title: 'ផ្ទៀងផ្ទាត់អត្តលេខសិស្ស (វិ.២៨ មករា)',
+    desc: 'ផ្ទៀងផ្ទាត់ និងប្រើអត្តលេខឆ្នាំសិក្សាចាស់ សម្រាប់តែសិស្ស វិ.២៨ មករា និងសិស្សបោះបង់ចូលរៀនឡើងវិញ (មិនផ្ទៀងផ្ទាត់សិស្សផ្ទេរចូល)',
+    icon: 'ri-shield-check-line',
+    type: 'student_id_verify'
+  },
   test_early: {
     id: 'test_early',
     title: 'ពិន្ទុតេស្តដើមឆ្នាំ',
@@ -6660,6 +6667,7 @@ class ScoreManagementApp {
     this.curriculumConfigPanel = document.getElementById('curriculumConfigPanel');
     this.teacherManagementPanel = document.getElementById('teacherManagementPanel');
     this.sisSyncPanel = document.getElementById('sisSyncPanel');
+    this.studentIdVerifyPanel = document.getElementById('studentIdVerifyPanel');
     this.userAccountsPanel = document.getElementById('userAccountsPanel');
     this.navTeacherGroup = document.getElementById('navTeacherGroup');
     this.navTeacherGroupToggle = document.getElementById('navTeacherGroupToggle');
@@ -26764,6 +26772,9 @@ class ScoreManagementApp {
     } else if (periodKey === 'sis_sync') {
       const btn = document.querySelector('.nav-item[data-period="sis_sync"]');
       if (btn) btn.classList.add('active');
+    } else if (periodKey === 'student_id_verify') {
+      const btn = document.querySelector('.nav-item[data-period="student_id_verify"]');
+      if (btn) btn.classList.add('active');
     } else if (periodKey === 'exam_date_config') {
       const btn = document.querySelector('.nav-item[data-period="exam_date_config"]');
       if (btn) btn.classList.add('active');
@@ -26818,6 +26829,7 @@ class ScoreManagementApp {
     if (this.reportsPanel) this.reportsPanel.style.display = 'none';
     if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
     if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
+    if (this.studentIdVerifyPanel) this.studentIdVerifyPanel.style.display = 'none';
     if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
 
     const isExamScore = (meta.type === 'exam_score');
@@ -26900,6 +26912,26 @@ class ScoreManagementApp {
       if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
       if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
       if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'block';
+      if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
+      if (this.tableToolbar) this.tableToolbar.style.display = 'none';
+    } else if (meta.type === 'student_id_verify') {
+      this.currentViewTitle.style.display = 'block';
+      if (this.periodHeaderSelectWrapper) this.periodHeaderSelectWrapper.style.display = 'none';
+      this.studentViewActions.style.display = 'none';
+      this.gradeViewActions.style.display = 'none';
+      this.mentionFilterWrapper.style.display = 'none';
+      this.studentInfoPanel.style.display = 'none';
+      this.gradeSheetPanel.style.display = 'none';
+      this.overviewStatsPanel.style.display = 'none';
+      if (this.examPrepPanel) this.examPrepPanel.style.display = 'none';
+      if (this.examScorePanel) this.examScorePanel.style.display = 'none';
+      if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
+      if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
+      if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+      if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+      if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
+      if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
+      if (this.studentIdVerifyPanel) this.studentIdVerifyPanel.style.display = 'block';
       if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
       if (this.tableToolbar) this.tableToolbar.style.display = 'none';
     } else if (meta.type === 'report') {
@@ -27379,6 +27411,10 @@ class ScoreManagementApp {
     } else if (meta.type === 'sis_sync') {
       if (window.SMSSisSync && typeof window.SMSSisSync.render === 'function') {
         window.SMSSisSync.render(this);
+      }
+    } else if (meta.type === 'student_id_verify') {
+      if (window.SMSStudentIdVerify && typeof window.SMSStudentIdVerify.render === 'function') {
+        window.SMSStudentIdVerify.render(this);
       }
     } else if (meta.type === 'profile') {
       this.renderStudentTable();
@@ -28404,8 +28440,8 @@ class ScoreManagementApp {
     const periodMeta = PERIOD_DEFINITIONS[period];
     if (!periodMeta) return;
 
-    // Do not alter or update if currently in exam prep, overview stats, reports, user accounts, or sis sync
-    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts' || periodMeta.type === 'sis_sync') {
+    // Do not alter or update if currently in exam prep, overview stats, reports, user accounts, sis sync, or id verify
+    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts' || periodMeta.type === 'sis_sync' || periodMeta.type === 'student_id_verify') {
       return;
     }
 
