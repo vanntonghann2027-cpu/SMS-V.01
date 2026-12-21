@@ -27505,8 +27505,8 @@ class ScoreManagementApp {
       tr.innerHTML = `
         <td style="text-align: center; font-weight: 600;">${index + 1}</td>
         <td>
-          <strong style="color: var(--primary);">${stu.id}</strong>
-          ${stu.geipId ? `<div style="margin-top: 2px;"><span class="geip-badge" title="GEIP ID: ${stu.geipId}"><i class="ri-shield-star-fill"></i> GEIP</span></div>` : ''}
+          <strong style="color: var(--primary);">${stu.geipId || stu.id}</strong>
+          ${stu.geipId ? `<div style="margin-top: 2px;"><span class="geip-badge" title="GEIP ID: ${stu.geipId}${stu.geipId !== stu.id ? ' | អត្តលេខ: ' + stu.id : ''}"><i class="ri-shield-star-fill"></i> GEIP</span></div>` : ''}
           ${this.isGuestStudent(stu) ? `<div style="margin-top: 2px;"><span style="display:inline-block; padding:1px 6px; border-radius:999px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; font-size:0.7rem; font-weight:700;">សិស្សផ្ញើ</span></div>` : ''}
         </td>
         <td>
@@ -45133,6 +45133,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
   }
 
   async pullFromSupabase({ silent = false, replaceLocalFromCloud = false } = {}) {
+    if (this._idUpdateInProgress) return 0;
     const cfg = this.getSupabaseConfig();
     if (!cfg || !cfg.url || !cfg.key) return 0;
 

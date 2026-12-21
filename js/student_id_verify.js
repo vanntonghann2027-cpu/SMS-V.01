@@ -669,6 +669,30 @@
       this.recomputeAllIdStatuses(smsIdToStudent);
     },
 
+    resolveLiveSmsStudent(item) {
+      if (!item || !this.app || !Array.isArray(this.app.students)) return item ? item.smsStudent : null;
+      const list = this.app.students;
+      const targetId = normalizeSpaces(item.smsId);
+      if (targetId) {
+        const byId = list.find(s => s && normalizeSpaces(s.id) === targetId);
+        if (byId) return byId;
+      }
+      if (item.smsStudent && list.includes(item.smsStudent)) {
+        return item.smsStudent;
+      }
+      const targetName = normalizeSpaces(item.smsName);
+      const targetClass = normalizeSpaces(item.smsClass);
+      if (targetName) {
+        const byNameCls = list.find(s => {
+          if (!s) return false;
+          const sName = normalizeSpaces(s.khmerName || `${s.lastName || ''} ${s.firstName || ''}`);
+          return sName === targetName && (!targetClass || normalizeSpaces(s.class) === targetClass);
+        });
+        if (byNameCls) return byNameCls;
+      }
+      return item.smsStudent || null;
+    },
+
     recomputeAllIdStatuses(existingMap) {
       const smsIdToStudent = existingMap || new Map();
       if (!existingMap) {
@@ -681,6 +705,8 @@
       // Track target IDs across rows to prevent assigning the same new ID to two students
       const targetIdCounts = new Map();
       for (const item of this.rows) {
+        const liveStu = this.resolveLiveSmsStudent(item);
+        if (liveStu) item.smsStudent = liveStu;
         const targetId = item.oldRecord ? item.oldRecord.oldId : toArabicDigits(normalizeSpaces(item.manualNewId));
         if (targetId && targetId !== item.smsId) {
           targetIdCounts.set(targetId, (targetIdCounts.get(targetId) || 0) + 1);
@@ -703,7 +729,7 @@
             item.selected = false;
           } else {
             const owner = smsIdToStudent.get(manualId);
-            if (owner && owner !== item.smsStudent) {
+            if (owner && normalizeSpaces(owner.id) !== normalizeSpaces(item.smsId)) {
               item.idStatus = 'collision';
               item.collisionOwner = `${normalizeSpaces(owner.khmerName)} (${normalizeSpaces(owner.class)})`;
               item.selected = false;
@@ -727,7 +753,7 @@
           item.selected = false;
         } else {
           const owner = smsIdToStudent.get(rec.oldId);
-          if (owner && owner !== item.smsStudent) {
+          if (owner && normalizeSpaces(owner.id) !== normalizeSpaces(item.smsId)) {
             item.idStatus = 'collision';
             item.collisionOwner = `${normalizeSpaces(owner.khmerName)} (${normalizeSpaces(owner.class)})`;
             item.selected = false;
@@ -1267,43 +1293,77 @@
       );
       if (!ok) return;
 
+      if (this.app) this.app._idUpdateInProgress = true;
       let updated = 0;
-      for (const item of targets) {
-        const oldId = item.smsId;
-        const newId = item.oldRecord ? item.oldRecord.oldId : toArabicDigits(normalizeSpaces(item.manualNewId));
-        if (!newId || oldId === newId) continue;
+      const nowIso = new Date().toISOString();
+      try {
+        for (const item of targets) {
+          const liveStu = this.resolveLiveSmsStudent(item);
+          if (!liveStu) continue;
 
-        item.smsStudent.id = newId;
-        if (item.smsStudent.geipId && normalizeSpaces(item.smsStudent.geipId) === oldId) {
-          item.smsStudent.geipId = newId;
-        }
-        if (item.isReturningDropout && !normalizeSpaces(item.smsStudent.studentType)) {
-          item.smsStudent.studentType = 'ចូលរៀនឡើងវិញ';
-        }
-        this.migrateStudentIdInApp(oldId, newId);
-        item.smsId = newId;
-        if (!item.oldRecord) item.manualNewId = '';
-        updated++;
-      }
+          const oldId = normalizeSpaces(liveStu.id) || item.smsId;
+          const newId = item.oldRecord ? item.oldRecord.oldId : toArabicDigits(normalizeSpaces(item.manualNewId));
+          if (!newId || oldId === newId) continue;
 
-      this.recomputeAllIdStatuses();
-      if (this.app) {
-        if (typeof this.app.persistStateNow === 'function') {
-          await this.app.persistStateNow({ forceSQLiteBackup: true });
-        } else if (typeof this.app.saveState === 'function') {
-          await this.app.saveState({ forceSQLiteBackup: true });
+          liveStu.id = newId;
+          liveStu.geipId = newId;
+          liveStu.updatedAt = nowIso;
+          if (item.isReturningDropout && !normalizeSpaces(liveStu.studentType)) {
+            liveStu.studentType = 'ចូលរៀនឡើងវិញ';
+          }
+          this.migrateStudentIdInApp(oldId, newId);
+          item.smsStudent = liveStu;
+          item.smsId = newId;
+          if (!item.oldRecord) item.manualNewId = '';
+          updated++;
         }
-        if (typeof this.app.syncToSQLite === 'function') {
-          try { await this.app.syncToSQLite(); } catch (_) {}
-        }
-        if (typeof this.app.renderStudentTable === 'function') {
-          this.app.renderStudentTable();
-        }
-      }
-      this.render(this.app);
 
-      if (this.app && typeof this.app.showToast === 'function') {
-        this.app.showToast(`បានរក្សាទុក និង Update អត្តលេខសិស្សចំនួន ${updated} នាក់ ចូលប្រព័ន្ធ SMS រួចរាល់!`, 'success');
+        this.recomputeAllIdStatuses();
+        if (this.app) {
+          if (updated > 0 && this.app._supabaseAutoSyncTimer) {
+            clearTimeout(this.app._supabaseAutoSyncTimer);
+            this.app._supabaseAutoSyncTimer = null;
+          }
+          if (typeof this.app.persistStateNow === 'function') {
+            await this.app.persistStateNow({ forceSQLiteBackup: true, skipSupabaseAutoSync: true });
+          } else if (typeof this.app.saveState === 'function') {
+            await this.app.saveState(true);
+          }
+          if (typeof this.app.syncToSQLite === 'function') {
+            try { await this.app.syncToSQLite(); } catch (_) {}
+          }
+          if (updated > 0 && typeof this.app.getSupabaseConfig === 'function' && typeof this.app.pushToSupabase === 'function') {
+            const cfg = this.app.getSupabaseConfig();
+            if (cfg && cfg.mode === 'supabase' && cfg.url && cfg.key) {
+              try {
+                const syncEpoch = 'id_verify_' + Date.now();
+                const pushedOk = await this.app.pushToSupabase({
+                  silent: true,
+                  pruneStaleCloud: true,
+                  bumpEpoch: syncEpoch,
+                  forceFullScores: true
+                });
+                if (pushedOk) {
+                  try {
+                    localStorage.setItem('sms_cloud_sync_epoch', syncEpoch);
+                  } catch (_) {}
+                }
+              } catch (syncErr) {
+                console.warn('Student ID verify Supabase push warning:', syncErr);
+              }
+            }
+          }
+          if (typeof this.app.renderStudentTable === 'function') {
+            this.app.renderStudentTable();
+          }
+        }
+        this.render(this.app);
+
+        if (this.app && typeof this.app.showToast === 'function') {
+          this.app.showToast(`បានរក្សាទុក និង Update អត្តលេខសិស្សចំនួន ${updated} នាក់ ចូលប្រព័ន្ធ SMS រួចរាល់!`, 'success');
+        }
+      } finally {
+        if (this.app) this.app._idUpdateInProgress = false;
       }
     },
 
