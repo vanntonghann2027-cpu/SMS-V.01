@@ -14,7 +14,14 @@ import wave
 import io
 import base64
 import uuid
-import numpy as np
+import zipfile
+import re
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 PORT = int(os.environ.get('PORT', 8080))
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -1223,6 +1230,217 @@ def create_auto_sqlite_backup(data_dict):
         print(f"Auto SQLite backup error: {e}")
         return None
 
+
+def _col_idx_to_letters(col_idx):
+    letters = ''
+    n = int(col_idx)
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        letters = chr(65 + rem) + letters
+    return letters
+
+
+def _col_letters_to_idx(letters):
+    idx = 0
+    for ch in letters.upper():
+        if 'A' <= ch <= 'Z':
+            idx = idx * 26 + (ord(ch) - 64)
+    return idx
+
+
+def _find_sheet_xml_path(zf, sheet_name):
+    """Resolve worksheet XML path inside .xlsx zip from workbook.xml + rels."""
+    try:
+        wb_xml = zf.read('xl/workbook.xml')
+        wb_root = ET.fromstring(wb_xml)
+        r_id = None
+        for elem in wb_root.iter():
+            if elem.tag.endswith('}sheet') or elem.tag == 'sheet':
+                if elem.attrib.get('name') == sheet_name:
+                    for k, v in elem.attrib.items():
+                        if k.endswith('}id') or k == 'r:id':
+                            r_id = v
+                            break
+                    break
+        if r_id:
+            rels_xml = zf.read('xl/_rels/workbook.xml.rels')
+            rels_root = ET.fromstring(rels_xml)
+            for rel in rels_root.iter():
+                if (rel.tag.endswith('}Relationship') or rel.tag == 'Relationship') and rel.attrib.get('Id') == r_id:
+                    target = rel.attrib.get('Target', '').lstrip('/')
+                    if not target.startswith('xl/'):
+                        target = 'xl/' + target
+                    if target in zf.namelist():
+                        return target
+    except Exception:
+        pass
+    return 'xl/worksheets/sheet1.xml'
+
+
+def patch_sis_xlsx_bytes(orig_bytes, sheet_name, updates):
+    """
+    Losslessly patches ONLY the requested (row, col, value) cells inside the original
+    SIS .xlsx ZIP archive, keeping every other sheet, style, dataValidation, extLst,
+    mergeCells, comments, drawings, and headers 100% byte-for-byte identical.
+    """
+    updates_by_row = {}
+    for u in (updates or []):
+        try:
+            r = int(u.get('row'))
+            c = int(u.get('col'))
+            if r < 1 or c < 1:
+                continue
+            if u.get('clear'):
+                updates_by_row.setdefault(r, {})[c] = None
+                continue
+            v = str(u.get('value', '') or '')
+            if v != '':
+                updates_by_row.setdefault(r, {})[c] = v
+        except Exception:
+            continue
+
+    if not updates_by_row:
+        return orig_bytes
+
+    in_buf = io.BytesIO(orig_bytes)
+    out_buf = io.BytesIO()
+
+    with zipfile.ZipFile(in_buf, 'r') as zin:
+        sheet_path = _find_sheet_xml_path(zin, sheet_name)
+        has_sst = 'xl/sharedStrings.xml' in zin.namelist()
+
+        # 1. Load existing sharedStrings index (if present)
+        sst_xml_str = zin.read('xl/sharedStrings.xml').decode('utf-8') if has_sst else ''
+        sst_map = {}
+        sst_total = 0
+        new_si_chunks = []
+
+        if has_sst:
+            try:
+                sst_root = ET.fromstring(sst_xml_str.encode('utf-8'))
+                idx = 0
+                for si in sst_root:
+                    if si.tag.endswith('}si') or si.tag == 'si':
+                        # Only map plain single-<t> entries so we never alias richText
+                        children = list(si)
+                        if len(children) == 1 and (children[0].tag.endswith('}t') or children[0].tag == 't'):
+                            txt = children[0].text or ''
+                            if txt not in sst_map:
+                                sst_map[txt] = idx
+                        idx += 1
+                sst_total = idx
+            except Exception:
+                has_sst = False
+
+        def get_or_add_sst(text):
+            nonlocal sst_total
+            if text in sst_map:
+                return sst_map[text]
+            idx = sst_total
+            sst_total += 1
+            sst_map[text] = idx
+            esc = xml_escape(text)
+            if text != text.strip() or '\n' in text:
+                new_si_chunks.append(f'<si><t xml:space="preserve">{esc}</t></si>')
+            else:
+                new_si_chunks.append(f'<si><t>{esc}</t></si>')
+            return idx
+
+        # 2. Patch ONLY target rows inside sheet XML
+        sheet_xml_str = zin.read(sheet_path).decode('utf-8')
+
+        # Collect template column styles from row 5 (first student row) so newly added cells match formatting
+        col_style_map = {}
+        row5_m = re.search(r'<row\b[^>]*\br="5"[^>]*>(.*?)</row>', sheet_xml_str, re.DOTALL)
+        if row5_m:
+            for cm in re.finditer(r'<c\b([^>]*?)(?:/>|>.*?</c>)', row5_m.group(1), re.DOTALL):
+                attrs = cm.group(1)
+                rm = re.search(r'\br="([A-Z]+)\d+"', attrs)
+                sm = re.search(r'\bs="(\d+)"', attrs)
+                if rm and sm:
+                    col_style_map[_col_letters_to_idx(rm.group(1))] = sm.group(1)
+
+        cell_re = re.compile(r'<c\b([^>]*?)(?:/>|>.*?</c>)', re.DOTALL)
+        ref_re = re.compile(r'\br="([A-Z]+)(\d+)"')
+        style_re = re.compile(r'\bs="(\d+)"')
+
+        def build_cell_xml(col_idx, row_num, val, style_id):
+            col_let = _col_idx_to_letters(col_idx)
+            s_attr = f' s="{style_id}"' if style_id is not None else ''
+            if val is None:
+                return f'<c r="{col_let}{row_num}"{s_attr}/>'
+            if has_sst:
+                sst_idx = get_or_add_sst(val)
+                return f'<c r="{col_let}{row_num}"{s_attr} t="s"><v>{sst_idx}</v></c>'
+            esc = xml_escape(val)
+            space_attr = ' xml:space="preserve"' if (val != val.strip() or '\n' in val) else ''
+            return f'<c r="{col_let}{row_num}"{s_attr} t="inlineStr"><is><t{space_attr}>{esc}</t></is></c>'
+
+        def patch_row_match(m):
+            open_tag = m.group(1)
+            row_num = int(m.group(2))
+            inner = m.group(3)
+            if row_num not in updates_by_row:
+                return m.group(0)
+
+            row_updates = updates_by_row[row_num]
+            cells = []
+            existing_cols = {}
+            for cm in cell_re.finditer(inner):
+                full_cell = cm.group(0)
+                attrs = cm.group(1)
+                rm = ref_re.search(attrs)
+                if not rm:
+                    continue
+                c_idx = _col_letters_to_idx(rm.group(1))
+                sm = style_re.search(attrs)
+                s_id = sm.group(1) if sm else col_style_map.get(c_idx)
+                existing_cols[c_idx] = (full_cell, s_id)
+
+            # Update existing cells or keep them untouched
+            for c_idx, (full_cell, s_id) in existing_cols.items():
+                if c_idx in row_updates:
+                    cells.append((c_idx, build_cell_xml(c_idx, row_num, row_updates[c_idx], s_id)))
+                else:
+                    cells.append((c_idx, full_cell))
+
+            # Add any missing cells that have updates
+            for c_idx, val in row_updates.items():
+                if c_idx not in existing_cols and val is not None:
+                    s_id = col_style_map.get(c_idx)
+                    cells.append((c_idx, build_cell_xml(c_idx, row_num, val, s_id)))
+
+            cells.sort(key=lambda x: x[0])
+            new_inner = ''.join(x[1] for x in cells)
+            return f'{open_tag}{new_inner}</row>'
+
+        row_re = re.compile(r'(<row\b[^>]*\br="(\d+)"[^>]*>)(.*?)</row>', re.DOTALL)
+        patched_sheet_xml = row_re.sub(patch_row_match, sheet_xml_str)
+
+        # 3. Append new shared strings to xl/sharedStrings.xml if any were added
+        patched_sst_xml = sst_xml_str
+        if has_sst and new_si_chunks:
+            close_idx = sst_xml_str.rfind('</sst>')
+            if close_idx != -1:
+                patched_sst_xml = sst_xml_str[:close_idx] + ''.join(new_si_chunks) + sst_xml_str[close_idx:]
+                patched_sst_xml = re.sub(r'\buniqueCount="\d+"', f'uniqueCount="{sst_total}"', patched_sst_xml, count=1)
+                cm_cnt = re.search(r'\bcount="(\d+)"', patched_sst_xml)
+                if cm_cnt:
+                    new_cnt = max(int(cm_cnt.group(1)) + len(new_si_chunks), sst_total)
+                    patched_sst_xml = re.sub(r'\bcount="\d+"', f'count="{new_cnt}"', patched_sst_xml, count=1)
+
+        # 4. Write new ZIP copying all untouched files byte-for-byte
+        with zipfile.ZipFile(out_buf, 'w', compression=zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename == sheet_path:
+                    zout.writestr(item, patched_sheet_xml.encode('utf-8'))
+                elif has_sst and item.filename == 'xl/sharedStrings.xml' and new_si_chunks:
+                    zout.writestr(item, patched_sst_xml.encode('utf-8'))
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+
+    return out_buf.getvalue()
+
 class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
     def end_cors_headers(self, status=200, content_type='application/json; charset=utf-8'):
         self.send_response(status)
@@ -1303,6 +1521,31 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path == '/api/sis-patch-xlsx':
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                body = self.rfile.read(length)
+                payload = json.loads(body.decode('utf-8'))
+                orig_b64 = payload.get('originalBase64', '')
+                sheet_name = payload.get('sheetName', 'Student')
+                updates = payload.get('updates', [])
+                if not orig_b64:
+                    self.send_error(400, "Missing originalBase64")
+                    return
+                orig_bytes = base64.b64decode(orig_b64)
+                patched_bytes = patch_sis_xlsx_bytes(orig_bytes, sheet_name, updates)
+                self.send_response(200)
+                self.send_header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                self.send_header('Content-Length', str(len(patched_bytes)))
+                self.send_header('Access-Control-Allow-Origin', '*')
+                self.end_headers()
+                self.wfile.write(patched_bytes)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                self.send_error(500, f"Patch SIS XLSX error: {e}")
+            return
+
         if parsed.path == '/api/supabase-config':
             try:
                 length = int(self.headers.get('Content-Length', 0))

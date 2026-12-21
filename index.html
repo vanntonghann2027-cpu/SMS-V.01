@@ -164,6 +164,12 @@
                   <span>ផ្ទាំងស្ថិតិសង្ខេប</span>
                 </button>
               </li>
+              <li>
+                <button class="nav-item" data-period="sis_sync" id="navSisSyncBtn">
+                  <i class="ri-refresh-line" style="color: #0d9488;"></i>
+                  <span>Update ព័ត៌មានទៅ SIS</span>
+                </button>
+              </li>
             </ul>
           </div>
 
@@ -756,6 +762,9 @@
 
         <!-- VIEW T: Teacher Management Panel (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
         <section class="view-panel" id="teacherManagementPanel" style="display: none;"></section>
+
+        <!-- VIEW S: SMS -> SIS Student Profile Excel Sync Panel -->
+        <section class="view-panel" id="sisSyncPanel" style="display: none;"></section>
 
         <!-- VIEW U: Admin User Accounts & Permissions Panel (ការគ្រប់គ្រងគណនី និងកំណត់សិទ្ធិ SIS) -->
         <section class="view-panel" id="userAccountsPanel" style="display: none;">
@@ -6926,7 +6935,7 @@
   </script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261217_05"></script>
+  <script src="js/app.js?v=20261221_01"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
@@ -6936,8 +6945,14 @@
   <!-- MoEYS S5 & S6 Reports Module (របាយការណ៍ S5, S6 នាបវេសនកាល) -->
   <script src="js/s5_s6_reports.js?v=20261207_1"></script>
 
+  <!-- Feeder School Intake Statistics Report (ស្ថិតិសិស្សថ្មី ទី៦→៧ និង ទី៩→១០ តាមសាលាដើម) -->
+  <script src="js/feeder_school_report.js?v=20261221_1"></script>
+
   <!-- SLP Template Auto-Fill & Export / Import Module -->
   <script src="js/slp_manager.js?v=20261214_4"></script>
+
+  <!-- SMS -> SIS Student Profile Excel Sync Module -->
+  <script src="js/sis_sync.js?v=20261220_6"></script>
 
   <!-- SIS Authentication & Role-Based Access Control Module -->
   <script src="js/auth_rbac.js?v=20261212_6"></script>

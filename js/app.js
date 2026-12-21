@@ -386,6 +386,13 @@ const PERIOD_DEFINITIONS = {
     icon: 'ri-dashboard-3-line',
     type: 'overview'
   },
+  sis_sync: {
+    id: 'sis_sync',
+    title: 'Update ព័ត៌មានសិស្សទៅប្រព័ន្ធ SIS',
+    desc: 'ផ្ទៀងផ្ទាត់ និងធ្វើបច្ចុប្បន្នភាពទិន្នន័យសិស្សពី SMS ទៅឯកសារ Excel របស់ប្រព័ន្ធ SIS',
+    icon: 'ri-refresh-line',
+    type: 'sis_sync'
+  },
   test_early: {
     id: 'test_early',
     title: 'ពិន្ទុតេស្តដើមឆ្នាំ',
@@ -6652,6 +6659,7 @@ class ScoreManagementApp {
     this.overviewStatsPanel = document.getElementById('overviewStatsPanel');
     this.curriculumConfigPanel = document.getElementById('curriculumConfigPanel');
     this.teacherManagementPanel = document.getElementById('teacherManagementPanel');
+    this.sisSyncPanel = document.getElementById('sisSyncPanel');
     this.userAccountsPanel = document.getElementById('userAccountsPanel');
     this.navTeacherGroup = document.getElementById('navTeacherGroup');
     this.navTeacherGroupToggle = document.getElementById('navTeacherGroupToggle');
@@ -9215,6 +9223,16 @@ class ScoreManagementApp {
             label: 'របាយការណ៍ S5, S6 នាបវេសនកាល',
             options: [
               { v: 'default', label: 'របាយការណ៍ S5, S6 (ឧបសម្ព័ន្ធ ១-២១ និងបវេសនកាល)', hint: '(ជ្រើសរើសទម្រង់ខាងក្រោម)' }
+            ]
+          },
+          {
+            key: 'feeder_school_stats',
+            label: 'ស្ថិតិសិស្សថ្មី ទី៦→៧ និង ទី៩→១០ តាមសាលាដើម',
+            desc: 'ស្ថិតិសិស្សថ្នាក់ទី៦ ឡើងទី៧ថ្មី និង ថ្នាក់ទី៩ ឡើងទី១០ថ្មី មកពីសាលាផ្សេងៗ (បែងចែកតាមថ្នាក់ សរុប ស្រី និងសិស្សត្រួតថ្នាក់)',
+            options: [
+              { v: 'both', label: 'ទាំងពីរកម្រិត៖ ថ្នាក់ទី៦ ឡើងទី៧ថ្មី និង ទី៩ ឡើងទី១០ថ្មី', hint: '(បង្ហាញតារាងទាំងពីរកម្រិត + សង្ខេបរួម)' },
+              { v: 'grade7', label: 'តែសិស្សថ្នាក់ទី៦ ឡើងទី៧ថ្មី', hint: '(មកពីសាលាបឋមសិក្សាផ្សេងៗ)' },
+              { v: 'grade10', label: 'តែសិស្សថ្នាក់ទី៩ ឡើងទី១០ថ្មី', hint: '(មកពីគ្រឹះស្ថានមធ្យមសិក្សាផ្សេងៗ)' }
             ]
           }
         ]
@@ -17845,6 +17863,11 @@ class ScoreManagementApp {
       case 's5_s6_opening': {
         return typeof this.buildS5S6ReportData === 'function' ? this.buildS5S6ReportData(f, option) : null;
       }
+      case 'feeder_school_stats': {
+        return typeof this.buildFeederSchoolStatsReportData === 'function'
+          ? this.buildFeederSchoolStatsReportData(f, option)
+          : null;
+      }
       case 'transcript':
       case 'result_list': {
         const res = this.computeReportResults(this.getReportStudents(f), f.period);
@@ -22924,6 +22947,9 @@ class ScoreManagementApp {
     if (data.isMissingParents) {
       return this.buildMissingParentsTableHtml(data);
     }
+    if (data.isFeederSchoolStats && typeof this.buildFeederSchoolStatsTableHtml === 'function') {
+      return this.buildFeederSchoolStatsTableHtml(data);
+    }
     if (data.isDropoutSummary) {
       return this.buildDropoutSummaryTableHtml(data);
     }
@@ -23826,7 +23852,7 @@ class ScoreManagementApp {
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
     const isLandscape = data.isS5S6Report
       ? !!data.isLandscape
-      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats)
         ? true
         : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
@@ -24035,7 +24061,7 @@ class ScoreManagementApp {
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
     const isLandscape = data.isS5S6Report
       ? !!data.isLandscape
-      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary)
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats)
         ? true
         : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
@@ -24227,6 +24253,11 @@ class ScoreManagementApp {
 
     if (data.isMissingParents || itemKey === 'missing_parents') {
       await this.exportMissingParentsExcel(data);
+      return;
+    }
+
+    if ((data.isFeederSchoolStats || itemKey === 'feeder_school_stats') && typeof this.exportFeederSchoolStatsExcel === 'function') {
+      await this.exportFeederSchoolStatsExcel(data);
       return;
     }
 
@@ -26730,6 +26761,9 @@ class ScoreManagementApp {
     } else if (periodKey === 'overview_stats') {
       const btn = document.querySelector('.nav-item[data-period="overview_stats"]');
       if (btn) btn.classList.add('active');
+    } else if (periodKey === 'sis_sync') {
+      const btn = document.querySelector('.nav-item[data-period="sis_sync"]');
+      if (btn) btn.classList.add('active');
     } else if (periodKey === 'exam_date_config') {
       const btn = document.querySelector('.nav-item[data-period="exam_date_config"]');
       if (btn) btn.classList.add('active');
@@ -26783,6 +26817,7 @@ class ScoreManagementApp {
 
     if (this.reportsPanel) this.reportsPanel.style.display = 'none';
     if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+    if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
     if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
 
     const isExamScore = (meta.type === 'exam_score');
@@ -26846,6 +26881,25 @@ class ScoreManagementApp {
       if (this.reportsPanel) this.reportsPanel.style.display = 'none';
       if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
       if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'block';
+      if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
+      if (this.tableToolbar) this.tableToolbar.style.display = 'none';
+    } else if (meta.type === 'sis_sync') {
+      this.currentViewTitle.style.display = 'block';
+      if (this.periodHeaderSelectWrapper) this.periodHeaderSelectWrapper.style.display = 'none';
+      this.studentViewActions.style.display = 'none';
+      this.gradeViewActions.style.display = 'none';
+      this.mentionFilterWrapper.style.display = 'none';
+      this.studentInfoPanel.style.display = 'none';
+      this.gradeSheetPanel.style.display = 'none';
+      this.overviewStatsPanel.style.display = 'none';
+      if (this.examPrepPanel) this.examPrepPanel.style.display = 'none';
+      if (this.examScorePanel) this.examScorePanel.style.display = 'none';
+      if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
+      if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
+      if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+      if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+      if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
+      if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'block';
       if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
       if (this.tableToolbar) this.tableToolbar.style.display = 'none';
     } else if (meta.type === 'report') {
@@ -27321,6 +27375,10 @@ class ScoreManagementApp {
     } else if (meta.type === 'user_accounts') {
       if (typeof this.renderUserAccountsView === 'function') {
         this.renderUserAccountsView();
+      }
+    } else if (meta.type === 'sis_sync') {
+      if (window.SMSSisSync && typeof window.SMSSisSync.render === 'function') {
+        window.SMSSisSync.render(this);
       }
     } else if (meta.type === 'profile') {
       this.renderStudentTable();
@@ -28346,8 +28404,8 @@ class ScoreManagementApp {
     const periodMeta = PERIOD_DEFINITIONS[period];
     if (!periodMeta) return;
 
-    // Do not alter or update if currently in exam prep, overview stats, reports, or user accounts
-    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts') {
+    // Do not alter or update if currently in exam prep, overview stats, reports, user accounts, or sis sync
+    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts' || periodMeta.type === 'sis_sync') {
       return;
     }
 
