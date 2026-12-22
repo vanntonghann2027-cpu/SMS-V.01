@@ -849,16 +849,676 @@
       max-width: 92vw;
       text-align: center;
     }
+
+    /* =====================================================================
+       SIS-Style Mobile Portal (Login + Role-Based Home Dashboard + Sub-Views)
+       ===================================================================== */
+    body.sis-mode {
+      background: #f3f5f8;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    }
+
+    body.sis-mode #scoreAppHeader,
+    body.sis-mode #scoreEntryView,
+    body.sis-mode #bottomDock {
+      display: none !important;
+    }
+
+    body:not(.sis-mode) #sisLoginView,
+    body:not(.sis-mode) #sisHomeView,
+    body:not(.sis-mode) #sisSubView {
+      display: none !important;
+    }
+
+    /* SIS Login Screen */
+    .sis-login-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #1a65b0 0%, #145391 38%, #f3f5f8 38%);
+      padding: calc(1.5rem + env(safe-area-inset-top)) 1rem 2rem;
+    }
+
+    .sis-login-hero {
+      text-align: center;
+      color: #fff;
+      margin-bottom: 1.25rem;
+    }
+
+    .sis-login-logo {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+      background: #fff;
+      margin-bottom: 0.65rem;
+    }
+
+    .sis-login-card {
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 20px;
+      padding: 1.4rem 1.25rem;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.1);
+      border: 1px solid #e2e8f0;
+    }
+
+    .sis-login-title {
+      margin: 0 0 0.25rem;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: center;
+    }
+
+    .sis-login-sub {
+      margin: 0 0 1rem;
+      font-size: 0.8rem;
+      color: #64748b;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .sis-input-group {
+      margin-bottom: 0.85rem;
+    }
+
+    .sis-input-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 0.3rem;
+    }
+
+    .sis-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .sis-input-box i {
+      position: absolute;
+      left: 0.8rem;
+      color: #64748b;
+      font-size: 1.05rem;
+    }
+
+    .sis-input-box input {
+      width: 100%;
+      height: 46px;
+      padding: 0 0.85rem 0 2.4rem;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      outline: none;
+      background: #f8fafc;
+    }
+
+    .sis-input-box input:focus {
+      border-color: #1a65b0;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(26, 101, 176, 0.14);
+    }
+
+    .sis-btn-login {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #1d6fb8, #145391);
+      color: #fff;
+      font-size: 0.98rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      box-shadow: 0 6px 16px rgba(26, 101, 176, 0.28);
+      margin-top: 0.4rem;
+    }
+
+    .sis-btn-login:active {
+      transform: scale(0.985);
+    }
+
+    .sis-login-hint {
+      margin-top: 0.9rem;
+      padding: 0.65rem 0.75rem;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      font-size: 0.76rem;
+      color: #0369a1;
+      line-height: 1.5;
+    }
+
+    /* SIS Home Dashboard */
+    .sis-home-shell {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .sis-hero-header {
+      background: linear-gradient(145deg, #2573bd 0%, #195fa3 55%, #124b85 100%);
+      color: #fff;
+      padding: calc(1rem + env(safe-area-inset-top)) 1rem 3.4rem;
+      border-bottom-left-radius: 26px;
+      border-bottom-right-radius: 26px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sis-hero-header::after {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -30px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      pointer-events: none;
+    }
+
+    .sis-profile-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sis-profile-left {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .sis-avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.92);
+      background: #e0f2fe;
+      color: #145391;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.65rem;
+      font-weight: 800;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
+
+    .sis-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .sis-user-meta {
+      min-width: 0;
+    }
+
+    .sis-user-name {
+      font-size: 1.08rem;
+      font-weight: 800;
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sis-user-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-size: 0.84rem;
+      opacity: 0.92;
+      margin-top: 0.15rem;
+      font-family: 'Inter', 'Kantumruy Pro', sans-serif;
+    }
+
+    .sis-role-pill {
+      display: inline-block;
+      margin-top: 0.28rem;
+      padding: 0.14rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .sis-header-btns {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .sis-bell-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      background: rgba(255, 255, 255, 0.94);
+      color: #145391;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+    }
+
+    .sis-bell-btn.logout-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow: none;
+    }
+
+    /* Overlapping White School Card */
+    .sis-school-card {
+      margin: -2.2rem 0.9rem 0.9rem;
+      background: #fff;
+      border-radius: 18px;
+      padding: 0.95rem 1rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      position: relative;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    .sis-school-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #dbeafe;
+      background: #eff6ff;
+      flex-shrink: 0;
+    }
+
+    .sis-school-info {
+      flex: 1;
+      min-width: 0;
+      padding-right: 2.2rem;
+    }
+
+    .sis-school-name {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 0.18rem;
+    }
+
+    .sis-school-sub {
+      font-size: 0.82rem;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .sis-school-refresh {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 42px;
+      height: 36px;
+      border: none;
+      border-top-left-radius: 14px;
+      background: #1a65b0;
+      color: #fff;
+      font-size: 1.08rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sis-school-refresh:active {
+      background: #124b85;
+    }
+
+    /* SIS 3-Column Feature Grid Card */
+    .sis-menu-card {
+      margin: 0 0.9rem 1rem;
+      background: #fff;
+      border-radius: 20px;
+      padding: 1.15rem 0.75rem;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    }
+
+    .sis-menu-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.1rem 0.5rem;
+    }
+
+    @media (min-width: 640px) {
+      .sis-menu-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .sis-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 0.45rem;
+      background: none;
+      border: none;
+      padding: 0.25rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.12s ease;
+    }
+
+    .sis-tile:active {
+      transform: scale(0.95);
+    }
+
+    .sis-tile-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+
+    .sis-tile-icon.pastel-blue { background: #e8eefc; color: #2b59c3; }
+    .sis-tile-icon.pastel-yellow { background: #fef6d8; color: #d99b06; }
+    .sis-tile-icon.pastel-cyan { background: #e1f5fe; color: #0284c7; }
+    .sis-tile-icon.pastel-pink { background: #fce7f6; color: #c026d3; }
+    .sis-tile-icon.pastel-sky { background: #e6f3fb; color: #0369a1; }
+    .sis-tile-icon.pastel-green { background: #e3f7eb; color: #16a34a; }
+    .sis-tile-icon.pastel-coral { background: #feece8; color: #dc2626; }
+
+    .sis-tile-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #1e293b;
+      line-height: 1.25;
+    }
+
+    /* SIS Weekly Calendar Strip */
+    .sis-schedule-section {
+      margin: 0 0.9rem 1rem;
+    }
+
+    .sis-section-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 0.65rem 0.2rem;
+    }
+
+    .sis-week-strip {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.3rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .sis-day-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0.45rem 0.2rem;
+      border-radius: 12px;
+      color: #334155;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .sis-day-pill .day-num {
+      font-size: 0.95rem;
+      font-weight: 800;
+      margin-top: 0.15rem;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .sis-day-pill.is-weekend {
+      color: #e11d48;
+    }
+
+    .sis-day-pill.is-today {
+      background: #1a65b0;
+      color: #fff !important;
+      box-shadow: 0 4px 12px rgba(26, 101, 176, 0.3);
+    }
+
+    .sis-schedule-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 0.9rem;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+      border: 1px solid #e2e8f0;
+    }
+
+    /* SIS Sub-View Screen */
+    .sis-sub-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: linear-gradient(135deg, #1d6fb8, #145391);
+      color: #fff;
+      padding: calc(0.7rem + env(safe-area-inset-top)) 0.85rem 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    }
+
+    .sis-back-btn {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 10px;
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sis-sub-body {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0.85rem;
+    }
+
+    .sis-att-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.6rem 0.75rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .sis-att-btns {
+      display: flex;
+      gap: 0.3rem;
+      flex-shrink: 0;
+    }
+
+    .sis-att-btn {
+      padding: 0.32rem 0.55rem;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      color: #475569;
+    }
+
+    .sis-att-btn.active-P { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+    .sis-att-btn.active-E { background: #fef3c7; border-color: #d97706; color: #92400e; }
+    .sis-att-btn.active-A { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
   </style>
 </head>
 
-<body>
+<body class="sis-mode">
 
+  <div class="toast-box" id="mobileToast"></div>
+
+  <!-- =====================================================================
+       VIEW 1: SIS-STYLE LOGIN SCREEN
+       ===================================================================== -->
+  <section id="sisLoginView" class="sis-login-wrap" style="display: none;">
+    <div class="sis-login-hero">
+      <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="Logo" class="sis-login-logo" />
+      <div style="font-size: 1.15rem; font-weight: 800;">វិទ្យាល័យ ២៨ មករា</div>
+      <div style="font-size: 0.82rem; opacity: 0.9;">ប្រព័ន្ធគ្រប់គ្រងសាលារៀន (SMS Mobile)</div>
+    </div>
+
+    <div class="sis-login-card">
+      <h2 class="sis-login-title">ចូលប្រើប្រាស់ប្រព័ន្ធ</h2>
+      <p class="sis-login-sub">សូមបញ្ចូលអត្តលេខគ្រូ ឬឈ្មោះគណនី ដើម្បីចូលតាមតួនាទី<br>(គ្រូបន្ទុកថ្នាក់ / គ្រូបង្រៀន / អ្នកគ្រប់គ្រង)</p>
+
+      <div class="sis-input-group">
+        <label for="sisLoginUser">អត្តលេខគ្រូ ឬ ឈ្មោះគណនី</label>
+        <div class="sis-input-box">
+          <i class="ri-user-3-line"></i>
+          <input type="text" id="sisLoginUser" placeholder="ឧ. 2400045 ឬ admin" autocomplete="username" />
+        </div>
+      </div>
+
+      <div class="sis-input-group">
+        <label for="sisLoginPass">ពាក្យសម្ងាត់</label>
+        <div class="sis-input-box">
+          <i class="ri-lock-2-line"></i>
+          <input type="password" id="sisLoginPass" placeholder="បញ្ចូលពាក្យសម្ងាត់..." autocomplete="current-password" />
+        </div>
+      </div>
+
+      <button type="button" class="sis-btn-login" id="btnSisLogin">
+        <i class="ri-login-box-line"></i> <span>ចូលប្រព័ន្ធ</span>
+      </button>
+
+      <div class="sis-login-hint">
+        💡 <strong>ណែនាំសម្រាប់លោកគ្រូ អ្នកគ្រូ៖</strong><br>
+        • ប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) និងពាក្យសម្ងាត់លំនាំដើម <code>123456</code> (ឬលេខទូរស័ព្ទ)<br>
+        • ប្រព័ន្ធនឹងបែងចែកមុខងារ <strong>គ្រូបន្ទុកថ្នាក់</strong> និង <strong>គ្រូបង្រៀន</strong> ដោយស្វ័យប្រវត្តិ។
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       VIEW 2: SIS-STYLE ROLE-BASED HOME DASHBOARD
+       ===================================================================== -->
+  <section id="sisHomeView" style="display: none;">
+    <div class="sis-home-shell">
+      <div class="sis-hero-header">
+        <div class="sis-profile-row">
+          <div class="sis-profile-left">
+            <div class="sis-avatar" id="sisUserAvatar">
+              <i class="ri-user-3-fill"></i>
+            </div>
+            <div class="sis-user-meta">
+              <div class="sis-user-name" id="sisUserName">លោកគ្រូ / អ្នកគ្រូ</div>
+              <div class="sis-user-id">
+                <i class="ri-id-card-line"></i> <span id="sisUserId">-</span>
+              </div>
+              <div class="sis-role-pill" id="sisUserRoleBadge">គ្រូបង្រៀន</div>
+            </div>
+          </div>
+          <div class="sis-header-btns">
+            <button type="button" class="sis-bell-btn" id="btnSisNoticeBell" title="ជូនដំណឹង">
+              <i class="ri-notification-3-line"></i>
+            </button>
+            <button type="button" class="sis-bell-btn logout-btn" id="btnSisLogout" title="ចាកចេញ">
+              <i class="ri-logout-box-r-line"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overlapping White School Card -->
+      <div class="sis-school-card">
+        <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="School Logo" class="sis-school-logo" />
+        <div class="sis-school-info">
+          <div class="sis-school-name">វិទ្យាល័យ ២៨ មករា</div>
+          <div class="sis-school-sub">
+            <span>2026 - 2027</span>
+            <span>|</span>
+            <span>ខែ Active៖ <strong id="sisHomePeriodBadge" style="color:#1a65b0;">កំពុងផ្ទុក...</strong></span>
+            <span class="status-dot" id="sisHomeCloudDot"></span>
+          </div>
+        </div>
+        <button type="button" class="sis-school-refresh" id="btnSisHomeRefresh" title="ធ្វើបច្ចុប្បន្នភាពទិន្នន័យ">
+          <i class="ri-refresh-line" id="sisHomeRefreshIcon"></i>
+        </button>
+      </div>
+
+      <!-- Role-Based 3-Column Feature Grid -->
+      <div class="sis-menu-card">
+        <div class="sis-menu-grid" id="sisMenuGrid"></div>
+      </div>
+
+      <!-- Weekly Teaching Calendar Strip -->
+      <div class="sis-schedule-section">
+        <h3 class="sis-section-title" id="sisScheduleHeading">កាលវិភាគបង្រៀន</h3>
+        <div class="sis-week-strip" id="sisWeekStrip"></div>
+        <div class="sis-schedule-card" id="sisScheduleSummary"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       VIEW 3: SIS SUB-VIEW (CLASS ROSTER / ATTENDANCE / SCHEDULE / MAILBOX)
+       ===================================================================== -->
+  <section id="sisSubView" style="display: none;">
+    <header class="sis-sub-header">
+      <button type="button" class="sis-back-btn" id="btnSisSubBack" title="ត្រឡប់ក្រោយ">
+        <i class="ri-arrow-left-line"></i>
+      </button>
+      <div style="font-weight: 800; font-size: 1rem;" id="sisSubTitle">ព័ត៌មាន</div>
+    </header>
+    <div class="sis-sub-body" id="sisSubBody"></div>
+  </section>
+
+  <!-- =====================================================================
+       VIEW 4: FAST SCORE ENTRY VIEW (SECRET CODE + AI VOICE + NUMPAD)
+       ===================================================================== -->
   <!-- Top Header -->
-  <header class="app-header">
+  <header class="app-header" id="scoreAppHeader">
     <div class="app-title">
-      <i class="ri-smartphone-line" style="font-size: 1.2rem; color: #a5b4fc; flex-shrink:0;"></i>
-      <span class="app-title-text">SMS Mobile</span>
+      <button type="button" class="btn-icon" id="btnBackToSisHome" title="ត្រឡប់ទៅទំព័រដើម" style="padding:0.35rem 0.5rem;">
+        <i class="ri-arrow-left-line"></i>
+      </button>
+      <span class="app-title-text">បញ្ចូលពិន្ទុ</span>
       <span class="status-dot" id="cloudStatusDot" title="ស្ថានភាពតភ្ជាប់ Cloud"></span>
     </div>
     <div class="header-actions">
@@ -871,9 +1531,7 @@
     </div>
   </header>
 
-  <div class="toast-box" id="mobileToast"></div>
-
-  <main class="container">
+  <main class="container" id="scoreEntryView">
     <!-- Secret Code Card -->
     <div class="card">
       <div class="secret-card-header">
@@ -2157,8 +2815,670 @@
       try { recognition.start(); } catch (_) { }
     });
 
-    // Initial load
-    loadExamMetaAndScores();
+    // =========================================================================
+    // SIS-Style Authentication, Role Detection & Dashboard Controller
+    // =========================================================================
+    const SIS_SESSION_KEY = 'sms_mobile_sis_session_v1';
+    const SIS_AUTH_CACHE_KEY = 'sms_mobile_sis_auth_meta_v1';
+    const SIS_ATTENDANCE_KEY = 'sms_mobile_sis_attendance_v1';
+
+    const sisState = {
+      user: null, // { id, username, name, role: 'admin'|'homeroom_teacher'|'subject_teacher', homeroomClasses:[], teachingAssignments:[], photo }
+      userAccounts: [],
+      teacherManagement: { teachers: [], homeroomAssignments: {}, subjectAssignments: {} }
+    };
+
+    const SUB_KH_NAMES = {
+      kh: 'ភាសាខ្មែរ', kh_essay: 'តែងសេចក្តី', kh_dict: 'សរសេរតាមអាន',
+      math: 'គណិតវិទ្យា', phy: 'រូបវិទ្យា', chem: 'គីមីវិទ្យា', bio: 'ជីវវិទ្យា',
+      his: 'ប្រវត្តិវិទ្យា', hist: 'ប្រវត្តិវិទ្យា', geo: 'ភូមិវិទ្យា',
+      moral: 'សីលធម៌-ពលរដ្ឋ', civics: 'សីលធម៌-ពលរដ្ឋ', earth: 'ផែនដីវិទ្យា',
+      geo_env: 'ផែនដី-បរិស្ថាន', eng: 'ភាសាអង់គ្លេស', ict: 'ព័ត៌មានវិទ្យា',
+      sport: 'អប់រំកាយ', life_skills: 'បំណិនជីវិត', health_edu: 'អប់រំសុខភាព', library: 'បណ្ណាល័យ'
+    };
+
+    // Pure-JS SHA-256 matching Desktop js/auth_rbac.js
+    function sisSha256(ascii) {
+      const str = unescape(encodeURIComponent(String(ascii || '')));
+      const rr = (v, a) => (v >>> a) | (v << (32 - a));
+      const maxW = Math.pow(2, 32);
+      const words = [];
+      const bitLen = str.length * 8;
+      const hash = sisSha256._h || (sisSha256._h = []);
+      const k = sisSha256._k || (sisSha256._k = []);
+      if (!hash.length) {
+        let p = 0; const comp = {};
+        for (let c = 2; p < 64; c++) {
+          if (!comp[c]) {
+            for (let i = 0; i < 313; i += c) comp[i] = c;
+            hash[p] = (Math.pow(c, 0.5) * maxW) | 0;
+            k[p++] = (Math.pow(c, 1 / 3) * maxW) | 0;
+          }
+        }
+      }
+      let padded = str + '\x80';
+      while ((padded.length % 64) - 56) padded += '\x00';
+      for (let i = 0; i < padded.length; i++) words[i >> 2] |= padded.charCodeAt(i) << ((3 - i) % 4) * 8;
+      words.push((bitLen / maxW) | 0, bitLen | 0);
+      const h = hash.slice(0, 8);
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, j += 16), oldH = h.slice(0);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+          const t1 = h[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & h[5]) ^ ((~e) & h[6])) + k[i] +
+            (w[i] = i < 16 ? w[i] : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+          const t2 = (rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2]));
+          h[7] = h[6]; h[6] = h[5]; h[5] = h[4]; h[4] = (h[3] + t1) | 0;
+          h[3] = h[2]; h[2] = h[1]; h[1] = h[0]; h[0] = (t1 + t2) | 0;
+        }
+        for (let i = 0; i < 8; i++) h[i] = (h[i] + oldH[i]) | 0;
+      }
+      let out = '';
+      for (let i = 0; i < 8; i++) for (let j = 3; j >= 0; j--) {
+        const b = (h[i] >> (j * 8)) & 255;
+        out += (b < 16 ? '0' : '') + b.toString(16);
+      }
+      return out;
+    }
+
+    function sisHashPass(username, rawPass) {
+      return 'sha256:' + sisSha256(`sms_v01::${String(username || '').trim().toLowerCase()}::${String(rawPass || '')}`);
+    }
+
+    function getTeacherRoleDetails(teacherId, fallbackClasses = []) {
+      const tid = String(teacherId || '').trim();
+      const tm = sisState.teacherManagement || {};
+      const homeroomClasses = new Set((fallbackClasses || []).map(c => String(c).trim()).filter(Boolean));
+      const teachingAssignments = [];
+
+      // Check homeroomAssignments (latest academic year)
+      const hrMap = tm.homeroomAssignments || {};
+      Object.values(hrMap).forEach(yearObj => {
+        if (!yearObj || typeof yearObj !== 'object') return;
+        Object.entries(yearObj).forEach(([cls, info]) => {
+          if (!info) return;
+          if (String(info.teacherId || '') === tid || String(info.coTeacherId || '') === tid) {
+            homeroomClasses.add(cls);
+          }
+        });
+      });
+
+      // Check subjectAssignments
+      const subMap = tm.subjectAssignments || {};
+      Object.values(subMap).forEach(yearObj => {
+        if (!yearObj || typeof yearObj !== 'object') return;
+        Object.entries(yearObj).forEach(([cls, subObj]) => {
+          if (!subObj || typeof subObj !== 'object') return;
+          Object.entries(subObj).forEach(([subCode, info]) => {
+            if (info && String(info.teacherId || '') === tid) {
+              teachingAssignments.push({
+                className: cls,
+                subCode,
+                subName: SUB_KH_NAMES[subCode] || subCode,
+                hoursPerWeek: info.hoursPerWeek || 0
+              });
+            }
+          });
+        });
+      });
+
+      return {
+        homeroomClasses: Array.from(homeroomClasses),
+        teachingAssignments
+      };
+    }
+
+    async function loadSisAuthAndTeachers() {
+      // 1. Hydrate from localStorage cache immediately
+      try {
+        const cached = JSON.parse(localStorage.getItem(SIS_AUTH_CACHE_KEY) || 'null');
+        if (cached) {
+          if (Array.isArray(cached.userAccounts)) sisState.userAccounts = cached.userAccounts;
+          if (cached.teacherManagement) sisState.teacherManagement = cached.teacherManagement;
+        }
+      } catch (_) { }
+
+      // 2. Fetch fresh user_accounts_meta + teacher_management_meta from Supabase
+      const cfg = getConfig();
+      if (cfg.url && cfg.key) {
+        try {
+          const res = await supabaseFetch(
+            cfg,
+            `/rest/v1/sms_app_state?key=in.(user_accounts_meta,teacher_management_meta)&select=key,value`,
+            {},
+            15000
+          );
+          if (res && res.ok) {
+            const rows = await res.json();
+            if (Array.isArray(rows)) {
+              rows.forEach(r => {
+                if (r.key === 'user_accounts_meta' && Array.isArray(r.value)) {
+                  sisState.userAccounts = r.value;
+                }
+                if (r.key === 'teacher_management_meta' && r.value && typeof r.value === 'object') {
+                  // Slim teachers list (strip huge base64 photos from cache if needed, keep photo in memory)
+                  sisState.teacherManagement = r.value;
+                }
+              });
+              try {
+                const slimTm = {
+                  teachers: (sisState.teacherManagement.teachers || []).map(t => ({
+                    id: t.id, khmerName: t.khmerName || t.fullName || t.name || '', phone: t.phone || '', photo: (t.photo && t.photo.length < 40000) ? t.photo : ''
+                  })),
+                  homeroomAssignments: sisState.teacherManagement.homeroomAssignments || {},
+                  subjectAssignments: sisState.teacherManagement.subjectAssignments || {}
+                };
+                localStorage.setItem(SIS_AUTH_CACHE_KEY, JSON.stringify({
+                  userAccounts: sisState.userAccounts,
+                  teacherManagement: slimTm
+                }));
+              } catch (_) { }
+            }
+          }
+        } catch (e) {
+          console.warn('SIS auth meta fetch warning:', e);
+        }
+      }
+    }
+
+    function showSisView(viewName) {
+      const loginEl = document.getElementById('sisLoginView');
+      const homeEl = document.getElementById('sisHomeView');
+      const subEl = document.getElementById('sisSubView');
+
+      if (viewName === 'score') {
+        document.body.classList.remove('sis-mode');
+        loginEl.style.display = 'none';
+        homeEl.style.display = 'none';
+        subEl.style.display = 'none';
+        return;
+      }
+
+      document.body.classList.add('sis-mode');
+      loginEl.style.display = (viewName === 'login') ? 'flex' : 'none';
+      homeEl.style.display = (viewName === 'home') ? 'block' : 'none';
+      subEl.style.display = (viewName === 'sub') ? 'block' : 'none';
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function renderSisHomeDashboard() {
+      const u = sisState.user;
+      if (!u) { showSisView('login'); return; }
+
+      document.getElementById('sisUserName').textContent = u.name || u.username;
+      document.getElementById('sisUserId').textContent = u.teacherId || u.username || '-';
+
+      const roleText = u.role === 'admin'
+        ? 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)'
+        : (u.role === 'homeroom_teacher'
+          ? `គ្រូបន្ទុកថ្នាក់${u.homeroomClasses.length ? ' • ' + u.homeroomClasses.join(', ') : ''}`
+          : 'គ្រូបង្រៀន');
+      document.getElementById('sisUserRoleBadge').textContent = roleText;
+
+      const avatarEl = document.getElementById('sisUserAvatar');
+      if (u.photo) {
+        avatarEl.innerHTML = `<img src="${u.photo}" alt="Avatar" />`;
+      } else {
+        const initials = String(u.name || 'គ').trim().slice(0, 1);
+        avatarEl.innerHTML = `<span>${initials}</span>`;
+      }
+
+      const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod || 'កំពុងផ្ទុក...';
+      document.getElementById('sisHomePeriodBadge').textContent = pTitle;
+      const dot = document.getElementById('sisHomeCloudDot');
+      if (dot && document.getElementById('cloudStatusDot').classList.contains('online')) {
+        dot.classList.add('online');
+      }
+
+      // Build Role-Based SIS Feature Grid
+      const tiles = [];
+      const isHomeroomOrAdmin = (u.role === 'homeroom_teacher' || u.role === 'admin');
+
+      if (isHomeroomOrAdmin) {
+        tiles.push({ id: 'class_roster', label: 'ថ្នាក់រៀន', icon: '<i class="ri-presentation-line"></i>', cls: 'pastel-blue' });
+        tiles.push({ id: 'attendance', label: 'បញ្ចូលវត្តមាន', icon: '<i class="ri-user-follow-line"></i>', cls: 'pastel-yellow' });
+        tiles.push({ id: 'class_schedule', label: 'កាលវិភាគថ្នាក់', icon: '<i class="ri-calendar-todo-line"></i>', cls: 'pastel-cyan' });
+      } else {
+        tiles.push({ id: 'teaching_classes', label: 'ថ្នាក់បង្រៀន', icon: '<i class="ri-presentation-line"></i>', cls: 'pastel-blue' });
+      }
+
+      tiles.push({ id: 'teach_schedule', label: 'កាលវិភាគ', icon: '<i class="ri-calendar-event-line"></i>', cls: 'pastel-pink' });
+      tiles.push({ id: 'score_entry', label: 'បញ្ចូលពិន្ទុ', icon: '<span style="font-family:Inter,sans-serif;font-weight:800;font-size:1.35rem;">A<sup>+</sup></span>', cls: 'pastel-sky' });
+      tiles.push({ id: 'mailbox', label: 'ប្រអប់សារ', icon: '<i class="ri-mail-line"></i>', cls: 'pastel-green' });
+      tiles.push({ id: 'settings', label: 'កំណត់ AI', icon: '<i class="ri-settings-4-line"></i>', cls: 'pastel-coral' });
+
+      const gridEl = document.getElementById('sisMenuGrid');
+      gridEl.innerHTML = tiles.map(t => `
+        <button type="button" class="sis-tile" data-action="${t.id}">
+          <span class="sis-tile-icon ${t.cls}">${t.icon}</span>
+          <span class="sis-tile-label">${t.label}</span>
+        </button>
+      `).join('');
+
+      gridEl.querySelectorAll('.sis-tile').forEach(btn => {
+        btn.addEventListener('click', () => handleSisTileClick(btn.dataset.action));
+      });
+
+      // Render Weekly Calendar Strip (Mon -> Sun)
+      const dayLabels = ['ច', 'អ', 'ព', 'ព្រ', 'សុ', 'សៅ', 'អា'];
+      const now = new Date();
+      const jsDay = now.getDay(); // 0=Sun..6=Sat
+      const mondayOffset = (jsDay === 0 ? -6 : 1 - jsDay);
+      const monday = new Date(now);
+      monday.setDate(now.getDate() + mondayOffset);
+
+      const stripEl = document.getElementById('sisWeekStrip');
+      let stripHtml = '';
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + i);
+        const isToday = d.toDateString() === now.toDateString();
+        const isWeekend = (i >= 5);
+        stripHtml += `
+          <div class="sis-day-pill ${isToday ? 'is-today' : ''} ${isWeekend ? 'is-weekend' : ''}">
+            <span>${dayLabels[i]}</span>
+            <span class="day-num">${d.getDate()}</span>
+          </div>
+        `;
+      }
+      stripEl.innerHTML = stripHtml;
+
+      // Render Teaching / Homeroom Summary Card
+      const sumEl = document.getElementById('sisScheduleSummary');
+      const totalHours = (u.teachingAssignments || []).reduce((acc, a) => acc + (Number(a.hoursPerWeek) || 0), 0);
+      if (u.teachingAssignments && u.teachingAssignments.length > 0) {
+        const preview = u.teachingAssignments.slice(0, 4).map(a =>
+          `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid #f1f5f9; font-size:0.84rem;">
+             <span><strong>ថ្នាក់ ${a.className}</strong> • ${a.subName}</span>
+             <span style="color:#1a65b0; font-weight:700;">${a.hoursPerWeek || 0} ម៉ោង/សប្តាហ៍</span>
+           </div>`
+        ).join('');
+        sumEl.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+            <strong style="font-size:0.86rem; color:#0f172a;">📘 មុខវិជ្ជាទទួលបង្រៀន (${u.teachingAssignments.length} ថ្នាក់)</strong>
+            <span style="font-size:0.78rem; background:#e0f2fe; color:#0369a1; padding:0.15rem 0.5rem; border-radius:999px; font-weight:700;">សរុប ${totalHours} ម៉ោង</span>
+          </div>
+          ${preview}
+        `;
+      } else {
+        sumEl.innerHTML = `
+          <div style="text-align:center; padding:0.75rem 0.5rem; color:#64748b; font-size:0.84rem;">
+            <i class="ri-folder-open-line" style="font-size:2rem; color:#1a65b0; display:block; margin-bottom:0.3rem;"></i>
+            <div><strong>ខែប្រឡង Active៖ ${pTitle}</strong></div>
+            <div style="font-size:0.78rem; margin-top:0.2rem;">ចុច <strong>«A+ បញ្ចូលពិន្ទុ»</strong> ខាងលើដើម្បីបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ភ្លាមៗ!</div>
+          </div>
+        `;
+      }
+
+      showSisView('home');
+    }
+
+    async function fetchStudentsForClass(className) {
+      const cfg = getConfig();
+      if (!cfg.url || !cfg.key) return [];
+      try {
+        const res = await supabaseFetch(
+          cfg,
+          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(className)}&select=id,full_name,gender,class_name&order=full_name.asc&limit=100`,
+          {},
+          12000
+        );
+        if (res && res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows)) return rows;
+        }
+      } catch (e) {
+        console.warn('Class roster fetch error:', e);
+      }
+      return [];
+    }
+
+    async function handleSisTileClick(action) {
+      const u = sisState.user;
+      if (!u) return;
+
+      if (action === 'score_entry') {
+        showSisView('score');
+        return;
+      }
+      if (action === 'settings') {
+        document.getElementById('btnOpenSettings').click();
+        return;
+      }
+
+      const subTitle = document.getElementById('sisSubTitle');
+      const subBody = document.getElementById('sisSubBody');
+      showSisView('sub');
+
+      if (action === 'class_roster' || action === 'teaching_classes') {
+        const classes = action === 'class_roster'
+          ? (u.homeroomClasses.length ? u.homeroomClasses : ['7A', '8A', '9A', '10A', '11A', '12A'])
+          : Array.from(new Set((u.teachingAssignments || []).map(a => a.className)));
+        subTitle.textContent = action === 'class_roster' ? 'ថ្នាក់រៀនរបស់ខ្ញុំ' : 'ថ្នាក់បង្រៀនរបស់ខ្ញុំ';
+
+        if (!classes.length) {
+          subBody.innerHTML = `<div class="card" style="text-align:center; padding:2rem; color:#64748b;">មិនទាន់មានទិន្នន័យថ្នាក់រៀនដែលបានចាត់តាំងទេ។</div>`;
+          return;
+        }
+
+        const activeCls = classes[0];
+        subBody.innerHTML = `
+          <div class="card" style="margin-bottom:0.75rem;">
+            <label style="font-size:0.82rem; font-weight:700; color:#334155; display:block; margin-bottom:0.35rem;">ជ្រើសរើសថ្នាក់រៀន</label>
+            <select id="sisClassSelect" class="form-control">
+              ${classes.map(c => `<option value="${c}">ថ្នាក់ ${c}</option>`).join('')}
+            </select>
+          </div>
+          <div id="sisRosterList"><div class="card" style="text-align:center; padding:1.5rem; color:#64748b;">កំពុងទាញបញ្ជីសិស្ស...</div></div>
+        `;
+
+        const loadRoster = async (cls) => {
+          const listEl = document.getElementById('sisRosterList');
+          listEl.innerHTML = `<div class="card" style="text-align:center; padding:1.5rem; color:#64748b;"><i class="ri-loader-4-line spin-icon"></i> កំពុងទាញបញ្ជីសិស្សថ្នាក់ ${cls}...</div>`;
+          const stus = await fetchStudentsForClass(cls);
+          if (!stus.length) {
+            listEl.innerHTML = `<div class="card" style="text-align:center; padding:1.5rem; color:#64748b;">មិនទាន់មានបញ្ជីសិស្សសម្រាប់ថ្នាក់ ${cls} ទេ។</div>`;
+            return;
+          }
+          const femaleCount = stus.filter(s => s.gender === 'F' || s.gender === 'ស្រី').length;
+          listEl.innerHTML = `
+            <div class="card" style="background:#f0f9ff; border-color:#bae6fd; margin-bottom:0.65rem; font-size:0.85rem;">
+              👥 សិស្សសរុប៖ <strong>${stus.length} នាក់</strong> • ស្រី៖ <strong style="color:#db2777;">${femaleCount} នាក់</strong>
+            </div>
+            ${stus.map((s, i) => `
+              <div class="sis-att-row">
+                <div style="display:flex; align-items:center; gap:0.6rem; min-width:0;">
+                  <span class="seq-badge" style="width:30px; height:30px; font-size:0.82rem;">${i + 1}</span>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:0.88rem; color:#0f172a;">${s.full_name || s.id}</div>
+                    <div style="font-size:0.74rem; color:#64748b;">ID: ${s.id} • ${(s.gender === 'F' || s.gender === 'ស្រី') ? 'ស្រី' : 'ប្រុស'}</div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          `;
+        };
+        document.getElementById('sisClassSelect').addEventListener('change', (e) => loadRoster(e.target.value));
+        loadRoster(activeCls);
+        return;
+      }
+
+      if (action === 'attendance') {
+        subTitle.textContent = 'បញ្ចូលវត្តមានប្រចាំថ្ងៃ';
+        const classes = u.homeroomClasses.length ? u.homeroomClasses : ['7A', '8A', '9A', '10A', '11A', '12A'];
+        const todayStr = new Date().toISOString().slice(0, 10);
+        subBody.innerHTML = `
+          <div class="card" style="display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; margin-bottom:0.7rem;">
+            <div>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:0.25rem;">ថ្នាក់រៀន</label>
+              <select id="sisAttClass" class="form-control">${classes.map(c => `<option value="${c}">ថ្នាក់ ${c}</option>`).join('')}</select>
+            </div>
+            <div>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:0.25rem;">កាលបរិច្ឆេទ</label>
+              <input type="date" id="sisAttDate" class="form-control" value="${todayStr}" />
+            </div>
+          </div>
+          <div id="sisAttList"><div class="card" style="text-align:center; padding:1.5rem; color:#64748b;">កំពុងផ្ទុកបញ្ជីសិស្ស...</div></div>
+          <button type="button" class="sis-btn-login" id="btnSaveSisAtt" style="margin-top:0.75rem;">
+            <i class="ri-save-line"></i> រក្សាទុកវត្តមាន
+          </button>
+        `;
+
+        let currentAttMap = {};
+        const loadAtt = async () => {
+          const cls = document.getElementById('sisAttClass').value;
+          const dt = document.getElementById('sisAttDate').value;
+          const listEl = document.getElementById('sisAttList');
+          listEl.innerHTML = `<div class="card" style="text-align:center; padding:1.5rem; color:#64748b;"><i class="ri-loader-4-line spin-icon"></i> កំពុងទាញបញ្ជីសិស្សថ្នាក់ ${cls}...</div>`;
+          let savedAll = {};
+          try { savedAll = JSON.parse(localStorage.getItem(SIS_ATTENDANCE_KEY) || '{}'); } catch (_) { }
+          currentAttMap = { ...(savedAll[`${cls}_${dt}`] || {}) };
+          const stus = await fetchStudentsForClass(cls);
+          if (!stus.length) {
+            listEl.innerHTML = `<div class="card" style="text-align:center; padding:1.5rem; color:#64748b;">មិនទាន់មានសិស្សក្នុងថ្នាក់ ${cls} ទេ។</div>`;
+            return;
+          }
+          listEl.innerHTML = stus.map((s, i) => {
+            const st = currentAttMap[s.id] || 'P';
+            currentAttMap[s.id] = st;
+            return `
+              <div class="sis-att-row" data-sid="${s.id}">
+                <div style="font-size:0.86rem; font-weight:700; color:#0f172a; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  ${i + 1}. ${s.full_name || s.id}
+                </div>
+                <div class="sis-att-btns">
+                  <button type="button" class="sis-att-btn ${st === 'P' ? 'active-P' : ''}" data-st="P">មក</button>
+                  <button type="button" class="sis-att-btn ${st === 'E' ? 'active-E' : ''}" data-st="E">ច្បាប់</button>
+                  <button type="button" class="sis-att-btn ${st === 'A' ? 'active-A' : ''}" data-st="A">អត់</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          listEl.querySelectorAll('.sis-att-row').forEach(row => {
+            const sid = row.dataset.sid;
+            row.querySelectorAll('.sis-att-btn').forEach(b => {
+              b.addEventListener('click', () => {
+                currentAttMap[sid] = b.dataset.st;
+                row.querySelectorAll('.sis-att-btn').forEach(x => x.className = 'sis-att-btn');
+                b.classList.add(`active-${b.dataset.st}`);
+              });
+            });
+          });
+        };
+
+        document.getElementById('sisAttClass').addEventListener('change', loadAtt);
+        document.getElementById('sisAttDate').addEventListener('change', loadAtt);
+        document.getElementById('btnSaveSisAtt').addEventListener('click', () => {
+          const cls = document.getElementById('sisAttClass').value;
+          const dt = document.getElementById('sisAttDate').value;
+          let savedAll = {};
+          try { savedAll = JSON.parse(localStorage.getItem(SIS_ATTENDANCE_KEY) || '{}'); } catch (_) { }
+          savedAll[`${cls}_${dt}`] = currentAttMap;
+          try { localStorage.setItem(SIS_ATTENDANCE_KEY, JSON.stringify(savedAll)); } catch (_) { }
+          showToast(`✅ រក្សាទុកវត្តមានថ្នាក់ ${cls} (${dt}) ជោគជ័យ!`, '#16a34a');
+        });
+        loadAtt();
+        return;
+      }
+
+      if (action === 'class_schedule' || action === 'teach_schedule') {
+        subTitle.textContent = action === 'class_schedule' ? 'កាលវិភាគថ្នាក់' : 'កាលវិភាគបង្រៀន';
+        const list = u.teachingAssignments || [];
+        if (list.length > 0) {
+          subBody.innerHTML = list.map(a => `
+            <div class="card" style="display:flex; justify-content:space-between; align-items:center; padding:0.8rem 0.95rem;">
+              <div>
+                <div style="font-weight:800; color:#0f172a; font-size:0.95rem;">ថ្នាក់ ${a.className} — ${a.subName}</div>
+                <div style="font-size:0.78rem; color:#64748b; margin-top:0.15rem;">មុខវិជ្ជាកូដ៖ ${a.subCode}</div>
+              </div>
+              <span style="background:#e0f2fe; color:#0369a1; font-weight:800; font-size:0.82rem; padding:0.3rem 0.65rem; border-radius:999px;">
+                ${a.hoursPerWeek || 0} ម៉ោង/សប្តាហ៍
+              </span>
+            </div>
+          `).join('');
+        } else {
+          subBody.innerHTML = `<div class="card" style="text-align:center; padding:2rem; color:#64748b;">មិនទាន់មានកាលវិភាគបង្រៀនដែលបានចាត់តាំងទេ។</div>`;
+        }
+        return;
+      }
+
+      if (action === 'mailbox') {
+        subTitle.textContent = 'ប្រអប់សារ & ជូនដំណឹង';
+        const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
+        subBody.innerHTML = `
+          <div class="card">
+            <div style="font-weight:800; color:#1a65b0; margin-bottom:0.35rem;">📢 ជូនដំណឹងការប្រឡងប្រចាំខែ</div>
+            <div style="font-size:0.86rem; color:#334155; line-height:1.55;">
+              • ខែបញ្ចូលពិន្ទុ Active បច្ចុប្បន្ន៖ <strong>${pTitle}</strong><br>
+              • សូមលោកគ្រូ អ្នកគ្រូបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ក្នុងមុខងារ <strong>«A+ បញ្ចូលពិន្ទុ»</strong> រួចចុច <strong>«Sync ពិន្ទុ»</strong>។
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    async function handleSisLoginSubmit() {
+      const rawUser = document.getElementById('sisLoginUser').value.trim();
+      const rawPass = document.getElementById('sisLoginPass').value;
+      if (!rawUser) {
+        showToast('សូមបញ្ចូលអត្តលេខគ្រូ ឬឈ្មោះគណនី!', '#d97706');
+        return;
+      }
+
+      const btn = document.getElementById('btnSisLogin');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="ri-loader-4-line spin-icon"></i> កំពុងផ្ទៀងផ្ទាត់...';
+
+      try {
+        if (!sisState.userAccounts.length && !(sisState.teacherManagement.teachers || []).length) {
+          await loadSisAuthAndTeachers();
+        }
+
+        const normUser = rawUser.toLowerCase();
+        let matchedSession = null;
+
+        // 1. Check Admin default fallback
+        if (normUser === 'admin' && rawPass === 'admin123') {
+          matchedSession = {
+            id: 'usr_admin_default',
+            username: 'admin',
+            teacherId: 'ADMIN',
+            name: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)',
+            role: 'admin',
+            homeroomClasses: [],
+            teachingAssignments: [],
+            photo: ''
+          };
+        }
+
+        // 2. Check user_accounts_meta (exact Desktop RBAC accounts)
+        if (!matchedSession && Array.isArray(sisState.userAccounts)) {
+          const acc = sisState.userAccounts.find(a =>
+            a && a.isActive !== false &&
+            (String(a.username || '').trim().toLowerCase() === normUser || String(a.teacherId || '').trim().toLowerCase() === normUser)
+          );
+          if (acc) {
+            const expectedHash = sisHashPass(acc.username, rawPass);
+            if (acc.passwordHash === expectedHash || (acc.username === 'admin' && rawPass === 'admin123')) {
+              const details = getTeacherRoleDetails(acc.teacherId, acc.assignedClasses || []);
+              const tObj = (sisState.teacherManagement.teachers || []).find(t => String(t.id) === String(acc.teacherId));
+              matchedSession = {
+                id: acc.id,
+                username: acc.username,
+                teacherId: acc.teacherId || acc.username,
+                name: acc.displayName || (tObj && tObj.khmerName) || acc.username,
+                role: acc.role === 'admin' ? 'admin' : (details.homeroomClasses.length ? 'homeroom_teacher' : 'subject_teacher'),
+                homeroomClasses: details.homeroomClasses,
+                teachingAssignments: details.teachingAssignments,
+                photo: (tObj && tObj.photo) || ''
+              };
+            }
+          }
+        }
+
+        // 3. Check all 74 teachers in teacher_management_meta by Teacher ID (e.g. 2400045)
+        if (!matchedSession) {
+          const teachers = (sisState.teacherManagement && sisState.teacherManagement.teachers) || [];
+          const tObj = teachers.find(t => String(t.id || '').trim().toLowerCase() === normUser);
+          if (tObj) {
+            const cleanPhone = String(tObj.phone || '').replace(/\D/g, '');
+            const passClean = String(rawPass || '').trim();
+            const validPass = (passClean === '123456') || (cleanPhone && (passClean === cleanPhone || cleanPhone.endsWith(passClean)));
+            if (validPass) {
+              const details = getTeacherRoleDetails(tObj.id, []);
+              matchedSession = {
+                id: `teacher_${tObj.id}`,
+                username: String(tObj.id),
+                teacherId: String(tObj.id),
+                name: tObj.khmerName || tObj.fullName || tObj.name || String(tObj.id),
+                role: details.homeroomClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher',
+                homeroomClasses: details.homeroomClasses,
+                teachingAssignments: details.teachingAssignments,
+                photo: tObj.photo || ''
+              };
+            }
+          }
+        }
+
+        if (!matchedSession) {
+          showToast('⚠️ អត្តលេខ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!', '#dc2626');
+          return;
+        }
+
+        sisState.user = matchedSession;
+        try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(matchedSession)); } catch (_) { }
+        // Sync teacherName into mobile config so scores are tagged with their real name
+        try {
+          const mCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}');
+          mCfg.teacherName = matchedSession.name || matchedSession.username;
+          localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
+        } catch (_) { }
+
+        showToast(`👋 សូមស្វាគមន៍ ${matchedSession.name}!`, '#16a34a');
+        renderSisHomeDashboard();
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="ri-login-box-line"></i> <span>ចូលប្រព័ន្ធ</span>';
+      }
+    }
+
+    // Wire SIS Navigation & Auth Events
+    document.getElementById('btnSisLogin').addEventListener('click', handleSisLoginSubmit);
+    document.getElementById('sisLoginPass').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleSisLoginSubmit();
+    });
+    document.getElementById('btnBackToSisHome').addEventListener('click', () => renderSisHomeDashboard());
+    document.getElementById('btnSisSubBack').addEventListener('click', () => renderSisHomeDashboard());
+    document.getElementById('btnSisNoticeBell').addEventListener('click', () => handleSisTileClick('mailbox'));
+    document.getElementById('btnSisLogout').addEventListener('click', () => {
+      sisState.user = null;
+      try { localStorage.removeItem(SIS_SESSION_KEY); } catch (_) { }
+      document.getElementById('sisLoginPass').value = '';
+      showSisView('login');
+      showToast('បានចាកចេញពីប្រព័ន្ធ!', '#334155');
+    });
+    document.getElementById('btnSisHomeRefresh').addEventListener('click', async () => {
+      const icon = document.getElementById('sisHomeRefreshIcon');
+      if (icon) icon.classList.add('spin-icon');
+      try {
+        await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
+        if (sisState.user && sisState.user.teacherId && sisState.user.role !== 'admin') {
+          const details = getTeacherRoleDetails(sisState.user.teacherId, sisState.user.homeroomClasses);
+          sisState.user.homeroomClasses = details.homeroomClasses;
+          sisState.user.teachingAssignments = details.teachingAssignments;
+          sisState.user.role = details.homeroomClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher';
+          try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
+        }
+        renderSisHomeDashboard();
+        showToast('🔄 ធ្វើបច្ចុប្បន្នភាពទិន្នន័យរួចរាល់!', '#059669');
+      } finally {
+        if (icon) icon.classList.remove('spin-icon');
+      }
+    });
+
+    // Initial load: restore SIS session or show SIS Login + load metadata in parallel
+    (async function initSisMobileApp() {
+      try {
+        const savedSession = JSON.parse(localStorage.getItem(SIS_SESSION_KEY) || 'null');
+        if (savedSession && savedSession.username) {
+          sisState.user = savedSession;
+          renderSisHomeDashboard();
+        } else {
+          showSisView('login');
+        }
+      } catch (_) {
+        showSisView('login');
+      }
+
+      await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
+      const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
+      const homeBadge = document.getElementById('sisHomePeriodBadge');
+      if (homeBadge) homeBadge.textContent = pTitle;
+      const homeDot = document.getElementById('sisHomeCloudDot');
+      if (homeDot && document.getElementById('cloudStatusDot').classList.contains('online')) {
+        homeDot.classList.add('online');
+      }
+    })();
 
     // Register Service Worker for PWA with Auto-Update (no new link needed on GitHub/Render push)
     if ('serviceWorker' in navigator) {
