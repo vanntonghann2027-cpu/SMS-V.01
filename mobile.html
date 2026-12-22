@@ -1051,6 +1051,7 @@
       roomSubjectSecretsByPeriod: {},
       examArrangements: [],
       examArrangementsByPeriod: {},
+      curriculumConfigs: {},
       students: [],
       scores: {},
       currentBundle: null, // { foundGrade, foundRoom, foundSubCode, maxLimit, subObj, studentsInRoom }
@@ -1186,6 +1187,9 @@
       state.roomSubjectSecretsByPeriod = v.roomSubjectSecretsByPeriod || {};
       state.examArrangements = v.examArrangements || [];
       state.examArrangementsByPeriod = v.examArrangementsByPeriod || {};
+      if (v.curriculumConfigs && typeof v.curriculumConfigs === 'object') {
+        state.curriculumConfigs = v.curriculumConfigs;
+      }
       const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
       document.getElementById('activePeriodBadge').textContent = pTitle;
       return true;
@@ -1257,7 +1261,8 @@
           roomSubjectSecrets: activeSecrets,
           roomSubjectSecretsByPeriod: { [normPeriod]: activeSecrets },
           examArrangements: slimExamArrangements(activeArr),
-          examArrangementsByPeriod: { [normPeriod]: slimExamArrangements(activeArr) }
+          examArrangementsByPeriod: { [normPeriod]: slimExamArrangements(activeArr) },
+          curriculumConfigs: state.curriculumConfigs || {}
         };
         localStorage.setItem('sms_mobile_cached_exam_meta', JSON.stringify(compact));
       } catch (e) {
@@ -1290,10 +1295,10 @@
 
         // 1. Fast 2-step Supabase query (works reliably on Mobile 4G/5G & GitHub Pages!)
         if (cfg.url && cfg.key) {
-          const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod`;
+          const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod,curriculumConfigs:value-%3EcurriculumConfigs`;
           for (let attempt = 1; attempt <= 2 && !loaded; attempt++) {
             try {
-              // Step 1: Tiny query (~80 KB) for activeScorePeriod + saved secret codes
+              // Step 1: Tiny query (~85 KB) for activeScorePeriod + saved secret codes + curriculum max scores
               const metaRes = await supabaseFetch(cfg, step1Url, {}, 20000);
               if (metaRes.ok) {
                 const rows = await metaRes.json();
@@ -1304,6 +1309,9 @@
                   state.activeScorePeriod = activeP;
                   state.roomSubjectSecrets = r.roomSubjectSecrets || {};
                   state.roomSubjectSecretsByPeriod = r.roomSubjectSecretsByPeriod || {};
+                  if (r.curriculumConfigs && typeof r.curriculumConfigs === 'object') {
+                    state.curriculumConfigs = r.curriculumConfigs;
+                  }
                   const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
                   document.getElementById('activePeriodBadge').textContent = pTitle;
                   document.getElementById('cloudStatusDot').classList.add('online');
@@ -1360,7 +1368,8 @@
                 roomSubjectSecrets: d.roomSubjectSecrets || {},
                 roomSubjectSecretsByPeriod: d.roomSubjectSecretsByPeriod || {},
                 examArrangements: slimExamArrangements(d.examArrangements || []),
-                examArrangementsByPeriod: d.examArrangementsByPeriod || {}
+                examArrangementsByPeriod: d.examArrangementsByPeriod || {},
+                curriculumConfigs: d.curriculumConfigs || {}
               };
               applyExamMeta(metaObj);
               saveCompactExamMetaCache();
@@ -1429,6 +1438,24 @@
 
     function getMaxScoreForGradeSubject(gradeKey, subCode) {
       const def = SUBJECT_DEFS[subCode] || { name: subCode, fullKey: subCode.toLowerCase(), max789: 100, maxHigh: 100 };
+      const fullKey = String(def.fullKey || subCode || '').toLowerCase();
+      const shortKey = String(subCode || '').toLowerCase();
+
+      // 1. Primary source: exact curriculumConfigs synced from Desktop («គ្រប់គ្រងមុខវិជ្ជា និងមេគុណ»)
+      const gradeList = state.curriculumConfigs && state.curriculumConfigs[gradeKey];
+      if (Array.isArray(gradeList) && gradeList.length > 0) {
+        const match = gradeList.find(s => {
+          const c = String(s && s.code || '').toLowerCase();
+          return c === fullKey || c === shortKey || (fullKey === 'moral' && c === 'civics');
+        });
+        if (match) {
+          const isSem = ['sem1_exam', 'sem1_overall', 'sem2_exam', 'sem2_overall'].includes(state.activeScorePeriod);
+          const cfgMax = Number(isSem ? (match.maxScoreSemester ?? match.maxScore) : (match.maxScoreMonthly ?? match.maxScore));
+          if (Number.isFinite(cfgMax) && cfgMax > 0) return cfgMax;
+        }
+      }
+
+      // 2. Fallback defaults if curriculumConfigs not yet loaded
       const is789 = ['grade_7', 'grade_8', 'grade_9'].includes(gradeKey);
       if (gradeKey === 'grade_12_sci' && (subCode === 'M' || subCode === 'K')) return subCode === 'M' ? 125 : 75;
       if (gradeKey === 'grade_12_soc' && (subCode === 'K' || subCode === 'M')) return subCode === 'K' ? 125 : 75;
