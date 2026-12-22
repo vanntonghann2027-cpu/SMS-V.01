@@ -36507,9 +36507,15 @@ class ScoreManagementApp {
       });
 
       let updatedCount = 0;
+      if (!this._dirtyScoreKeys) this._dirtyScoreKeys = this.loadDirtyScoreKeys();
       this._isPullingFromSupabase = true;
       try {
         latestByStudent.forEach(({ score }, sId) => {
+          // Never overwrite an unsynced local edit still pending upload!
+          const isDirtyLocally = this._dirtyScoreKeys.has(`${sId}\u0001${periodKey}\u0001${subObj.fullKey}`) ||
+            (subObj.code && this._dirtyScoreKeys.has(`${sId}\u0001${periodKey}\u0001${subObj.code}`));
+          if (isDirtyLocally) return;
+
           const currentLocal = this.getSubjectScore(this.scores?.[sId]?.[periodKey], subObj.fullKey);
           if (currentLocal !== score) {
             updatedCount++;
@@ -36538,6 +36544,41 @@ class ScoreManagementApp {
       }
     } catch (err) {
       console.warn('pullSecretRoomScoresFromSupabase failed:', err);
+    }
+  }
+
+  // Ultra-fast (~150ms) single-POST sync for ONLY the ~25 scores of the room just saved
+  async pushSecretRoomScoresToSupabase(roomRows) {
+    if (!Array.isArray(roomRows) || roomRows.length === 0) return false;
+    const cfg = this.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key) return false;
+
+    try {
+      this.setSupabaseStatusBadge('syncing', 'Supabase: កំពុង Sync បន្ទប់...', 'Sync បន្ទប់...');
+      const res = await this.supabaseFetch('/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(roomRows)
+      }, cfg);
+
+      if (res && res.ok) {
+        if (!this._dirtyScoreKeys) this._dirtyScoreKeys = this.loadDirtyScoreKeys();
+        roomRows.forEach(r => {
+          this._dirtyScoreKeys.delete(`${r.student_id}\u0001${r.period_key}\u0001${r.subject_code}`);
+        });
+        this.scheduleSaveDirtyScoreKeys();
+        const stuCount = this.getActiveNamedStudentCount();
+        this.setSupabaseStatusBadge('online', `Supabase: បានភ្ជាប់ (${stuCount} នាក់)`, `Cloud (${stuCount})`);
+        this.showToast(`☁️ បាន Sync ពិន្ទុបន្ទប់នេះឡើង Supabase Cloud ភ្លាមៗជោគជ័យ!`, 'success');
+        return true;
+      } else {
+        this.setSupabaseStatusBadge('error', 'Supabase: Sync បន្ទប់បរាជ័យ', 'Sync បរាជ័យ');
+        return false;
+      }
+    } catch (err) {
+      console.warn('pushSecretRoomScoresToSupabase failed:', err);
+      this.setSupabaseStatusBadge('error', 'Supabase: ភ្ជាប់មិនបាន', 'ភ្ជាប់មិនបាន');
+      return false;
     }
   }
 
@@ -36629,6 +36670,13 @@ class ScoreManagementApp {
     const chkAutoZero = document.getElementById('chkAutoFillEmptyZeroSecret');
     const autoFillZero = chkAutoZero ? chkAutoZero.checked : true;
     let autoZeroCount = 0;
+    const nowIso = new Date().toISOString();
+    const cfg = this.getSupabaseConfig();
+    const session = this.getSupabaseAuthSession();
+    const updatedBy = (session && session.user && session.user.email)
+      ? session.user.email
+      : ((cfg && cfg.teacherName) || 'teacher_desktop');
+    const roomRowsToPush = [];
 
     inputs.forEach(inp => {
       const sId = inp.getAttribute('data-stuid');
@@ -36647,6 +36695,26 @@ class ScoreManagementApp {
         let numVal = parseFloat(val) || 0;
         this.setSubjectScore(sId, periodKey, subKey, numVal);
         if (subCode) this.setSubjectScore(sId, periodKey, subCode, numVal);
+        if (subKey) {
+          roomRowsToPush.push({
+            student_id: String(sId),
+            period_key: String(periodKey),
+            subject_code: String(subKey),
+            score: numVal,
+            updated_by: updatedBy,
+            updated_at: nowIso
+          });
+        }
+        if (subCode && subCode !== subKey) {
+          roomRowsToPush.push({
+            student_id: String(sId),
+            period_key: String(periodKey),
+            subject_code: String(subCode),
+            score: numVal,
+            updated_by: updatedBy,
+            updated_at: nowIso
+          });
+        }
         savedCount++;
       } else {
         this.setSubjectScore(sId, periodKey, subKey, null);
@@ -36661,6 +36729,11 @@ class ScoreManagementApp {
 
     // Sync exam scores to grade sheet period
     _stuIds.forEach(sid => this.syncExamScoresToGradeSheet(sid, periodKey));
+
+    // Fast 1-POST push of ONLY this room's ~25 scores to Supabase Cloud (~150ms)
+    if (roomRowsToPush.length > 0) {
+      this.pushSecretRoomScoresToSupabase(roomRowsToPush);
+    }
 
     // Update currentPeriod and header dropdown so navigating to «បញ្ចូលពិន្ទុតាមខែ» directly displays these scores!
     this.currentPeriod = periodKey;
