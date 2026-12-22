@@ -214,6 +214,28 @@
 
   function buildSlimTeacherManagementMeta() {
     const tm = (window.app && window.app.teacherManagement) || {};
+    // Build real class -> gradeKey map from active students' classType so sci/soc is always 100% accurate
+    const realGradeByClass = {};
+    ((window.app && window.app.students) || []).forEach(st => {
+      if (!st || st.isDeleted) return;
+      const cls = String(st.class || st.className || '').trim().toUpperCase();
+      const m = cls.match(/^(\d+)/);
+      if (m && (m[1] === '11' || m[1] === '12') && st.classType && !realGradeByClass[cls]) {
+        const isSoc = /សង្គម|soc|ss/i.test(String(st.classType));
+        realGradeByClass[cls] = `grade_${m[1]}_${isSoc ? 'soc' : 'sci'}`;
+      }
+    });
+    const fixedSubjectAssignments = JSON.parse(JSON.stringify(tm.subjectAssignments || {}));
+    Object.values(fixedSubjectAssignments).forEach(yearObj => {
+      if (!yearObj || typeof yearObj !== 'object') return;
+      Object.entries(yearObj).forEach(([cls, subObj]) => {
+        const realGk = realGradeByClass[String(cls).trim().toUpperCase()];
+        if (!realGk || !subObj || typeof subObj !== 'object') return;
+        Object.values(subObj).forEach(info => {
+          if (info && typeof info === 'object') info.gradeKey = realGk;
+        });
+      });
+    });
     return {
       teachers: (tm.teachers || []).map(t => ({
         id: t.id,
@@ -225,7 +247,7 @@
         photo: (t.photo && t.photo.length < 40000) ? t.photo : ''
       })),
       homeroomAssignments: tm.homeroomAssignments || {},
-      subjectAssignments: tm.subjectAssignments || {}
+      subjectAssignments: fixedSubjectAssignments
     };
   }
 

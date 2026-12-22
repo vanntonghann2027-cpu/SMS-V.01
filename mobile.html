@@ -3636,7 +3636,7 @@
       // 1. Instant 0ms memory cache
       if (classRosterMemCache.has(cls)) return classRosterMemCache.get(cls);
       // 2. Instant localStorage cache
-      const lsKey = `sms_mobile_roster_${cls}`;
+      const lsKey = `sms_mobile_roster_v2_${cls}`;
       let cachedRows = null;
       try {
         const raw = JSON.parse(localStorage.getItem(lsKey) || 'null');
@@ -3654,7 +3654,7 @@
         try {
           const res = await supabaseFetch(
             cfg,
-            `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob&order=full_name.asc&limit=100`,
+            `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob,classType:student_json-%3E%3EclassType&order=full_name.asc&limit=100`,
             {},
             10000
           );
@@ -3923,6 +3923,21 @@
 
       const loadClassScores = async () => {
         const s = sisState.sisScoreSession;
+        if (!s.students.length) {
+          s.students = await fetchStudentsForClass(s.className);
+        }
+
+        // Auto-detect exact gradeKey (sci vs soc) from the actual students' classType in this class
+        // so classes like 11C, 12B, 12C (វិទ្យាសាស្ត្រសង្គម) ALWAYS use grade_11_soc / grade_12_soc max scores!
+        const gNumMatch = String(s.className || '').trim().match(/^(\d+)/);
+        if (gNumMatch && (gNumMatch[1] === '11' || gNumMatch[1] === '12') && s.students.length > 0) {
+          const sampleType = String((s.students.find(st => st && (st.classType || (st.student_json && st.student_json.classType))) || {}).classType || '').toLowerCase();
+          if (sampleType) {
+            const isSoc = /សង្គម|soc|ss/.test(sampleType);
+            s.gradeKey = `grade_${gNumMatch[1]}_${isSoc ? 'soc' : 'sci'}`;
+          }
+        }
+
         s.maxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode, s.periodKey);
         s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
 
@@ -3940,10 +3955,6 @@
           bannerEl.className = 'sis-validity-line';
           bannerEl.textContent = `🔓 កំពុងបើកបញ្ចូលពិន្ទុ (${PERIOD_TITLES[s.periodKey] || s.periodKey}) • ពិន្ទុពេញ ${s.maxScore}`;
           submitBtn.disabled = false;
-        }
-
-        if (!s.students.length) {
-          s.students = await fetchStudentsForClass(s.className);
         }
 
         // Fetch fresh scores from Supabase ONLY for this class + subject + period
