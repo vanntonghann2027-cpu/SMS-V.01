@@ -5554,11 +5554,14 @@ class ScoreManagementApp {
       this.applyParsedState(target.data);
       this.saveState(false);
       this.renderNavigation();
-      // If currently on secret score entry view, skip re-rendering to avoid wiping or disrupting the active score table!
+      // If currently on secret score entry view, refresh the loaded secret room table directly
+      // so newly pulled scores from Mobile/Tablet appear immediately without wiping the secret code input!
       const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
       const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
       if (!isSecretViewActive) {
         this.renderCurrentView();
+      } else if (this.inputSearchSecretCode && this.inputSearchSecretCode.value.trim() && typeof this.fetchSecretRoomScores === 'function') {
+        this.fetchSecretRoomScores();
       }
       this.updateKPIOverview();
       this.closeBackupModal();
@@ -9554,7 +9557,41 @@ class ScoreManagementApp {
     } else {
       const val = parseFloat(numVal);
       targetKeys.forEach(tKey => { rec[tKey] = val; });
+      if (!this._isPullingFromSupabase) {
+        if (!this._dirtyScoreKeys) this._dirtyScoreKeys = this.loadDirtyScoreKeys();
+        // Record primary canonical key (plus short uppercase code if present) for fast delta push
+        const primaryKey = targetKeys[0];
+        this._dirtyScoreKeys.add(`${stuId}\u0001${periodKey}\u0001${primaryKey}`);
+        const shortUpper = targetKeys.find(tk => tk !== primaryKey && tk.length <= 3 && tk === tk.toUpperCase());
+        if (shortUpper) {
+          this._dirtyScoreKeys.add(`${stuId}\u0001${periodKey}\u0001${shortUpper}`);
+        }
+        this.scheduleSaveDirtyScoreKeys();
+      }
     }
+  }
+
+  loadDirtyScoreKeys() {
+    try {
+      const arr = JSON.parse(localStorage.getItem('sms_dirty_score_keys') || '[]');
+      if (Array.isArray(arr)) return new Set(arr);
+    } catch (_) { }
+    return new Set();
+  }
+
+  scheduleSaveDirtyScoreKeys() {
+    clearTimeout(this._dirtyScoreSaveTimer);
+    this._dirtyScoreSaveTimer = setTimeout(() => {
+      try {
+        const arr = this._dirtyScoreKeys ? Array.from(this._dirtyScoreKeys) : [];
+        localStorage.setItem('sms_dirty_score_keys', JSON.stringify(arr));
+      } catch (_) { }
+    }, 300);
+  }
+
+  clearDirtyScoreKeys() {
+    if (this._dirtyScoreKeys) this._dirtyScoreKeys.clear();
+    try { localStorage.removeItem('sms_dirty_score_keys'); } catch (_) { }
   }
 
   getSubjectCurriculumConfig(gradeKey, subCode) {
@@ -36428,6 +36465,80 @@ class ScoreManagementApp {
     }
 
     this.showToast(`បានទាញយកបញ្ជីសិស្ស (${studentsInRoom.length} នាក់) សម្រាប់ ${periodTitle} រួចរាល់!`, 'success');
+
+    // Instantly pull fresh scores for ONLY these ~25 students from Supabase Cloud (~150ms)
+    // so scores entered from Mobile/Tablet appear immediately on Localhost & GitHub Desktop!
+    this.pullSecretRoomScoresFromSupabase(studentsInRoom, activePeriodKey, subObj, scoreInputs, foundGrade);
+  }
+
+  async pullSecretRoomScoresFromSupabase(studentsInRoom, periodKey, subObj, scoreInputs, foundGrade) {
+    const cfg = this.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key || !Array.isArray(studentsInRoom) || studentsInRoom.length === 0) return;
+
+    const studentIds = studentsInRoom.map(s => String(s.studentId || s.id)).filter(Boolean);
+    if (studentIds.length === 0) return;
+
+    const subKeys = [subObj.fullKey, subObj.code].filter(Boolean);
+    const idListParam = studentIds.map(id => `"${id.replace(/"/g, '')}"`).join(',');
+    const subListParam = subKeys.map(k => `"${String(k).replace(/"/g, '')}"`).join(',');
+
+    try {
+      const res = await this.supabaseFetch(
+        `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(periodKey)}&subject_code=in.(${encodeURIComponent(subListParam)})&order=updated_at.asc&select=student_id,subject_code,score,updated_at`,
+        { method: 'GET' },
+        cfg
+      );
+      if (!res || !res.ok) return;
+      const rows = await res.json();
+      if (!Array.isArray(rows) || rows.length === 0) return;
+
+      // Latest updated_at per student wins
+      const latestByStudent = new Map();
+      rows.forEach(r => {
+        if (!r || !r.student_id || r.score === null || r.score === undefined) return;
+        const sId = String(r.student_id);
+        const num = Number(r.score);
+        if (!Number.isFinite(num)) return;
+        const ts = r.updated_at ? Date.parse(r.updated_at) : 0;
+        const prev = latestByStudent.get(sId);
+        if (!prev || ts >= prev.ts) {
+          latestByStudent.set(sId, { score: num, ts });
+        }
+      });
+
+      let updatedCount = 0;
+      this._isPullingFromSupabase = true;
+      try {
+        latestByStudent.forEach(({ score }, sId) => {
+          const currentLocal = this.getSubjectScore(this.scores?.[sId]?.[periodKey], subObj.fullKey);
+          if (currentLocal !== score) {
+            updatedCount++;
+          }
+          this.setSubjectScore(sId, periodKey, subObj.fullKey, score);
+          if (subObj.code) this.setSubjectScore(sId, periodKey, subObj.code, score);
+          this.autoCalcKhmerScore(sId, periodKey, foundGrade);
+          this.syncExamScoresToGradeSheet(sId, periodKey);
+
+          const inp = scoreInputs.find(el => String(el.getAttribute('data-stuid')) === sId);
+          if (inp && document.activeElement !== inp) {
+            inp.value = score;
+          } else if (inp && String(inp.value) !== String(score)) {
+            inp.value = score;
+          }
+        });
+      } finally {
+        this._isPullingFromSupabase = false;
+      }
+
+      if (updatedCount > 0) {
+        this._skipSupabaseAutoSync = true;
+        this.saveState(false, 500);
+        this._skipSupabaseAutoSync = false;
+        this.showToast(`☁️ បានទាញពិន្ទុថ្មីពីទូរស័ព្ទ/Cloud (${updatedCount} នាក់) រួចរាល់!`, 'success');
+      }
+    } catch (err) {
+      console.warn('pullSecretRoomScoresFromSupabase failed:', err);
+    }
   }
 
   // Persist one secret-code-entered score into app state
@@ -45039,61 +45150,96 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     this.setSupabaseStatusBadge('syncing', 'Supabase: កំពុងបញ្ជូន...', 'កំពុង Sync...');
 
     try {
-      // 1. Collect scores that changed locally since last sync (or all scores when forceFullScores is true)
+      // 1. FAST DELTA PUSH: Only push scores edited locally since last sync (this._dirtyScoreKeys),
+      //    instead of re-uploading all 250,000+ historical score alias rows!
+      if (!this._dirtyScoreKeys) this._dirtyScoreKeys = this.loadDirtyScoreKeys();
       const scoreRows = [];
       const scoresObj = this.scores || {};
-      for (const [studentId, periodsObj] of Object.entries(scoresObj)) {
-        if (!periodsObj || typeof periodsObj !== 'object') continue;
-        for (const [periodKey, subjectsObj] of Object.entries(periodsObj)) {
-          if (!subjectsObj || typeof subjectsObj !== 'object') continue;
-          for (const [subCode, rawVal] of Object.entries(subjectsObj)) {
-            if (rawVal === '' || rawVal === null || rawVal === undefined) continue;
-            const num = Number(rawVal);
-            if (!Number.isFinite(num)) continue;
-            if (!forceFullScores && snapshot[snapKey(studentId, periodKey, subCode)] === num) continue;
-            scoreRows.push({
-              student_id: String(studentId),
-              period_key: String(periodKey),
-              subject_code: String(subCode),
-              score: num,
-              updated_by: updatedBy,
-              updated_at: nowIso
-            });
+
+      if (!forceFullScores) {
+        for (const dKey of this._dirtyScoreKeys) {
+          const parts = String(dKey).split('\u0001');
+          if (parts.length !== 3) continue;
+          const [studentId, periodKey, subCode] = parts;
+          const rawVal = scoresObj[studentId]?.[periodKey]?.[subCode];
+          if (rawVal === '' || rawVal === null || rawVal === undefined) continue;
+          const num = Number(rawVal);
+          if (!Number.isFinite(num)) continue;
+          scoreRows.push({
+            student_id: String(studentId),
+            period_key: String(periodKey),
+            subject_code: String(subCode),
+            score: num,
+            updated_by: updatedBy,
+            updated_at: nowIso
+          });
+        }
+      } else {
+        // Full push (only used on authoritative restore): deduplicate alias keys to cut rows by ~65%
+        const map = ScoreManagementApp.SUBJECT_ALIAS_MAP || {};
+        const canonicalSet = new Set(Object.keys(map));
+        for (const [studentId, periodsObj] of Object.entries(scoresObj)) {
+          if (!periodsObj || typeof periodsObj !== 'object') continue;
+          for (const [periodKey, subjectsObj] of Object.entries(periodsObj)) {
+            if (!subjectsObj || typeof subjectsObj !== 'object') continue;
+            for (const [subCode, rawVal] of Object.entries(subjectsObj)) {
+              if (rawVal === '' || rawVal === null || rawVal === undefined) continue;
+              // Skip redundant lowercase/mixed-case duplicates; keep canonical keys and short uppercase codes
+              if (!canonicalSet.has(subCode) && !(subCode.length <= 3 && subCode === subCode.toUpperCase())) continue;
+              const num = Number(rawVal);
+              if (!Number.isFinite(num)) continue;
+              scoreRows.push({
+                student_id: String(studentId),
+                period_key: String(periodKey),
+                subject_code: String(subCode),
+                score: num,
+                updated_by: updatedBy,
+                updated_at: nowIso
+              });
+            }
           }
         }
       }
 
-      // Upsert score rows in batches of 500
-      const batchSize = 500;
-      const totalScoreBatches = Math.max(1, Math.ceil(scoreRows.length / batchSize));
-      const scoreEndPct = scoresOnly ? 65 : 38;
+      // Upsert score rows in PARALLEL batches (concurrency = 6, batchSize = 1000)
+      const batchSize = 1000;
+      const scoreChunks = [];
       for (let i = 0; i < scoreRows.length; i += batchSize) {
-        const batchIdx = Math.floor(i / batchSize) + 1;
-        const pct = Math.round(15 + (batchIdx / totalScoreBatches) * (scoreEndPct - 15));
-        this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនពិន្ទុ (${Math.min(i + batchSize, scoreRows.length)}/${scoreRows.length})...`, 'syncing', showProgress);
-        const chunk = scoreRows.slice(i, i + batchSize);
-        const res = await this.supabaseFetch('/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code', {
-          method: 'POST',
-          headers: {
-            'Prefer': 'resolution=merge-duplicates,return=minimal'
-          },
-          body: JSON.stringify(chunk)
-        }, cfg);
-        if (!res || !res.ok) {
-          const errTxt = (res && typeof res.text === 'function') ? await res.text() : '';
-          console.warn('Supabase sms_scores upsert error:', res && res.status, errTxt);
+        scoreChunks.push(scoreRows.slice(i, i + batchSize));
+      }
+      const totalScoreBatches = scoreChunks.length;
+      const scoreEndPct = scoresOnly ? 65 : 38;
+      let completedScoreRows = 0;
+      let scoreBatchError = null;
+      const scoreConcurrency = 6;
+
+      for (let i = 0; i < scoreChunks.length; i += scoreConcurrency) {
+        const wave = scoreChunks.slice(i, i + scoreConcurrency);
+        await Promise.all(wave.map(async (chunk) => {
+          if (scoreBatchError) return;
+          const res = await this.supabaseFetch('/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+            body: JSON.stringify(chunk)
+          }, cfg);
+          if (!res || !res.ok) {
+            scoreBatchError = res ? res.status : 'ERR';
+            return;
+          }
+          completedScoreRows += chunk.length;
+          const pct = Math.round(15 + (completedScoreRows / Math.max(1, scoreRows.length)) * (scoreEndPct - 15));
+          this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនពិន្ទុ (${completedScoreRows}/${scoreRows.length})...`, 'syncing', showProgress);
+        }));
+        if (scoreBatchError) {
           this.setSupabaseStatusBadge('error', 'Supabase: បញ្ជូនបរាជ័យ', 'បញ្ជូនបរាជ័យ');
           if (!silent) {
-            this.showToast(`បញ្ជូនពិន្ទុបរាជ័យ (HTTP ${res ? res.status : 'ERR'})! សូមពិនិត្យថាបាន Run កូដ SQL ក្នុង Supabase ហើយឬនៅ។`, 'error');
+            this.showToast(`បញ្ជូនពិន្ទុបរាជ័យ (HTTP ${scoreBatchError})! សូមពិនិត្យថាបាន Run កូដ SQL ក្នុង Supabase ហើយឬនៅ។`, 'error');
           }
           return false;
         }
-        chunk.forEach(r => {
-          snapshot[snapKey(r.student_id, r.period_key, r.subject_code)] = r.score;
-        });
       }
       if (scoreRows.length > 0) {
-        this.persistSupabaseSyncSnapshot();
+        this.clearDirtyScoreKeys();
       }
 
       // Fast path: when only syncing scores, skip uploading 1,777 students + exam_meta + teachers
@@ -45107,7 +45253,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         return true;
       }
 
-      // 2. Upsert students in batches of 250
+      // 2. Upsert students in PARALLEL batches of 250 (concurrency = 4)
       if (Array.isArray(this.students) && this.students.length > 0) {
         const studentRows = this.students.map((st) => ({
           id: String(st.id),
@@ -45117,22 +45263,30 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           student_json: st,
           updated_at: nowIso
         }));
-        const totalStuBatches = Math.max(1, Math.ceil(studentRows.length / 250));
+        const stuChunks = [];
         for (let i = 0; i < studentRows.length; i += 250) {
-          const batchIdx = Math.floor(i / 250) + 1;
-          const pct = Math.round(40 + (batchIdx / totalStuBatches) * 28);
-          this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនសិស្ស (${Math.min(i + 250, studentRows.length)}/${studentRows.length})...`, 'syncing', showProgress);
-          const chunk = studentRows.slice(i, i + 250);
-          const stuRes = await this.supabaseFetch('/rest/v1/sms_students?on_conflict=id', {
-            method: 'POST',
-            headers: {
-              'Prefer': 'resolution=merge-duplicates,return=minimal'
-            },
-            body: JSON.stringify(chunk)
-          }, cfg);
-          if (!stuRes || !stuRes.ok) {
-            const errTxt = (stuRes && typeof stuRes.text === 'function') ? await stuRes.text() : '';
-            console.warn('Supabase sms_students upsert error:', stuRes && stuRes.status, errTxt);
+          stuChunks.push(studentRows.slice(i, i + 250));
+        }
+        let completedStu = 0;
+        let stuErr = null;
+        for (let i = 0; i < stuChunks.length; i += 4) {
+          const wave = stuChunks.slice(i, i + 4);
+          await Promise.all(wave.map(async (chunk) => {
+            if (stuErr) return;
+            const stuRes = await this.supabaseFetch('/rest/v1/sms_students?on_conflict=id', {
+              method: 'POST',
+              headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+              body: JSON.stringify(chunk)
+            }, cfg);
+            if (!stuRes || !stuRes.ok) {
+              stuErr = stuRes ? stuRes.status : 'ERR';
+              return;
+            }
+            completedStu += chunk.length;
+            const pct = Math.round(40 + (completedStu / studentRows.length) * 28);
+            this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនសិស្ស (${completedStu}/${studentRows.length})...`, 'syncing', showProgress);
+          }));
+          if (stuErr) {
             this.setSupabaseStatusBadge('error', 'Supabase: បញ្ជូនសិស្សបរាជ័យ', 'បញ្ជូនបរាជ័យ');
             return false;
           }
@@ -45641,13 +45795,30 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       }
       } // end if (!scoresOnly)
 
-      // 2. Pull all scores (paginated by 1,000 rows - PostgREST max page up to 100,000 rows)
+      // 2. FAST INCREMENTAL DELTA PULL for scores (uses updated_at cursor so repeat syncs take ~0.2s!)
+      const pullCursorKey = `sms_last_score_pull_at_${cfg.url}`;
+      let lastPullIso = '';
+      if (!replaceLocalFromCloud) {
+        try { lastPullIso = localStorage.getItem(pullCursorKey) || ''; } catch (_) { }
+      }
+      let scoreFilter = '';
+      if (lastPullIso) {
+        // Subtract 5s safety overlap to prevent missing concurrent edits
+        const safeMs = Math.max(0, Date.parse(lastPullIso) - 5000);
+        const sinceIso = Number.isFinite(safeMs) ? new Date(safeMs).toISOString() : lastPullIso;
+        scoreFilter = `&updated_at=gte.${encodeURIComponent(sinceIso)}`;
+      } else if (scoresOnly && this.activeScorePeriod) {
+        const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : this.activeScorePeriod;
+        scoreFilter = `&period_key=eq.${encodeURIComponent(activeP)}`;
+      }
+
       let allScoreRows = [];
       let offset = 0;
       const pageSize = 1000;
+      let maxUpdatedAt = lastPullIso;
       while (offset < 100000) {
         const scoreRes = await this.supabaseFetch(
-          `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
+          `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score,updated_at${scoreFilter}&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
           { method: 'GET' },
           cfg
         );
@@ -45666,28 +45837,34 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       }
 
       if (!this.scores) this.scores = {};
-      const snapshot = this.getSupabaseSyncSnapshot(cfg.url);
-      const snapKey = (s, p, c) => `${s}\u0001${p}\u0001${c}`;
       const activeStudentIdSet = new Set((this.students || []).map(s => String(s.id)));
       const touchedStudentPeriods = new Set();
-      for (const row of allScoreRows) {
-        if (!row || !row.student_id || !row.period_key || !row.subject_code) continue;
-        if (row.score === null || row.score === undefined) continue;
-        const sId = String(row.student_id);
-        if (deletedIdSet.has(sId.trim().toLowerCase())) continue;
-        if (activeStudentIdSet.size > 0 && !activeStudentIdSet.has(sId)) continue;
-        const pKey = String(row.period_key);
-        const subKey = String(row.subject_code);
-        const numScore = Number(row.score);
-        if (!this.scores[sId]) this.scores[sId] = {};
-        if (!this.scores[sId][pKey]) this.scores[sId][pKey] = {};
-        this.setSubjectScore(sId, pKey, subKey, numScore);
-        snapshot[snapKey(sId, pKey, subKey)] = numScore;
-        touchedStudentPeriods.add(`${sId}|||${pKey}`);
+      this._isPullingFromSupabase = true;
+      try {
+        for (const row of allScoreRows) {
+          if (!row || !row.student_id || !row.period_key || !row.subject_code) continue;
+          if (row.score === null || row.score === undefined) continue;
+          if (row.updated_at && (!maxUpdatedAt || row.updated_at > maxUpdatedAt)) {
+            maxUpdatedAt = row.updated_at;
+          }
+          const sId = String(row.student_id);
+          if (deletedIdSet.has(sId.trim().toLowerCase())) continue;
+          if (activeStudentIdSet.size > 0 && !activeStudentIdSet.has(sId)) continue;
+          const pKey = String(row.period_key);
+          const subKey = String(row.subject_code);
+          const numScore = Number(row.score);
+          if (!this.scores[sId]) this.scores[sId] = {};
+          if (!this.scores[sId][pKey]) this.scores[sId][pKey] = {};
+          this.setSubjectScore(sId, pKey, subKey, numScore);
+          touchedStudentPeriods.add(`${sId}|||${pKey}`);
+        }
+      } finally {
+        this._isPullingFromSupabase = false;
       }
-      if (allScoreRows.length > 0) {
-        this.persistSupabaseSyncSnapshot();
-      }
+
+      try {
+        localStorage.setItem(pullCursorKey, maxUpdatedAt || new Date().toISOString());
+      } catch (_) { }
 
       // Auto-calculate Khmer score (essay + dictation for G7-9) and sync to grade sheet
       touchedStudentPeriods.forEach(pair => {
@@ -45708,11 +45885,14 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       this._skipSupabaseAutoSync = false;
 
       this.renderNavigation();
-      // If currently on secret score entry view, skip re-rendering to avoid wiping or disrupting the active score table!
+      // If currently on secret score entry view, refresh the loaded secret room table directly
+      // so newly pulled scores from Mobile/Tablet appear immediately without wiping the secret code input!
       const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
       const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
       if (!isSecretViewActive) {
         this.renderCurrentView();
+      } else if (this.inputSearchSecretCode && this.inputSearchSecretCode.value.trim() && typeof this.fetchSecretRoomScores === 'function') {
+        this.fetchSecretRoomScores();
       }
 
       this._lastSupabaseSyncAt = Date.now();
