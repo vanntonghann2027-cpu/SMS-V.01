@@ -44951,13 +44951,17 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         console.warn('Startup Supabase auto-sync warning:', err);
       });
     } else {
-      // Manual-first mode: stay ready without blocking startup or continuously polling
+      // Fast non-blocking startup pull of ONLY the active month's scores (~0.15s)
+      // so scores submitted from teachers' phones appear immediately on page load / Refresh!
       const stuCount = this.getActiveNamedStudentCount();
       this.setSupabaseStatusBadge(
         'online',
         `Supabase: រួចរាល់ (${stuCount} នាក់)`,
         `Cloud (${stuCount})`
       );
+      setTimeout(() => {
+        this.pullFromSupabase({ silent: true, scoresOnly: true }).catch(() => { });
+      }, 300);
     }
 
     if (this._supabaseLifecycleBound) return;
@@ -45858,45 +45862,63 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       }
       } // end if (!scoresOnly)
 
-      // 2. FAST INCREMENTAL DELTA PULL for scores (uses updated_at cursor so repeat syncs take ~0.2s!)
+      // 2. FAST & CLOCK-SKEW-SAFE PULL for scores:
+      // Always pull ALL rows for the currently viewed / active period (e.g. m12 = ~200 rows = 0.15s!)
+      // so phone/desktop clock differences can NEVER cause a newly entered score to be skipped!
       const pullCursorKey = `sms_last_score_pull_at_${cfg.url}`;
       let lastPullIso = '';
       if (!replaceLocalFromCloud) {
         try { lastPullIso = localStorage.getItem(pullCursorKey) || ''; } catch (_) { }
       }
-      let scoreFilter = '';
-      if (lastPullIso) {
-        // Subtract 5s safety overlap to prevent missing concurrent edits
-        const safeMs = Math.max(0, Date.parse(lastPullIso) - 5000);
-        const sinceIso = Number.isFinite(safeMs) ? new Date(safeMs).toISOString() : lastPullIso;
-        scoreFilter = `&updated_at=gte.${encodeURIComponent(sinceIso)}`;
-      } else if (scoresOnly && this.activeScorePeriod) {
-        const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : this.activeScorePeriod;
-        scoreFilter = `&period_key=eq.${encodeURIComponent(activeP)}`;
+
+      const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : (this.activeScorePeriod || '');
+      const viewP = (this.currentPeriod === 'year_start_test') ? 'test_early' : (this.currentPeriod || '');
+      const targetPeriods = Array.from(new Set([activeP, viewP].filter(p =>
+        p && /^(test_early|m\d{2}|sem[12]_exam|sem[12]_overall)$/.test(p)
+      )));
+
+      const scoreFiltersToRun = [];
+      if (scoresOnly && targetPeriods.length > 0) {
+        scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
+      } else {
+        if (targetPeriods.length > 0) {
+          scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
+        }
+        if (lastPullIso) {
+          // 2-minute safety overlap for any other historical periods
+          const safeMs = Math.max(0, Date.parse(lastPullIso) - 120000);
+          const sinceIso = Number.isFinite(safeMs) ? new Date(safeMs).toISOString() : lastPullIso;
+          scoreFiltersToRun.push(`&updated_at=gte.${encodeURIComponent(sinceIso)}`);
+        } else if (scoreFiltersToRun.length === 0) {
+          scoreFiltersToRun.push('');
+        }
       }
 
       let allScoreRows = [];
-      let offset = 0;
       const pageSize = 1000;
       let maxUpdatedAt = lastPullIso;
-      while (offset < 100000) {
-        const scoreRes = await this.supabaseFetch(
-          `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score,updated_at${scoreFilter}&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
-          { method: 'GET' },
-          cfg
-        );
-        if (!scoreRes.ok) {
-          this.setSupabaseStatusBadge('error', 'Supabase: ទាញពិន្ទុបរាជ័យ', 'ទាញពិន្ទុបរាជ័យ');
-          if (!silent) {
-            this.showToast(`ទាញពិន្ទុបរាជ័យ (HTTP ${scoreRes.status})! សូម Run កូដ SQL ក្នុង Supabase SQL Editor ជាមុនសិន។`, 'error');
+
+      for (const scoreFilter of scoreFiltersToRun) {
+        let offset = 0;
+        while (offset < 100000) {
+          const scoreRes = await this.supabaseFetch(
+            `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score,updated_at${scoreFilter}&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
+            { method: 'GET' },
+            cfg
+          );
+          if (!scoreRes.ok) {
+            this.setSupabaseStatusBadge('error', 'Supabase: ទាញពិន្ទុបរាជ័យ', 'ទាញពិន្ទុបរាជ័យ');
+            if (!silent) {
+              this.showToast(`ទាញពិន្ទុបរាជ័យ (HTTP ${scoreRes.status})!`, 'error');
+            }
+            return 0;
           }
-          return 0;
+          const pageRows = await scoreRes.json();
+          if (!Array.isArray(pageRows) || pageRows.length === 0) break;
+          allScoreRows = allScoreRows.concat(pageRows);
+          if (pageRows.length < pageSize) break;
+          offset += pageSize;
         }
-        const pageRows = await scoreRes.json();
-        if (!Array.isArray(pageRows) || pageRows.length === 0) break;
-        allScoreRows = allScoreRows.concat(pageRows);
-        if (pageRows.length < pageSize) break;
-        offset += pageSize;
       }
 
       if (!this.scores) this.scores = {};
@@ -45925,9 +45947,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         this._isPullingFromSupabase = false;
       }
 
-      try {
-        localStorage.setItem(pullCursorKey, maxUpdatedAt || new Date().toISOString());
-      } catch (_) { }
+      if (maxUpdatedAt) {
+        try { localStorage.setItem(pullCursorKey, maxUpdatedAt); } catch (_) { }
+      }
 
       // Auto-calculate Khmer score (essay + dictation for G7-9) and sync to grade sheet
       touchedStudentPeriods.forEach(pair => {
