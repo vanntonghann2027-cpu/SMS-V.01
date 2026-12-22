@@ -1557,6 +1557,75 @@
       border-radius: 10px;
     }
 
+    /* Compact 1-Line Auto-Fill Score Bar (never wraps messily) */
+    .sis-autofill-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: #ffffff;
+      border: 1px solid #dbeafe;
+      border-radius: 12px;
+      padding: 0.45rem 0.6rem;
+      margin-bottom: 0.75rem;
+      box-shadow: 0 2px 8px rgba(26, 101, 176, 0.06);
+      flex-wrap: nowrap;
+    }
+
+    .sis-autofill-left {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .sis-autofill-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sis-autofill-input {
+      width: 60px;
+      height: 34px;
+      border: 1.5px solid #93c5fd;
+      border-radius: 8px;
+      text-align: center;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #1a5b96;
+      background: #f0f9ff;
+      outline: none;
+      flex-shrink: 0;
+    }
+
+    .sis-autofill-btn {
+      height: 34px;
+      padding: 0 0.75rem;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #1d6fb8, #145391);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .sis-autofill-btn:active {
+      transform: scale(0.97);
+    }
+
     .sis-stu-score-card {
       background: #fff;
       border-radius: 16px;
@@ -3339,11 +3408,12 @@
     };
 
     const SUB_KH_NAMES = {
-      kh: 'ភាសាខ្មែរ', kh_essay: 'តែងសេចក្តី', kh_dict: 'សរសេរតាមអាន',
+      kh: 'ភាសាខ្មែរ', kh_essay: 'តែងសេចក្តី', kh_dict: 'សរសេរតាមអាន', reading_speed: 'ល្បឿនអំណាន',
       math: 'គណិតវិទ្យា', phy: 'រូបវិទ្យា', chem: 'គីមីវិទ្យា', bio: 'ជីវវិទ្យា',
       his: 'ប្រវត្តិវិទ្យា', hist: 'ប្រវត្តិវិទ្យា', geo: 'ភូមិវិទ្យា',
       moral: 'សីលធម៌-ពលរដ្ឋ', civics: 'សីលធម៌-ពលរដ្ឋ', earth: 'ផែនដីវិទ្យា',
       geo_env: 'ផែនដី-បរិស្ថាន', eng: 'ភាសាអង់គ្លេស', ict: 'ព័ត៌មានវិទ្យា',
+      home_ec: 'គេហវិជ្ជា', economics: 'សេដ្ឋកិច្ច', art: 'សិល្បៈ', agriculture: 'កសិកម្ម',
       sport: 'អប់រំកាយ', life_skills: 'បំណិនជីវិត', health_edu: 'អប់រំសុខភាព', library: 'បណ្ណាល័យ'
     };
 
@@ -3905,6 +3975,15 @@
           <select id="sisMonthSelect" class="sis-pill-select"></select>
         </div>
         <div id="sisValidityBanner" class="sis-validity-line"></div>
+        <div id="sisAutoFillBar" class="sis-autofill-bar" style="display: none;">
+          <div class="sis-autofill-left">
+            <span class="sis-autofill-label">⚡ ដាក់ពិន្ទុស្មើគ្នា៖</span>
+            <input type="number" inputmode="decimal" min="0" step="0.25" id="sisAutoFillVal" class="sis-autofill-input" />
+          </div>
+          <button type="button" id="btnSisAutoFillAll" class="sis-autofill-btn">
+            <i class="ri-flashlight-fill"></i> <span>បំពេញទាំងអស់</span>
+          </button>
+        </div>
         <div id="sisStudentScoreCards" style="padding-bottom: 84px;">
           <div class="card" style="text-align:center; padding:1.8rem; color:#64748b;"><i class="ri-loader-4-line spin-icon"></i> កំពុងទាញបញ្ជីសិស្ស...</div>
         </div>
@@ -3943,18 +4022,27 @@
 
         const bannerEl = document.getElementById('sisValidityBanner');
         const submitBtn = document.getElementById('btnSisSubmitClassScores');
+        const autoBar = document.getElementById('sisAutoFillBar');
+        const autoValInp = document.getElementById('sisAutoFillVal');
+        if (autoValInp) {
+          autoValInp.max = s.maxScore;
+          autoValInp.value = s.maxScore;
+        }
         if (s.lockInfo.isLocked) {
           bannerEl.className = 'sis-validity-line is-locked';
           bannerEl.textContent = s.lockInfo.reason;
           submitBtn.disabled = true;
+          if (autoBar) autoBar.style.display = 'none';
         } else if (s.lockInfo.startDate || s.lockInfo.endDate) {
           bannerEl.className = 'sis-validity-line';
           bannerEl.textContent = `កាលបរិច្ឆេទសុពលភាពចាប់ពី ${formatIsoToKhDate(s.lockInfo.startDate) || '...'} to ${formatIsoToKhDate(s.lockInfo.endDate) || '...'}`;
           submitBtn.disabled = false;
+          if (autoBar) autoBar.style.display = 'flex';
         } else {
           bannerEl.className = 'sis-validity-line';
           bannerEl.textContent = `🔓 កំពុងបើកបញ្ចូលពិន្ទុ (${PERIOD_TITLES[s.periodKey] || s.periodKey}) • ពិន្ទុពេញ ${s.maxScore}`;
           submitBtn.disabled = false;
+          if (autoBar) autoBar.style.display = 'flex';
         }
 
         // Fetch fresh scores from Supabase ONLY for this class + subject + period
@@ -3998,6 +4086,25 @@
       });
 
       document.getElementById('btnSisSubmitClassScores').addEventListener('click', submitSisClassScores);
+      document.getElementById('btnSisAutoFillAll').addEventListener('click', () => {
+        const s = sisState.sisScoreSession;
+        if (!s || s.lockInfo.isLocked || !s.students.length) return;
+        const val = Number(document.getElementById('sisAutoFillVal').value);
+        if (!Number.isFinite(val) || val < 0 || val > s.maxScore) {
+          showToast(`⚠️ ពិន្ទុត្រូវនៅចន្លោះ 0 ដល់ ${s.maxScore}!`, '#dc2626');
+          return;
+        }
+        let filled = 0;
+        s.students.forEach(st => {
+          const sid = String(st.id);
+          if (!s.absentMap[sid]) {
+            s.scoresMap[sid] = val;
+            filled++;
+          }
+        });
+        renderSisScoreCards();
+        showToast(`⚡ បំពេញពិន្ទុ ${val} ជូនសិស្ស ${filled} នាក់ រួចរាល់!`, '#16a34a');
+      });
 
       populateMonths();
       loadClassScores();
