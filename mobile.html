@@ -1248,13 +1248,40 @@
       font-weight: 800;
     }
 
-    .sis-tile-icon.pastel-blue { background: #e8eefc; color: #2b59c3; }
-    .sis-tile-icon.pastel-yellow { background: #fef6d8; color: #d99b06; }
-    .sis-tile-icon.pastel-cyan { background: #e1f5fe; color: #0284c7; }
-    .sis-tile-icon.pastel-pink { background: #fce7f6; color: #c026d3; }
-    .sis-tile-icon.pastel-sky { background: #e6f3fb; color: #0369a1; }
-    .sis-tile-icon.pastel-green { background: #e3f7eb; color: #16a34a; }
-    .sis-tile-icon.pastel-coral { background: #feece8; color: #dc2626; }
+    .sis-tile-icon.pastel-blue {
+      background: #e8eefc;
+      color: #2b59c3;
+    }
+
+    .sis-tile-icon.pastel-yellow {
+      background: #fef6d8;
+      color: #d99b06;
+    }
+
+    .sis-tile-icon.pastel-cyan {
+      background: #e1f5fe;
+      color: #0284c7;
+    }
+
+    .sis-tile-icon.pastel-pink {
+      background: #fce7f6;
+      color: #c026d3;
+    }
+
+    .sis-tile-icon.pastel-sky {
+      background: #e6f3fb;
+      color: #0369a1;
+    }
+
+    .sis-tile-icon.pastel-green {
+      background: #e3f7eb;
+      color: #16a34a;
+    }
+
+    .sis-tile-icon.pastel-coral {
+      background: #feece8;
+      color: #dc2626;
+    }
 
     .sis-tile-label {
       font-size: 0.8rem;
@@ -1383,9 +1410,332 @@
       color: #475569;
     }
 
-    .sis-att-btn.active-P { background: #dcfce7; border-color: #16a34a; color: #15803d; }
-    .sis-att-btn.active-E { background: #fef3c7; border-color: #d97706; color: #92400e; }
-    .sis-att-btn.active-A { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
+    .sis-att-btn.active-P {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #15803d;
+    }
+
+    .sis-att-btn.active-E {
+      background: #fef3c7;
+      border-color: #d97706;
+      color: #92400e;
+    }
+
+    .sis-att-btn.active-A {
+      background: #fee2e2;
+      border-color: #dc2626;
+      color: #b91c1c;
+    }
+
+    /* SIS-Style Class/Subject Score Entry & Bottom Sheet (Images 2, 3, 4) */
+    .sis-filter-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .sis-pill-select {
+      width: 100%;
+      height: 44px;
+      padding: 0 0.9rem;
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #1e293b;
+      outline: none;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .sis-class-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 0.7rem;
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      border: 1px solid #eef2f6;
+      cursor: pointer;
+    }
+
+    .sis-class-card:active {
+      transform: scale(0.99);
+    }
+
+    .sis-class-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #e8eff7;
+      color: #1a65b0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      flex-shrink: 0;
+    }
+
+    .sis-class-card-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: #1a5b96;
+      padding-right: 2.2rem;
+    }
+
+    .sis-class-arrow {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 40px;
+      height: 32px;
+      border-top-left-radius: 12px;
+      background: #1a65b0;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+    }
+
+    .sis-validity-line {
+      text-align: center;
+      font-size: 0.84rem;
+      font-style: italic;
+      color: #1a5b96;
+      margin: 0.25rem 0 0.85rem;
+      font-weight: 600;
+    }
+
+    .sis-validity-line.is-locked {
+      font-style: normal;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #b91c1c;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+    }
+
+    .sis-stu-score-card {
+      background: #fff;
+      border-radius: 16px;
+      margin-bottom: 0.7rem;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+      border: 1px solid #eef2f6;
+      cursor: pointer;
+    }
+
+    .sis-stu-score-card.is-locked {
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+
+    .sis-stu-score-left {
+      flex: 1;
+      min-width: 0;
+      padding: 0.8rem 0.85rem;
+      display: flex;
+      gap: 0.65rem;
+    }
+
+    .sis-stu-seq {
+      font-weight: 700;
+      color: #64748b;
+      font-size: 0.88rem;
+      min-width: 22px;
+    }
+
+    .sis-stu-name {
+      font-weight: 800;
+      color: #1a5b96;
+      font-size: 0.96rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .sis-stu-detail {
+      font-size: 0.78rem;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .sis-stu-score-right {
+      width: 112px;
+      background: #dce8f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0.6rem 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .sis-stu-score-right.has-score {
+      background: #dbeafe;
+    }
+
+    .sis-stu-score-right.is-absent {
+      background: #fee2e2;
+    }
+
+    .sis-submit-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 160;
+      padding: 0.65rem 1rem calc(0.65rem + env(safe-area-inset-bottom));
+      background: rgba(243, 245, 248, 0.95);
+      backdrop-filter: blur(8px);
+    }
+
+    .sis-submit-btn {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      height: 48px;
+      border: none;
+      border-radius: 999px;
+      background: #1a65b0;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(26, 101, 176, 0.3);
+    }
+
+    .sis-submit-btn:disabled {
+      background: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* SIS Bottom Sheet Score Input Modal (Image 2) */
+    .sis-sheet-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 350;
+      background: rgba(15, 23, 42, 0.48);
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sis-sheet-backdrop.open {
+      display: flex;
+    }
+
+    .sis-sheet-card {
+      width: 100%;
+      max-width: 560px;
+      background: #fff;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      padding: 0.7rem 1.15rem calc(1.15rem + env(safe-area-inset-bottom));
+      box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
+    }
+
+    .sis-sheet-handle {
+      width: 44px;
+      height: 5px;
+      border-radius: 999px;
+      background: #94a3b8;
+      margin: 0 auto 0.75rem;
+    }
+
+    .sis-sheet-title {
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0 0 1rem;
+    }
+
+    .sis-sheet-body {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .sis-sheet-score-box {
+      width: 120px;
+      background: #dce8f5;
+      border-radius: 12px;
+      padding: 0.55rem 0.45rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sis-sheet-score-input {
+      width: 72px;
+      border: none;
+      border-bottom: 2px solid #1a65b0;
+      background: transparent;
+      text-align: center;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #0f172a;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+    }
+
+    .sis-sheet-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.95rem;
+    }
+
+    .sis-sheet-prev {
+      width: 56px;
+      height: 46px;
+      border-radius: 999px;
+      border: none;
+      background: #7c8594;
+      color: #fff;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sis-sheet-next {
+      flex: 1;
+      height: 46px;
+      border-radius: 999px;
+      border: none;
+      background: #1a65b0;
+      color: #fff;
+      font-size: 0.98rem;
+      font-weight: 800;
+      font-family: 'Inter', 'Kantumruy Pro', sans-serif;
+      padding: 0 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
   </style>
 </head>
 
@@ -1398,14 +1748,16 @@
        ===================================================================== -->
   <section id="sisLoginView" class="sis-login-wrap" style="display: none;">
     <div class="sis-login-hero">
-      <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="Logo" class="sis-login-logo" />
+      <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="Logo"
+        class="sis-login-logo" />
       <div style="font-size: 1.15rem; font-weight: 800;">វិទ្យាល័យ ២៨ មករា</div>
       <div style="font-size: 0.82rem; opacity: 0.9;">ប្រព័ន្ធគ្រប់គ្រងសាលារៀន (SMS Mobile)</div>
     </div>
 
     <div class="sis-login-card">
       <h2 class="sis-login-title">ចូលប្រើប្រាស់ប្រព័ន្ធ</h2>
-      <p class="sis-login-sub">សូមបញ្ចូលអត្តលេខគ្រូ ឬឈ្មោះគណនី ដើម្បីចូលតាមតួនាទី<br>(គ្រូបន្ទុកថ្នាក់ / គ្រូបង្រៀន / អ្នកគ្រប់គ្រង)</p>
+      <p class="sis-login-sub">សូមបញ្ចូលអត្តលេខគ្រូ ឬឈ្មោះគណនី ដើម្បីចូលតាមតួនាទី<br>(គ្រូបន្ទុកថ្នាក់ / គ្រូបង្រៀន /
+        អ្នកគ្រប់គ្រង)</p>
 
       <div class="sis-input-group">
         <label for="sisLoginUser">អត្តលេខគ្រូ ឬ ឈ្មោះគណនី</label>
@@ -1419,7 +1771,8 @@
         <label for="sisLoginPass">ពាក្យសម្ងាត់</label>
         <div class="sis-input-box">
           <i class="ri-lock-2-line"></i>
-          <input type="password" id="sisLoginPass" placeholder="បញ្ចូលពាក្យសម្ងាត់..." autocomplete="current-password" />
+          <input type="password" id="sisLoginPass" placeholder="បញ្ចូលពាក្យសម្ងាត់..."
+            autocomplete="current-password" />
         </div>
       </div>
 
@@ -1429,7 +1782,8 @@
 
       <div class="sis-login-hint">
         💡 <strong>ណែនាំសម្រាប់លោកគ្រូ អ្នកគ្រូ៖</strong><br>
-        • ប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) និងពាក្យសម្ងាត់លំនាំដើម <code>123456</code> (ឬលេខទូរស័ព្ទ)<br>
+        • ប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) និងពាក្យសម្ងាត់លំនាំដើម <code>123456</code>
+        (ឬលេខទូរស័ព្ទ)<br>
         • ប្រព័ន្ធនឹងបែងចែកមុខងារ <strong>គ្រូបន្ទុកថ្នាក់</strong> និង <strong>គ្រូបង្រៀន</strong> ដោយស្វ័យប្រវត្តិ។
       </div>
     </div>
@@ -1467,7 +1821,8 @@
 
       <!-- Overlapping White School Card -->
       <div class="sis-school-card">
-        <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="School Logo" class="sis-school-logo" />
+        <img src="./css/school-logo-28makara.jpg" onerror="this.src='./assets/icons/icon-192.png'" alt="School Logo"
+          class="sis-school-logo" />
         <div class="sis-school-info">
           <div class="sis-school-name">វិទ្យាល័យ ២៨ មករា</div>
           <div class="sis-school-sub">
@@ -1497,17 +1852,60 @@
   </section>
 
   <!-- =====================================================================
-       VIEW 3: SIS SUB-VIEW (CLASS ROSTER / ATTENDANCE / SCHEDULE / MAILBOX)
+       VIEW 3: SIS SUB-VIEW (CLASS ROSTER / ATTENDANCE / SCHEDULE / SCORE LIST)
        ===================================================================== -->
   <section id="sisSubView" style="display: none;">
     <header class="sis-sub-header">
       <button type="button" class="sis-back-btn" id="btnSisSubBack" title="ត្រឡប់ក្រោយ">
         <i class="ri-arrow-left-line"></i>
       </button>
-      <div style="font-weight: 800; font-size: 1rem;" id="sisSubTitle">ព័ត៌មាន</div>
+      <div
+        style="font-weight: 800; font-size: 1rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+        id="sisSubTitle">ព័ត៌មាន</div>
+      <div id="sisSubHeaderRight"></div>
     </header>
     <div class="sis-sub-body" id="sisSubBody"></div>
   </section>
+
+  <!-- SIS Bottom Sheet Score Entry Modal (Image 2) -->
+  <div class="sis-sheet-backdrop" id="sisScoreSheetBackdrop">
+    <div class="sis-sheet-card">
+      <div class="sis-sheet-handle"></div>
+      <h3 class="sis-sheet-title">បញ្ចូលពិន្ទុ</h3>
+      <div class="sis-sheet-body">
+        <div style="display:flex; gap:0.65rem; flex:1; min-width:0;">
+          <div class="sis-stu-seq" id="sisSheetSeq">1</div>
+          <div style="min-width:0;">
+            <div class="sis-stu-name" id="sisSheetName">-</div>
+            <div class="sis-stu-detail">អត្តលេខ: <span id="sisSheetId">-</span></div>
+            <div class="sis-stu-detail">ថ្ងៃខែឆ្នាំកំណើត: <span id="sisSheetDob">-</span></div>
+          </div>
+        </div>
+        <div class="sis-sheet-score-box">
+          <div style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.2rem;">ពិន្ទុ</div>
+          <div style="display:flex; align-items:baseline; gap:0.15rem;">
+            <input type="number" inputmode="decimal" step="0.25" min="0" id="sisSheetScoreInput"
+              class="sis-sheet-score-input" placeholder="-" />
+            <span style="font-weight:800; color:#64748b; font-size:0.95rem;">/<span id="sisSheetMax">50</span></span>
+          </div>
+        </div>
+      </div>
+      <label
+        style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.88rem; font-weight:600; color:#1e293b; cursor:pointer;">
+        <input type="checkbox" id="sisSheetAbsentChk" style="width:18px; height:18px;" />
+        កំណត់ជាអវត្តមាន
+      </label>
+      <div class="sis-sheet-nav">
+        <button type="button" class="sis-sheet-prev" id="btnSisSheetPrev" title="សិស្សមុន">
+          <i class="ri-arrow-left-line"></i>
+        </button>
+        <button type="button" class="sis-sheet-next" id="btnSisSheetNext">
+          <span id="sisSheetCounter">1/25</span>
+          <i class="ri-arrow-right-line" style="font-size:1.25rem;"></i>
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- =====================================================================
        VIEW 4: FAST SCORE ENTRY VIEW (SECRET CODE + AI VOICE + NUMPAD)
@@ -1515,7 +1913,8 @@
   <!-- Top Header -->
   <header class="app-header" id="scoreAppHeader">
     <div class="app-title">
-      <button type="button" class="btn-icon" id="btnBackToSisHome" title="ត្រឡប់ទៅទំព័រដើម" style="padding:0.35rem 0.5rem;">
+      <button type="button" class="btn-icon" id="btnBackToSisHome" title="ត្រឡប់ទៅទំព័រដើម"
+        style="padding:0.35rem 0.5rem;">
         <i class="ri-arrow-left-line"></i>
       </button>
       <span class="app-title-text">បញ្ចូលពិន្ទុ</span>
@@ -2825,7 +3224,9 @@
     const sisState = {
       user: null, // { id, username, name, role: 'admin'|'homeroom_teacher'|'subject_teacher', homeroomClasses:[], teachingAssignments:[], photo }
       userAccounts: [],
-      teacherManagement: { teachers: [], homeroomAssignments: {}, subjectAssignments: {} }
+      teacherManagement: { teachers: [], homeroomAssignments: {}, subjectAssignments: {} },
+      scoreLockSchedule: { byClass: {} },
+      sisScoreSession: null // { className, gradeKey, subCode, subName, semKey, periodKey, maxScore, students:[], scoresMap:{}, absentMap:{}, activeIdx:0, lockInfo:{} }
     };
 
     const SUB_KH_NAMES = {
@@ -2935,16 +3336,17 @@
         if (cached) {
           if (Array.isArray(cached.userAccounts)) sisState.userAccounts = cached.userAccounts;
           if (cached.teacherManagement) sisState.teacherManagement = cached.teacherManagement;
+          if (cached.scoreLockSchedule) sisState.scoreLockSchedule = cached.scoreLockSchedule;
         }
       } catch (_) { }
 
-      // 2. Fetch fresh user_accounts_meta + teacher_management_meta from Supabase
+      // 2. Fetch fresh user_accounts_meta + teacher_management_meta + score_lock_schedule_meta from Supabase
       const cfg = getConfig();
       if (cfg.url && cfg.key) {
         try {
           const res = await supabaseFetch(
             cfg,
-            `/rest/v1/sms_app_state?key=in.(user_accounts_meta,teacher_management_meta)&select=key,value`,
+            `/rest/v1/sms_app_state?key=in.(user_accounts_meta,teacher_management_meta,score_lock_schedule_meta)&select=key,value`,
             {},
             15000
           );
@@ -2956,8 +3358,10 @@
                   sisState.userAccounts = r.value;
                 }
                 if (r.key === 'teacher_management_meta' && r.value && typeof r.value === 'object') {
-                  // Slim teachers list (strip huge base64 photos from cache if needed, keep photo in memory)
                   sisState.teacherManagement = r.value;
+                }
+                if (r.key === 'score_lock_schedule_meta' && r.value && typeof r.value === 'object') {
+                  sisState.scoreLockSchedule = r.value;
                 }
               });
               try {
@@ -2970,7 +3374,8 @@
                 };
                 localStorage.setItem(SIS_AUTH_CACHE_KEY, JSON.stringify({
                   userAccounts: sisState.userAccounts,
-                  teacherManagement: slimTm
+                  teacherManagement: slimTm,
+                  scoreLockSchedule: sisState.scoreLockSchedule
                 }));
               } catch (_) { }
             }
@@ -3119,7 +3524,7 @@
       try {
         const res = await supabaseFetch(
           cfg,
-          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(className)}&select=id,full_name,gender,class_name&order=full_name.asc&limit=100`,
+          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(className)}&select=id,full_name,gender,class_name,student_json&order=full_name.asc&limit=100`,
           {},
           12000
         );
@@ -3133,12 +3538,495 @@
       return [];
     }
 
+    function inferGradeKeyFromClassName(cls, fallbackGradeKey = '') {
+      if (fallbackGradeKey) return fallbackGradeKey;
+      const s = String(cls || '').trim().toUpperCase();
+      if (/^7/.test(s)) return 'grade_7';
+      if (/^8/.test(s)) return 'grade_8';
+      if (/^9/.test(s)) return 'grade_9';
+      if (/^10/.test(s)) return 'grade_10';
+      if (/^11/.test(s)) return /SS|SOC|E|F|G/.test(s) ? 'grade_11_soc' : 'grade_11_sci';
+      if (/^12/.test(s)) return /SS|SOC|E|F|G/.test(s) ? 'grade_12_soc' : 'grade_12_sci';
+      return 'grade_9';
+    }
+
+    function formatIsoToKhDate(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}/.test(isoStr)) return '';
+      const [y, m, d] = isoStr.slice(0, 10).split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    function checkScoreLockRule(className, subCode, periodKey) {
+      const byClass = (sisState.scoreLockSchedule && sisState.scoreLockSchedule.byClass) || {};
+      const rule = byClass?.[className]?.[subCode]?.[periodKey] || null;
+      if (!rule) {
+        return { isLocked: false, reason: '', startDate: '', endDate: '' };
+      }
+      if (rule.locked) {
+        return { isLocked: true, reason: '🔒 មុខវិជ្ជានេះត្រូវបាន Admin ចាក់សោមិនឲ្យបញ្ចូលពិន្ទុទេ!', startDate: rule.startDate || '', endDate: rule.endDate || '' };
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      if (rule.startDate && today < rule.startDate) {
+        return {
+          isLocked: true,
+          reason: `🔒 មិនទាន់ដល់កាលបរិច្ឆេទបញ្ចូលពិន្ទុ (ចាប់ផ្ដើម ${formatIsoToKhDate(rule.startDate)})`,
+          startDate: rule.startDate, endDate: rule.endDate || ''
+        };
+      }
+      if (rule.endDate && today > rule.endDate) {
+        return {
+          isLocked: true,
+          reason: `🔒 ផុតកាលបរិច្ឆេទបញ្ចូលពិន្ទុហើយ (ផុតកំណត់ ${formatIsoToKhDate(rule.endDate)})`,
+          startDate: rule.startDate || '', endDate: rule.endDate
+        };
+      }
+      return { isLocked: false, reason: '', startDate: rule.startDate || '', endDate: rule.endDate || '' };
+    }
+
+    function getAllClassSubjectPairsForUser(u) {
+      const pairs = [];
+      const seen = new Set();
+      const addPair = (cls, subCode, gradeKey = '') => {
+        const key = `${cls}|||${subCode}`;
+        if (!cls || !subCode || seen.has(key)) return;
+        seen.add(key);
+        pairs.push({
+          className: cls,
+          gradeKey: inferGradeKeyFromClassName(cls, gradeKey),
+          subCode,
+          subName: SUB_KH_NAMES[subCode] || subCode
+        });
+      };
+
+      if (u.role === 'admin') {
+        const subMap = (sisState.teacherManagement && sisState.teacherManagement.subjectAssignments) || {};
+        Object.values(subMap).forEach(yearObj => {
+          if (!yearObj || typeof yearObj !== 'object') return;
+          Object.entries(yearObj).forEach(([cls, subObj]) => {
+            if (!subObj || typeof subObj !== 'object') return;
+            Object.entries(subObj).forEach(([subCode, info]) => {
+              addPair(cls, subCode, info && info.gradeKey);
+            });
+          });
+        });
+      } else {
+        (u.teachingAssignments || []).forEach(a => addPair(a.className, a.subCode, a.gradeKey));
+        // Also include homeroom class subjects for homeroom teachers
+        if (u.role === 'homeroom_teacher' && Array.isArray(u.homeroomClasses)) {
+          const subMap = (sisState.teacherManagement && sisState.teacherManagement.subjectAssignments) || {};
+          u.homeroomClasses.forEach(cls => {
+            Object.values(subMap).forEach(yearObj => {
+              const subObj = yearObj && yearObj[cls];
+              if (subObj && typeof subObj === 'object') {
+                Object.keys(subObj).forEach(sc => addPair(cls, sc, subObj[sc] && subObj[sc].gradeKey));
+              }
+            });
+          });
+        }
+      }
+      return pairs.sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subName.localeCompare(b.subName));
+    }
+
+    // STEP 1 (Image 3): SIS Class & Subject Picker
+    function openSisScoreClassPicker() {
+      const u = sisState.user;
+      if (!u) return;
+      const subTitle = document.getElementById('sisSubTitle');
+      const subBody = document.getElementById('sisSubBody');
+      const headerRight = document.getElementById('sisSubHeaderRight');
+
+      subTitle.textContent = 'បញ្ចូលពិន្ទុ';
+      headerRight.innerHTML = `<button type="button" id="btnSwitchToSecretEntry" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.28); border-radius:999px; padding:0.32rem 0.7rem; font-size:0.76rem; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap;">🔑 អក្សរសម្ងាត់</button>`;
+      document.getElementById('btnSwitchToSecretEntry').addEventListener('click', () => showSisView('score'));
+
+      const allPairs = getAllClassSubjectPairsForUser(u);
+      const grades = Array.from(new Set(allPairs.map(p => p.gradeKey)));
+      const classes = Array.from(new Set(allPairs.map(p => p.className)));
+
+      subBody.innerHTML = `
+        <div class="sis-filter-row">
+          <select id="sisScoreGradeFilter" class="sis-pill-select">
+            <option value="ALL">គ្រប់កម្រិត</option>
+            ${grades.map(g => `<option value="${g}">${GRADE_LABELS[g] || g}</option>`).join('')}
+          </select>
+          <select id="sisScoreClassFilter" class="sis-pill-select">
+            <option value="ALL">គ្រប់ថ្នាក់</option>
+            ${classes.map(c => `<option value="${c}">ថ្នាក់ ${c}</option>`).join('')}
+          </select>
+        </div>
+        <div id="sisScoreClassList"></div>
+      `;
+
+      const renderCards = () => {
+        const gVal = document.getElementById('sisScoreGradeFilter').value;
+        const cVal = document.getElementById('sisScoreClassFilter').value;
+        const filtered = allPairs.filter(p => (gVal === 'ALL' || p.gradeKey === gVal) && (cVal === 'ALL' || p.className === cVal));
+        const listEl = document.getElementById('sisScoreClassList');
+        if (!filtered.length) {
+          listEl.innerHTML = `
+            <div class="card" style="text-align:center; padding:1.8rem 1rem; color:#64748b;">
+              <div style="font-weight:700; color:#334155; margin-bottom:0.4rem;">មិនមានថ្នាក់បង្រៀនដែលត្រូវបង្ហាញទេ</div>
+              <div style="font-size:0.82rem; margin-bottom:0.8rem;">អ្នកអាចប្រើការបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ជំនួសវិញបាន។</div>
+              <button type="button" class="btn-primary" id="btnFallbackSecret" style="padding:0 1.2rem;">🔑 បញ្ចូលតាមអក្សរសម្ងាត់</button>
+            </div>
+          `;
+          const fb = document.getElementById('btnFallbackSecret');
+          if (fb) fb.addEventListener('click', () => showSisView('score'));
+          return;
+        }
+        listEl.innerHTML = filtered.map((p, idx) => `
+          <div class="sis-class-card" data-idx="${idx}">
+            <div class="sis-class-icon"><i class="ri-presentation-line"></i></div>
+            <div class="sis-class-card-title">Class ${p.className} - ${p.subName}</div>
+            <div class="sis-class-arrow"><i class="ri-arrow-right-line"></i></div>
+          </div>
+        `).join('');
+        listEl.querySelectorAll('.sis-class-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const p = filtered[Number(card.dataset.idx)];
+            if (p) openSisScoreStudentList(p);
+          });
+        });
+      };
+
+      document.getElementById('sisScoreGradeFilter').addEventListener('change', renderCards);
+      document.getElementById('sisScoreClassFilter').addEventListener('change', renderCards);
+      renderCards();
+      showSisView('sub');
+    }
+
+    // STEP 2 (Image 4): SIS Student Score List for Selected Class & Subject
+    async function openSisScoreStudentList(pair) {
+      const subTitle = document.getElementById('sisSubTitle');
+      const subBody = document.getElementById('sisSubBody');
+      const headerRight = document.getElementById('sisSubHeaderRight');
+
+      subTitle.textContent = `បញ្ចូលពិន្ទុ / ${pair.className} - ${pair.subName}`;
+      headerRight.innerHTML = '';
+
+      const semOptions = {
+        sem1: [
+          { key: 'm11', label: 'វិច្ឆិកា' },
+          { key: 'm12', label: 'ធ្នូ' },
+          { key: 'm01', label: 'មករា' },
+          { key: 'm02', label: 'កុម្ភៈ' },
+          { key: 'sem1_exam', label: 'ប្រឡងឆមាសទី១' }
+        ],
+        sem2: [
+          { key: 'm04', label: 'មេសា' },
+          { key: 'm05', label: 'ឧសភា' },
+          { key: 'm06', label: 'មិថុនា' },
+          { key: 'sem2_exam', label: 'ប្រឡងឆមាសទី២' }
+        ]
+      };
+
+      const defaultPeriod = state.activeScorePeriod || 'm12';
+      const defaultSem = semOptions.sem2.some(x => x.key === defaultPeriod) ? 'sem2' : 'sem1';
+
+      sisState.sisScoreSession = {
+        ...pair,
+        semKey: defaultSem,
+        periodKey: semOptions[defaultSem].some(x => x.key === defaultPeriod) ? defaultPeriod : semOptions[defaultSem][0].key,
+        maxScore: getMaxScoreForGradeSubject(pair.gradeKey, pair.subCode),
+        students: [],
+        scoresMap: {},
+        absentMap: {},
+        activeIdx: 0,
+        lockInfo: { isLocked: false, reason: '', startDate: '', endDate: '' }
+      };
+
+      subBody.innerHTML = `
+        <div class="sis-filter-row">
+          <select id="sisSemSelect" class="sis-pill-select">
+            <option value="sem1" ${defaultSem === 'sem1' ? 'selected' : ''}>ឆមាសទី១</option>
+            <option value="sem2" ${defaultSem === 'sem2' ? 'selected' : ''}>ឆមាសទី២</option>
+          </select>
+          <select id="sisMonthSelect" class="sis-pill-select"></select>
+        </div>
+        <div id="sisValidityBanner" class="sis-validity-line"></div>
+        <div id="sisStudentScoreCards" style="padding-bottom: 84px;">
+          <div class="card" style="text-align:center; padding:1.8rem; color:#64748b;"><i class="ri-loader-4-line spin-icon"></i> កំពុងទាញបញ្ជីសិស្ស...</div>
+        </div>
+        <div class="sis-submit-bar">
+          <button type="button" class="sis-submit-btn" id="btnSisSubmitClassScores">ដាក់ស្នើ</button>
+        </div>
+      `;
+
+      const populateMonths = () => {
+        const s = sisState.sisScoreSession;
+        const mSel = document.getElementById('sisMonthSelect');
+        const list = semOptions[s.semKey] || semOptions.sem1;
+        mSel.innerHTML = list.map(m => `<option value="${m.key}" ${m.key === s.periodKey ? 'selected' : ''}>${m.label}</option>`).join('');
+        s.periodKey = mSel.value;
+      };
+
+      const loadClassScores = async () => {
+        const s = sisState.sisScoreSession;
+        s.maxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode);
+        s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
+
+        const bannerEl = document.getElementById('sisValidityBanner');
+        const submitBtn = document.getElementById('btnSisSubmitClassScores');
+        if (s.lockInfo.isLocked) {
+          bannerEl.className = 'sis-validity-line is-locked';
+          bannerEl.textContent = s.lockInfo.reason;
+          submitBtn.disabled = true;
+        } else if (s.lockInfo.startDate || s.lockInfo.endDate) {
+          bannerEl.className = 'sis-validity-line';
+          bannerEl.textContent = `កាលបរិច្ឆេទសុពលភាពចាប់ពី ${formatIsoToKhDate(s.lockInfo.startDate) || '...'} to ${formatIsoToKhDate(s.lockInfo.endDate) || '...'}`;
+          submitBtn.disabled = false;
+        } else {
+          bannerEl.className = 'sis-validity-line';
+          bannerEl.textContent = `🔓 កំពុងបើកបញ្ចូលពិន្ទុ (${PERIOD_TITLES[s.periodKey] || s.periodKey}) • ពិន្ទុពេញ ${s.maxScore}`;
+          submitBtn.disabled = false;
+        }
+
+        if (!s.students.length) {
+          s.students = await fetchStudentsForClass(s.className);
+        }
+
+        // Fetch fresh scores from Supabase ONLY for this class + subject + period
+        s.scoresMap = {};
+        s.absentMap = {};
+        const cfg = getConfig();
+        if (cfg.url && cfg.key && s.students.length > 0) {
+          try {
+            const ids = s.students.map(st => `"${String(st.id).replace(/"/g, '')}"`).join(',');
+            const res = await supabaseFetch(
+              cfg,
+              `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=eq.${encodeURIComponent(s.periodKey)}&subject_code=eq.${encodeURIComponent(s.subCode)}&select=student_id,score`,
+              {},
+              10000
+            );
+            if (res && res.ok) {
+              const rows = await res.json();
+              if (Array.isArray(rows)) {
+                rows.forEach(r => {
+                  if (r && r.student_id && r.score !== null && r.score !== undefined) {
+                    s.scoresMap[String(r.student_id)] = Number(r.score);
+                  }
+                });
+              }
+            }
+          } catch (_) { }
+        }
+        renderSisScoreCards();
+      };
+
+      document.getElementById('sisSemSelect').addEventListener('change', (e) => {
+        sisState.sisScoreSession.semKey = e.target.value;
+        sisState.sisScoreSession.periodKey = semOptions[e.target.value][0].key;
+        populateMonths();
+        loadClassScores();
+      });
+
+      document.getElementById('sisMonthSelect').addEventListener('change', (e) => {
+        sisState.sisScoreSession.periodKey = e.target.value;
+        loadClassScores();
+      });
+
+      document.getElementById('btnSisSubmitClassScores').addEventListener('click', submitSisClassScores);
+
+      populateMonths();
+      loadClassScores();
+    }
+
+    function renderSisScoreCards() {
+      const s = sisState.sisScoreSession;
+      const container = document.getElementById('sisStudentScoreCards');
+      if (!s || !container) return;
+
+      if (!s.students.length) {
+        container.innerHTML = `<div class="card" style="text-align:center; padding:1.8rem; color:#64748b;">មិនទាន់មានបញ្ជីសិស្សក្នុងថ្នាក់ ${s.className} ទេ។</div>`;
+        return;
+      }
+
+      container.innerHTML = s.students.map((st, idx) => {
+        const sid = String(st.id);
+        const dob = (st.student_json && (st.student_json.dob || st.student_json.dateOfBirth)) || '-';
+        const hasVal = s.scoresMap[sid] !== undefined && s.scoresMap[sid] !== null && s.scoresMap[sid] !== '';
+        const isAbs = Boolean(s.absentMap[sid]);
+        const disp = isAbs ? '<span style="color:#dc2626; font-size:0.85rem;">អវត្តមាន</span>' : `<span style="font-size:1.15rem; font-weight:800; color:${hasVal ? '#1a5b96' : '#64748b'}; font-family:Inter,sans-serif;">${hasVal ? s.scoresMap[sid] : '-'}/${s.maxScore}</span>`;
+        return `
+          <div class="sis-stu-score-card ${s.lockInfo.isLocked ? 'is-locked' : ''}" data-idx="${idx}">
+            <div class="sis-stu-score-left">
+              <div class="sis-stu-seq">${idx + 1}</div>
+              <div style="min-width:0;">
+                <div class="sis-stu-name">${st.full_name || sid}</div>
+                <div class="sis-stu-detail">អត្តលេខ: ${sid}</div>
+                <div class="sis-stu-detail">ថ្ងៃខែឆ្នាំកំណើត: ${dob}</div>
+              </div>
+            </div>
+            <div class="sis-stu-score-right ${hasVal ? 'has-score' : ''} ${isAbs ? 'is-absent' : ''}">
+              <div style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.2rem;">ពិន្ទុ</div>
+              ${disp}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.sis-stu-score-card').forEach(card => {
+        card.addEventListener('click', () => {
+          if (s.lockInfo.isLocked) {
+            showToast(s.lockInfo.reason || '🔒 មុខវិជ្ជានេះត្រូវបានចាក់សោ!', '#dc2626');
+            return;
+          }
+          openSisScoreSheet(Number(card.dataset.idx));
+        });
+      });
+    }
+
+    // STEP 3 (Image 2): Bottom Sheet Student Score Entry
+    function openSisScoreSheet(idx) {
+      const s = sisState.sisScoreSession;
+      if (!s || !s.students[idx]) return;
+      s.activeIdx = idx;
+      const st = s.students[idx];
+      const sid = String(st.id);
+      const dob = (st.student_json && (st.student_json.dob || st.student_json.dateOfBirth)) || '-';
+
+      document.getElementById('sisSheetSeq').textContent = idx + 1;
+      document.getElementById('sisSheetName').textContent = st.full_name || sid;
+      document.getElementById('sisSheetId').textContent = sid;
+      document.getElementById('sisSheetDob').textContent = dob;
+      document.getElementById('sisSheetMax').textContent = s.maxScore;
+      document.getElementById('sisSheetCounter').textContent = `${idx + 1}/${s.students.length}`;
+
+      const inp = document.getElementById('sisSheetScoreInput');
+      inp.max = s.maxScore;
+      inp.value = (s.scoresMap[sid] !== undefined && s.scoresMap[sid] !== null) ? s.scoresMap[sid] : '';
+
+      const absChk = document.getElementById('sisSheetAbsentChk');
+      absChk.checked = Boolean(s.absentMap[sid]);
+      inp.disabled = absChk.checked;
+
+      document.getElementById('sisScoreSheetBackdrop').classList.add('open');
+      if (!absChk.checked) {
+        setTimeout(() => { inp.focus(); inp.select(); }, 80);
+      }
+    }
+
+    function commitSisScoreSheetCurrent() {
+      const s = sisState.sisScoreSession;
+      if (!s || !s.students[s.activeIdx]) return true;
+      const sid = String(s.students[s.activeIdx].id);
+      const absChk = document.getElementById('sisSheetAbsentChk');
+      const inp = document.getElementById('sisSheetScoreInput');
+
+      if (absChk.checked) {
+        s.absentMap[sid] = true;
+        s.scoresMap[sid] = 0;
+        renderSisScoreCards();
+        return true;
+      }
+      s.absentMap[sid] = false;
+      const raw = inp.value.trim();
+      if (raw === '') {
+        delete s.scoresMap[sid];
+        renderSisScoreCards();
+        return true;
+      }
+      const num = Number(raw);
+      if (!Number.isFinite(num) || num < 0 || num > s.maxScore) {
+        showToast(`⚠️ ពិន្ទុត្រូវនៅចន្លោះ 0 ដល់ ${s.maxScore}!`, '#dc2626');
+        return false;
+      }
+      s.scoresMap[sid] = num;
+      renderSisScoreCards();
+      return true;
+    }
+
+    async function submitSisClassScores() {
+      const s = sisState.sisScoreSession;
+      if (!s || s.lockInfo.isLocked) return;
+      const cfg = getConfig();
+      const nowIso = new Date().toISOString();
+      const teacherName = (sisState.user && sisState.user.name) || cfg.teacherName || 'teacher_mobile';
+
+      const rows = [];
+      Object.entries(s.scoresMap).forEach(([sid, val]) => {
+        if (val === '' || val === null || val === undefined) return;
+        const num = Number(val);
+        if (!Number.isFinite(num)) return;
+        rows.push({
+          student_id: String(sid),
+          period_key: String(s.periodKey),
+          subject_code: String(s.subCode),
+          score: num,
+          updated_by: teacherName,
+          updated_at: nowIso
+        });
+      });
+
+      if (!rows.length) {
+        showToast('មិនទាន់មានពិន្ទុត្រូវដាក់ស្នើទេ!', '#d97706');
+        return;
+      }
+
+      const btn = document.getElementById('btnSisSubmitClassScores');
+      btn.disabled = true;
+      btn.textContent = 'កំពុងរក្សាទុក...';
+      try {
+        const res = await supabaseFetch(cfg, `/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code`, {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify(rows)
+        }, 10000);
+        if (res && res.ok) {
+          showToast(`✅ ការបញ្ចូលពិន្ទុ រក្សាទុកជោគជ័យ! (${rows.length} នាក់)`, '#16a34a');
+        } else {
+          showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', '#dc2626');
+        }
+      } catch (_) {
+        showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', '#dc2626');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'ដាក់ស្នើ';
+      }
+    }
+
+    // Wire SIS Bottom Sheet Events
+    document.getElementById('sisScoreSheetBackdrop').addEventListener('click', (e) => {
+      if (e.target.id === 'sisScoreSheetBackdrop') {
+        if (commitSisScoreSheetCurrent()) {
+          document.getElementById('sisScoreSheetBackdrop').classList.remove('open');
+        }
+      }
+    });
+    document.getElementById('sisSheetAbsentChk').addEventListener('change', (e) => {
+      const inp = document.getElementById('sisSheetScoreInput');
+      inp.disabled = e.target.checked;
+      if (e.target.checked) inp.value = '0';
+    });
+    document.getElementById('btnSisSheetPrev').addEventListener('click', () => {
+      if (!commitSisScoreSheetCurrent()) return;
+      const s = sisState.sisScoreSession;
+      if (s && s.activeIdx > 0) openSisScoreSheet(s.activeIdx - 1);
+    });
+    document.getElementById('btnSisSheetNext').addEventListener('click', () => {
+      if (!commitSisScoreSheetCurrent()) return;
+      const s = sisState.sisScoreSession;
+      if (!s) return;
+      if (s.activeIdx + 1 < s.students.length) {
+        openSisScoreSheet(s.activeIdx + 1);
+      } else {
+        document.getElementById('sisScoreSheetBackdrop').classList.remove('open');
+        showToast('🎉 បញ្ចូលគ្រប់សិស្សហើយ! សូមចុច «ដាក់ស្នើ»', '#16a34a');
+      }
+    });
+    document.getElementById('sisSheetScoreInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnSisSheetNext').click();
+      }
+    });
+
     async function handleSisTileClick(action) {
       const u = sisState.user;
       if (!u) return;
 
       if (action === 'score_entry') {
-        showSisView('score');
+        openSisScoreClassPicker();
         return;
       }
       if (action === 'settings') {
@@ -3148,6 +4036,8 @@
 
       const subTitle = document.getElementById('sisSubTitle');
       const subBody = document.getElementById('sisSubBody');
+      const headerRight = document.getElementById('sisSubHeaderRight');
+      if (headerRight) headerRight.innerHTML = '';
       showSisView('sub');
 
       if (action === 'class_roster' || action === 'teaching_classes') {
@@ -3428,7 +4318,14 @@
       if (e.key === 'Enter') handleSisLoginSubmit();
     });
     document.getElementById('btnBackToSisHome').addEventListener('click', () => renderSisHomeDashboard());
-    document.getElementById('btnSisSubBack').addEventListener('click', () => renderSisHomeDashboard());
+    document.getElementById('btnSisSubBack').addEventListener('click', () => {
+      if (sisState.sisScoreSession) {
+        sisState.sisScoreSession = null;
+        openSisScoreClassPicker();
+        return;
+      }
+      renderSisHomeDashboard();
+    });
     document.getElementById('btnSisNoticeBell').addEventListener('click', () => handleSisTileClick('mailbox'));
     document.getElementById('btnSisLogout').addEventListener('click', () => {
       sisState.user = null;
