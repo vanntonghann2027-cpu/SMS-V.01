@@ -8446,3 +8446,77 @@ body.sms-auth-locked .app-layout {
     display: block !important;
   }
 }
+
+/* ==========================================================================
+   Sub-view 4: Official Secret Code Audit Matrix Print Sheets
+   (តារាងត្រួតពិនិត្យអក្សរសម្ងាត់ផ្លូវការ)
+   ========================================================================== */
+.audit-print-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.audit-print-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.audit-print-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #ffffff !important;
+  font-family: 'Inter', 'Outfit', 'Khmer OS Siemreap', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.audit-print-badge.is-entered {
+  background-color: #2563eb !important;
+}
+
+.audit-print-badge.is-missing {
+  background-color: #dc2626 !important;
+}
+
+.audit-print-partial {
+  margin-top: 2px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #991b1b;
+  line-height: 1.1;
+}
+
+@media print {
+  html.printing-audit-matrix,
+  body.printing-audit-matrix {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body.printing-audit-matrix .app-layout,
+  body.printing-audit-matrix .toast-container,
+  body.printing-audit-matrix .modal-backdrop,
+  body.printing-audit-matrix .sms-login-overlay {
+    display: none !important;
+  }
+
+  body.printing-audit-matrix #examAuditPrintArea {
+    display: block !important;
+    width: 100% !important;
+  }
+}

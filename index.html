@@ -38,7 +38,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261222_4">
+  <link rel="stylesheet" href="css/style.css?v=20261222_5">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261222_5">
   <!-- Performance layer (must stay LAST) -->
@@ -3178,12 +3178,20 @@
                 </div>
                 <button type="button" id="btnAuditCheckStatus"
                   style="background-color: #15803d; color: #ffffff; border: none; border-radius: 6px; padding: 0.5rem 1.25rem; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                  ត្រួតពិនិត្យអក្សរសម្ងាត់
+                  <i class="ri-search-eye-line"></i> ត្រួតពិនិត្យអក្សរសម្ងាត់
                 </button>
                 <button type="button" id="btnPrintAuditMatrix"
-                  style="background-color: #0284c7; color: #ffffff; border: none; border-radius: 6px; padding: 0.5rem 1.25rem; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                  បោះពុម្ព
+                  style="background-color: #0284c7; color: #ffffff; border: none; border-radius: 6px; padding: 0.5rem 1.25rem; font-weight: 700; font-size: 0.95rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);"
+                  title="បោះពុម្ពតារាងត្រួតពិនិត្យអក្សរសម្ងាត់តាមទម្រង់ផ្លូវការ">
+                  <i class="ri-printer-line"></i> បោះពុម្ព
                 </button>
+                <button type="button" id="btnPrintAllAuditMatrix"
+                  style="background: linear-gradient(135deg, #0f766e, #0d9488); color: #ffffff; border: none; border-radius: 6px; padding: 0.5rem 1.1rem; font-weight: 700; font-size: 0.92rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);"
+                  title="បោះពុម្ពតារាងត្រួតពិនិត្យអក្សរសម្ងាត់គ្រប់កម្រិតថ្នាក់ទាំងអស់ម្ដងតែមួយ (១ កម្រិតថ្នាក់ ១ ទំព័រ)">
+                  <i class="ri-pages-line"></i> បោះពុម្ពគ្រប់កម្រិតថ្នាក់
+                </button>
+                <div id="examAuditPeriodSummaryBadge"
+                  style="font-size: 0.85rem; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1px solid #bae6fd; padding: 0.35rem 0.75rem; border-radius: 999px;"></div>
                 <!-- Status Legend -->
                 <div
                   style="margin-left: auto; display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; font-weight: 600;">
@@ -7077,6 +7085,9 @@
     </div>
   </div>
 
+  <!-- Official Printable Sheets for Secret Code Audit Matrix (Hidden on screen, shown on print) -->
+  <div id="examAuditPrintArea" class="secret-print-area"></div>
+
   <!-- Notification Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
@@ -7099,7 +7110,7 @@
 
   <!-- Main Application Script -->
   <script src="js/perf_governor.js?v=20261222_1"></script>
-  <script src="js/app.js?v=20261222_11"></script>
+  <script src="js/app.js?v=20261222_12"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>

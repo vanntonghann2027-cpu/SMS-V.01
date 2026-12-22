@@ -7134,6 +7134,9 @@ class ScoreManagementApp {
     this.examAuditGradeSelect = document.getElementById('examAuditGradeSelect');
     this.btnAuditCheckStatus = document.getElementById('btnAuditCheckStatus');
     this.btnPrintAuditMatrix = document.getElementById('btnPrintAuditMatrix');
+    this.btnPrintAllAuditMatrix = document.getElementById('btnPrintAllAuditMatrix');
+    this.examAuditPeriodSummaryBadge = document.getElementById('examAuditPeriodSummaryBadge');
+    this.examAuditPrintArea = document.getElementById('examAuditPrintArea');
 
     // Class Section Modal Elements
     this.classSectionModal = document.getElementById('classSectionModal');
@@ -8835,7 +8838,10 @@ class ScoreManagementApp {
       });
     }
     if (this.btnPrintAuditMatrix) {
-      this.btnPrintAuditMatrix.addEventListener('click', () => window.print());
+      this.btnPrintAuditMatrix.addEventListener('click', () => this.printExamAuditMatrix({ allGrades: false }));
+    }
+    if (this.btnPrintAllAuditMatrix) {
+      this.btnPrintAllAuditMatrix.addEventListener('click', () => this.printExamAuditMatrix({ allGrades: true }));
     }
 
     const btnScore20 = document.getElementById('btnScore20Percent');
@@ -42025,7 +42031,7 @@ class ScoreManagementApp {
     const periodKey = this.activeScorePeriod || this.getActiveScoringPeriod(this.currentVoiceNameSecretRoomGrade || "grade_7");
     const isLocked = !this.isPeriodActiveForScoring(periodKey);
 
-    const sData = (this.scores[sId] && (this.scores[sId][periodKey] || this.scores[sId]["test_early"] || this.scores[sId]["sem1_exam"])) || {};
+    const sData = this.getStudentScoresForPeriodStrict(sId, periodKey);
     let val = customScore !== null ? customScore : this.getSubjectScore(sData, subObj.fullKey);
     if (val === undefined && subObj.code && customScore === null) val = this.getSubjectScore(sData, subObj.code);
     const existingScore = (val !== undefined && val !== null) ? val : "";
@@ -42142,7 +42148,7 @@ class ScoreManagementApp {
     const isLocked = !this.isPeriodActiveForScoring(periodKey);
     const isShowInfo = !!(this.chkShowStudentInfoSecret && this.chkShowStudentInfoSecret.checked);
 
-    const sData = (this.scores[sId] && (this.scores[sId][periodKey] || this.scores[sId]["test_early"] || this.scores[sId]["sem1_exam"])) || {};
+    const sData = this.getStudentScoresForPeriodStrict(sId, periodKey);
     let val = customScore !== null ? customScore : this.getSubjectScore(sData, subObj.fullKey);
     if (val === undefined && subObj.code && customScore === null) val = this.getSubjectScore(sData, subObj.code);
     const existingScore = (val !== undefined && val !== null) ? val : "";
@@ -42492,30 +42498,64 @@ class ScoreManagementApp {
       this.isExamScoreLocked ? 'warning' : 'info');
   }
 
-  renderExamAuditTable() {
-    if (!this.examAuditMatrixHead || !this.examAuditMatrixBody) return;
-    this.examAuditMatrixHead.innerHTML = '';
-    this.examAuditMatrixBody.innerHTML = '';
-
-    const gradeKey = this.examAuditGradeSelect ? this.examAuditGradeSelect.value : 'grade_7';
-    const periodKey = this.getActiveScoringPeriod(gradeKey);
-    const visibleSubs = this.getMatrixSubjectsForGrade(gradeKey);
-
-    // Group students by room
-    let studentsInGrade = (this.examArrangements || []).filter(item => {
-      return this.studentMatchesGrade(item, gradeKey);
+  /**
+   * Strict per-period score lookup that never leaks scores from unrelated periods
+   * (e.g. never falls back to 'test_early' or 'sem1_exam' when auditing 'm12').
+   */
+  getStudentScoresForPeriodStrict(studentId, periodKey) {
+    if (!studentId || !periodKey || !this.scores || !this.scores[studentId]) return {};
+    const stuAll = this.scores[studentId];
+    let aliasKeys = [periodKey];
+    if (periodKey === 'test_early' || periodKey === 'year_start_test') {
+      aliasKeys = ['test_early', 'year_start_test'];
+    } else if (periodKey === 'sem1_exam' || periodKey === 'sem1_overall') {
+      aliasKeys = ['sem1_exam', 'sem1_overall'];
+    } else if (periodKey === 'sem2_exam' || periodKey === 'sem2_overall') {
+      aliasKeys = ['sem2_exam', 'sem2_overall'];
+    }
+    const merged = {};
+    let foundAny = false;
+    aliasKeys.forEach(k => {
+      const obj = stuAll[k];
+      if (obj && typeof obj === 'object') {
+        Object.entries(obj).forEach(([sk, sv]) => {
+          if (sv !== undefined && sv !== null && sv !== '') {
+            if (merged[sk] === undefined || merged[sk] === null || merged[sk] === '') {
+              merged[sk] = sv;
+            }
+          }
+        });
+        foundAny = true;
+      }
     });
+    return foundAny ? merged : {};
+  }
 
-    // Auto-organize if none arranged yet
-    if (studentsInGrade.length === 0) {
-      const candidateStudents = this.students.filter(s => this.studentMatchesGrade(s, gradeKey));
+  /**
+   * Compute room-by-subject secret code audit matrix data strictly for the active period.
+   */
+  computeExamAuditGradeData(gradeKey, periodKey = null, { allowFallbackRooms = false } = {}) {
+    const resolvedPeriod = periodKey || this.activeScorePeriod || this.getActiveScoringPeriod(gradeKey);
+    const normPeriod = (typeof this.normalizeExamPeriodKey === 'function')
+      ? this.normalizeExamPeriodKey(resolvedPeriod)
+      : resolvedPeriod;
+    const visibleSubs = this.getMatrixSubjectsForGrade(gradeKey) || [];
+
+    const periodArrangements = (typeof this.getExamArrangementsForPeriod === 'function')
+      ? this.getExamArrangementsForPeriod(resolvedPeriod)
+      : (this.examArrangements || []);
+    let studentsInGrade = periodArrangements.filter(item => this.studentMatchesGrade(item, gradeKey));
+
+    // Auto-organize fallback ONLY when explicitly allowed and no arrangements exist yet
+    if (studentsInGrade.length === 0 && allowFallbackRooms) {
+      const candidateStudents = (this.students || []).filter(s => this.studentMatchesGrade(s, gradeKey));
       if (candidateStudents.length > 0) {
-        candidateStudents.sort((a, b) => a.khmerName.localeCompare(b.khmerName, 'km'));
+        candidateStudents.sort((a, b) => (a.khmerName || '').localeCompare(b.khmerName || '', 'km'));
         const perRoom = 25;
         studentsInGrade = candidateStudents.map((stu, idx) => ({
           studentId: stu.id,
           khmerName: stu.khmerName,
-          grade: stu.class || 'ថ្នាក់ទី៧',
+          grade: stu.class || gradeKey,
           class: stu.class || '',
           roomNumber: String(1 + Math.floor(idx / perRoom))
         }));
@@ -42523,50 +42563,36 @@ class ScoreManagementApp {
     }
 
     const roomsMap = {};
-    if (studentsInGrade.length > 0) {
-      studentsInGrade.forEach(item => {
-        const rawRm = item.roomNumber || '1';
-        const rm = String(parseInt(rawRm, 10) || 1);
-        if (!roomsMap[rm]) roomsMap[rm] = [];
-        roomsMap[rm].push(item);
-      });
-    }
-
+    studentsInGrade.forEach(item => {
+      const rawRm = item.roomNumber || '1';
+      const rm = String(parseInt(rawRm, 10) || 1);
+      if (!roomsMap[rm]) roomsMap[rm] = [];
+      roomsMap[rm].push(item);
+    });
     let roomKeys = Object.keys(roomsMap).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    if (roomKeys.length === 0) {
-      // Default to Room 1 & Room 2 if no arrangements so layout matches Image 2
+    if (roomKeys.length === 0 && allowFallbackRooms) {
       roomKeys = ['1', '2'];
       roomsMap['1'] = [];
       roomsMap['2'] = [];
     }
 
-    // Read saved room secrets for this grade without auto-creating unsaved codes
-    if (!this.roomSubjectSecrets) this.roomSubjectSecrets = {};
-    const gradeSecrets = this.roomSubjectSecrets[gradeKey] || {};
+    const secretsSource = (this.roomSubjectSecretsByPeriod && this.roomSubjectSecretsByPeriod[normPeriod] && Object.keys(this.roomSubjectSecretsByPeriod[normPeriod]).length > 0)
+      ? this.roomSubjectSecretsByPeriod[normPeriod]
+      : (this.roomSubjectSecrets || {});
+    const gradeSecrets = secretsSource[gradeKey] || {};
 
-    // 1. Build Header: Row 1 = Subject Codes, Row 2 = Subject Names (matching Image 2)
-    let trHead1 = `<tr style="background-color: #035388; color: #ffffff;">
-      <th rowspan="2" style="width: 48px; text-align: center; vertical-align: middle; border: 1px solid #1e3a8a; font-weight: 800; font-size: 0.95rem;">ល.រ</th>`;
-    let trHead2 = `<tr style="background-color: #035388; color: #ffffff;">`;
+    let totalStudents = 0;
+    let totalPackages = 0;
+    let completePackages = 0;
+    let missingPackages = 0;
 
-    visibleSubs.forEach(sub => {
-      trHead1 += `<th style="text-align: center; border: 1px solid #1e3a8a; padding: 0.5rem 0.2rem; font-weight: 800; font-size: 0.88rem; min-width: 45px;">${sub.code}</th>`;
-      trHead2 += `<th style="text-align: center; border: 1px solid #1e3a8a; padding: 0.4rem 0.15rem; font-weight: 600; font-size: 0.72rem; line-height: 1.2; min-width: 45px;">${sub.name}</th>`;
-    });
-    trHead1 += `</tr>`;
-    trHead2 += `</tr>`;
-    this.examAuditMatrixHead.innerHTML = trHead1 + trHead2;
-
-    // 2. Build Body Rows per Room with Circular Badges (matching Image 2)
-    roomKeys.forEach(rm => {
+    const rows = roomKeys.map(rm => {
       const roomStudents = roomsMap[rm] || [];
       const stuCount = roomStudents.length;
-      const roomSecrets = gradeSecrets[rm] || {};
+      totalStudents += stuCount;
+      const roomSecrets = gradeSecrets[rm] || gradeSecrets[String(rm).padStart(2, '0')] || {};
 
-      const tr = document.createElement('tr');
-      let html = `<td style="text-align: center; font-weight: 700; color: #1e293b; border: 1px solid #cbd5e1; padding: 0.6rem 0.25rem;">${rm}</td>`;
-
-      visibleSubs.forEach(sub => {
+      const cells = visibleSubs.map(sub => {
         const rawCode = this.formatSecretCode(roomSecrets[sub.code] || '');
         let letter = '';
         if (rawCode) {
@@ -42574,27 +42600,96 @@ class ScoreManagementApp {
           letter = match ? match[1].toLowerCase() : rawCode.slice(-2).toLowerCase();
         }
 
-        // Count entered scores for this room and subject
         let enteredCount = 0;
         roomStudents.forEach(stu => {
           const sId = stu.studentId || stu.id;
-          const sData = (this.scores[sId] && (this.scores[sId][periodKey] || this.scores[sId]['test_early'])) || {};
-          const val = sData[sub.fullKey] !== undefined ? sData[sub.fullKey] : (sData[sub.code] !== undefined ? sData[sub.code] : (sub.fullKey === 'kh' ? sData['kh'] : undefined));
+          const sData = this.getStudentScoresForPeriodStrict(sId, resolvedPeriod);
+          let val = this.getSubjectScore(sData, sub.fullKey);
+          if (val === undefined && sub.code) val = this.getSubjectScore(sData, sub.code);
+          if (val === undefined && (sub.fullKey === 'kh' || sub.code === 'K')) {
+            const eVal = this.getSubjectScore(sData, 'kh_essay');
+            const dVal = this.getSubjectScore(sData, 'kh_dict');
+            if (eVal !== undefined || dVal !== undefined) val = (eVal || 0) + (dVal || 0);
+          }
           if (val !== undefined && val !== null && val !== '') {
             enteredCount++;
           }
         });
 
         const isEntered = stuCount > 0 && enteredCount >= stuCount;
-        const badgeColor = isEntered ? '#2563eb' : '#dc2626'; // Blue when entered, Red when missing/incomplete
+        totalPackages++;
+        if (isEntered) completePackages++;
+        else missingPackages++;
 
+        return {
+          sub,
+          rawCode,
+          letter,
+          enteredCount,
+          stuCount,
+          isEntered
+        };
+      });
+
+      return { rm, stuCount, cells };
+    });
+
+    return {
+      gradeKey,
+      periodKey: resolvedPeriod,
+      normPeriod,
+      visibleSubs,
+      roomKeys,
+      rows,
+      totalStudents,
+      totalPackages,
+      completePackages,
+      missingPackages
+    };
+  }
+
+  renderExamAuditTable() {
+    if (!this.examAuditMatrixHead || !this.examAuditMatrixBody) return;
+    this.examAuditMatrixHead.innerHTML = '';
+    this.examAuditMatrixBody.innerHTML = '';
+
+    const gradeKey = this.examAuditGradeSelect ? this.examAuditGradeSelect.value : 'grade_7';
+    const data = this.computeExamAuditGradeData(gradeKey, null, { allowFallbackRooms: true });
+    const periodTitle = this.getExamPeriodTitle(data.periodKey) || data.periodKey;
+
+    if (this.examAuditPeriodSummaryBadge) {
+      this.examAuditPeriodSummaryBadge.textContent = `សម័យប្រឡង៖ ${periodTitle} • បញ្ចូលរួច ${data.completePackages}/${data.totalPackages} កញ្ចប់`;
+    }
+
+    // 1. Build Header: Row 1 = Subject Codes, Row 2 = Subject Names
+    let trHead1 = `<tr style="background-color: #035388; color: #ffffff;">
+      <th rowspan="2" style="width: 48px; text-align: center; vertical-align: middle; border: 1px solid #1e3a8a; font-weight: 800; font-size: 0.95rem;">ល.រ</th>`;
+    let trHead2 = `<tr style="background-color: #035388; color: #ffffff;">`;
+
+    data.visibleSubs.forEach(sub => {
+      trHead1 += `<th style="text-align: center; border: 1px solid #1e3a8a; padding: 0.5rem 0.2rem; font-weight: 800; font-size: 0.88rem; min-width: 45px;">${sub.code}</th>`;
+      trHead2 += `<th style="text-align: center; border: 1px solid #1e3a8a; padding: 0.4rem 0.15rem; font-weight: 600; font-size: 0.72rem; line-height: 1.2; min-width: 45px;">${sub.name}</th>`;
+    });
+    trHead1 += `</tr>`;
+    trHead2 += `</tr>`;
+    this.examAuditMatrixHead.innerHTML = trHead1 + trHead2;
+
+    // 2. Build Body Rows per Room with Circular Badges
+    data.rows.forEach(row => {
+      const tr = document.createElement('tr');
+      let html = `<td style="text-align: center; font-weight: 700; color: #1e293b; border: 1px solid #cbd5e1; padding: 0.6rem 0.25rem;">${row.rm}</td>`;
+
+      row.cells.forEach(cell => {
+        const badgeColor = cell.isEntered ? '#2563eb' : '#dc2626'; // Blue when entered, Red when missing/incomplete
+        const statusLabel = cell.isEntered ? 'បានបញ្ចូលគ្រប់' : (cell.enteredCount > 0 ? 'នៅខ្វះ' : 'មិនទាន់បញ្ចូល');
         html += `
           <td style="text-align: center; border: 1px solid #cbd5e1; padding: 0.45rem 0.2rem; vertical-align: middle;">
             <span style="width: 26px; height: 26px; border-radius: 50%; background: ${badgeColor}; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; box-shadow: 0 1px 3px rgba(0,0,0,0.18); cursor: pointer;"
-                  title="បន្ទប់ ${rm} - ${sub.name} (${sub.code})
-អក្សរសម្ងាត់: ${rawCode}
-ស្ថានភាព: ${isEntered ? 'បានបញ្ចូលគ្រប់' : 'នៅខ្វះ'} (${enteredCount}/${stuCount || 25})">
-              ${letter}
+                  title="បន្ទប់ ${row.rm} - ${cell.sub.name} (${cell.sub.code})
+សម័យប្រឡង: ${periodTitle}
+អក្សរសម្ងាត់: ${cell.rawCode || '-'}
+ស្ថានភាព: ${statusLabel} (${cell.enteredCount}/${cell.stuCount})">
+              ${cell.letter || '-'}
             </span>
           </td>
         `;
@@ -42603,6 +42698,179 @@ class ScoreManagementApp {
       tr.innerHTML = html;
       this.examAuditMatrixBody.appendChild(tr);
     });
+  }
+
+  buildSecretAuditPrintSheetHtml(gradeKey, activePeriodKey = null) {
+    const data = this.computeExamAuditGradeData(gradeKey, activePeriodKey, { allowFallbackRooms: false });
+    if (!data.roomKeys || data.roomKeys.length === 0 || !data.visibleSubs || data.visibleSubs.length === 0) {
+      return '';
+    }
+
+    const gradeLabels = {
+      grade_7: 'ថ្នាក់ទី៧',
+      grade_8: 'ថ្នាក់ទី៨',
+      grade_9: 'ថ្នាក់ទី៩',
+      grade_10: 'ថ្នាក់ទី១០',
+      grade_11_sci: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ (11SC)',
+      grade_11_soc: 'ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម (11SS)',
+      grade_12_sci: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ (12SC)',
+      grade_12_soc: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)'
+    };
+    const gradeTitle = gradeLabels[gradeKey] || gradeKey;
+    const periodTitle = this.getExamPeriodTitle(data.periodKey) || 'ប្រឡង';
+    const cfg = this.getExamConfigForGrade(gradeKey, data.periodKey);
+    const examDateSub = (cfg && cfg.date)
+      ? this.formatExamDateIsoToKhmerSubtitle(cfg.date)
+      : 'សម័យប្រឡង ................................';
+
+    const dividerUri = typeof this.getKhmerHeaderDivider === 'function' ? this.getKhmerHeaderDivider() : '';
+    const dividerHtml = dividerUri
+      ? `<img src="${dividerUri}" alt="ក្បាច់ក្រោមបាវចនា" style="height: 11px; width: auto; display: inline-block; margin-top: 2px;">`
+      : '';
+
+    const headRow1 = data.visibleSubs.map(s => `<th>${s.code}</th>`).join('');
+    const headRow2 = data.visibleSubs.map(s => `<th>${s.name}</th>`).join('');
+
+    const bodyRowsHtml = data.rows.map(row => {
+      const cellsHtml = row.cells.map(cell => {
+        const badgeCls = cell.isEntered ? 'is-entered' : 'is-missing';
+        const partialHtml = (!cell.isEntered && cell.enteredCount > 0)
+          ? `<div class="audit-print-partial">${cell.enteredCount}/${cell.stuCount}</div>`
+          : '';
+        return `<td><span class="audit-print-badge ${badgeCls}">${cell.letter || '-'}</span>${partialHtml}</td>`;
+      }).join('');
+      return `
+        <tr>
+          <td style="font-weight: 800;">${row.rm}</td>
+          <td style="font-weight: 700;">${row.stuCount}</td>
+          ${cellsHtml}
+        </tr>
+      `;
+    }).join('');
+
+    const khmerMonths = [
+      '', 'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា',
+      'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
+    ];
+    const now = new Date();
+    const curIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const lunarStr = typeof this.getKhmerLunarDate === 'function' ? this.getKhmerLunarDate(curIso) : '';
+    const dKh = this.toKhmerNum(String(now.getDate()).padStart(2, '0'));
+    const mName = khmerMonths[now.getMonth() + 1] || '';
+    const yKh = this.toKhmerNum(String(now.getFullYear()));
+    const roleTitle = this.sigConfig?.roleTitle || 'ប្រធានមណ្ឌល';
+    const directorName = (this.sigConfig?.directorName || this.examDirectorNameInput?.value || '').trim();
+
+    return `
+      <div class="secret-print-sheet">
+        <div class="secret-print-header">
+          <div class="secret-print-header-left">
+            <div>មន្ទីរអប់រំ យុវជន និងកីឡាខេត្តសៀមរាប</div>
+            <div>វិទ្យាល័យ ២៨ មករា</div>
+          </div>
+          <div class="secret-print-header-right">
+            <div>ព្រះរាជាណាចក្រកម្ពុជា</div>
+            <div>ជាតិ សាសនា ព្រះមហាក្សត្រ</div>
+            <div>${dividerHtml}</div>
+          </div>
+        </div>
+
+        <div class="secret-print-title-block">
+          <div class="secret-print-main-title">តារាងត្រួតពិនិត្យអក្សរសម្ងាត់${periodTitle} — ${gradeTitle}</div>
+          <div class="secret-print-sub-title">${examDateSub}</div>
+          <div class="audit-print-legend">
+            <span class="audit-print-legend-item">
+              <span class="audit-print-badge is-entered">a</span>
+              <span style="color: #1e3a8a;">បានបញ្ចូលពិន្ទុគ្រប់ (${data.completePackages})</span>
+            </span>
+            <span class="audit-print-legend-item">
+              <span class="audit-print-badge is-missing">a</span>
+              <span style="color: #991b1b;">មិនទាន់បញ្ចូល / នៅខ្វះ (${data.missingPackages})</span>
+            </span>
+          </div>
+        </div>
+
+        <table class="secret-print-table">
+          <thead>
+            <tr>
+              <th rowspan="2" style="width: 54px;">លេខ<br>បន្ទប់</th>
+              <th rowspan="2" style="width: 54px;">ចំនួន<br>សិស្ស</th>
+              ${headRow1}
+            </tr>
+            <tr>
+              ${headRow2}
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRowsHtml}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>សរុប</td>
+              <td>${data.totalStudents}</td>
+              <td colspan="${data.visibleSubs.length}" style="text-align: left; padding-left: 10px;">
+                សរុបបន្ទប់៖ ${data.roomKeys.length} បន្ទប់ • បញ្ចូលពិន្ទុរួច៖ ${data.completePackages}/${data.totalPackages} កញ្ចប់ • នៅខ្វះ៖ ${data.missingPackages} កញ្ចប់
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="secret-print-footer">
+          <div class="secret-print-sign-box">
+            ${lunarStr ? `<div>${lunarStr}</div>` : ''}
+            <div>ស្រីស្នំ ថ្ងៃទី ${dKh} ខែ ${mName} ឆ្នាំ ${yKh}</div>
+            <div class="secret-print-sign-role">${roleTitle}</div>
+            ${directorName ? `<div style="margin-top: 44px; font-weight: 700;">${directorName}</div>` : '<div style="height: 48px;"></div>'}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  printExamAuditMatrix({ allGrades = false } = {}) {
+    if (!this.examAuditPrintArea) {
+      window.print();
+      return;
+    }
+
+    const activePeriodKey = this.activeScorePeriod || this.getActiveScoringPeriod();
+    const allGradeKeys = [
+      'grade_7', 'grade_8', 'grade_9',
+      'grade_10', 'grade_11_sci', 'grade_11_soc',
+      'grade_12_sci', 'grade_12_soc'
+    ];
+    const currentGrade = this.examAuditGradeSelect ? this.examAuditGradeSelect.value : 'grade_7';
+    const targetGrades = allGrades ? allGradeKeys : [currentGrade];
+
+    const sheetsHtml = targetGrades
+      .map(g => this.buildSecretAuditPrintSheetHtml(g, activePeriodKey))
+      .filter(Boolean);
+
+    if (sheetsHtml.length === 0) {
+      this.showToast('មិនទាន់មានទិន្នន័យបន្ទប់ និងអក្សរសម្ងាត់សម្រាប់បោះពុម្ពទេ!', 'error');
+      return;
+    }
+
+    this.examAuditPrintArea.innerHTML = sheetsHtml.join('');
+
+    let pageStyleEl = document.getElementById('dynamicExamPrintPageStyle');
+    if (!pageStyleEl) {
+      pageStyleEl = document.createElement('style');
+      pageStyleEl.id = 'dynamicExamPrintPageStyle';
+      document.head.appendChild(pageStyleEl);
+    }
+    pageStyleEl.textContent = '@media print { @page { size: A4 portrait; margin: 6mm 6mm 6mm 6mm; } }';
+
+    document.documentElement.classList.add('printing-audit-matrix');
+    document.body.classList.add('printing-audit-matrix');
+    const cleanup = () => {
+      document.documentElement.classList.remove('printing-audit-matrix');
+      document.body.classList.remove('printing-audit-matrix');
+      window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    window.print();
+    setTimeout(cleanup, 1500);
   }
 
   renderExamAttendanceDoc() {
