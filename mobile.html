@@ -4,6 +4,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <script>
+    (function () {
+      var ua = navigator.userAgent || '';
+      var isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|Silk|Kindle/i.test(ua);
+      var isIpadOS = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+      var isCoarseTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) <= 1024;
+      if (!isMobileUA && !isIpadOS && !isCoarseTouch) {
+        window.location.replace('index.html');
+      }
+    })();
+  </script>
   <title>SMS Mobile - បញ្ចូលពិន្ទុតាមទូរស័ព្ទ និង Tablet (AI + Supabase)</title>
   <!-- PWA Meta tags -->
   <link rel="manifest" href="./manifest.json" />
@@ -851,10 +862,7 @@
       <span class="status-dot" id="cloudStatusDot" title="ស្ថានភាពតភ្ជាប់ Cloud"></span>
     </div>
     <div class="header-actions">
-      <a href="index.html?desktop=1" class="btn-icon" style="text-decoration: none;" title="ប្តូរទៅកាន់ផ្ទាំង Desktop">
-        <i class="ri-computer-line"></i> <span class="btn-label-hide-xs">Desktop</span>
-      </a>
-      <button type="button" class="btn-icon" id="btnRefreshCloudMeta" title="ទាញអក្សរសម្ងាត់ថ្មីពី Cloud">
+      <button type="button" class="btn-icon" id="btnRefreshCloudMeta" title="ទាញអក្សរសម្ងាត់ថ្មី">
         <i class="ri-refresh-line" id="refreshIcon"></i> <span class="btn-label-hide-xs">ទាញអក្សរសម្ងាត់</span>
       </button>
       <button type="button" class="btn-icon" id="btnOpenSettings" title="កំណត់ AI & Cloud">
@@ -2014,18 +2022,17 @@
       }
 
       if (syncedCloud || syncedLocal) {
-        const dest = (syncedCloud && syncedLocal) ? 'Supabase Cloud & Local Server' : (syncedCloud ? 'Supabase Cloud' : 'Local Server');
-        showToast(`✅ បាន Sync ពិន្ទុ ${localScoresList.length} នាក់ ទៅកាន់ ${dest} ជោគជ័យ!`, '#16a34a');
+        showToast(`✅ រក្សាទុកពិន្ទុជោគជ័យ! (${localScoresList.length} នាក់)`, '#16a34a');
         playKhmerTts('ការបញ្ចូលជោគជ័យ');
 
         const filledBanner = document.getElementById('roomFilledBanner');
         if (filledBanner) {
           filledBanner.style.display = 'flex';
           filledBanner.className = 'room-already-filled-banner full';
-          filledBanner.innerHTML = `<span class="banner-icon">🎉</span><div class="banner-text"><strong>បន្ទប់នេះបាន Sync ពិន្ទុ (${localScoresList.length}/${studentsInRoom.length} នាក់) ទៅកាន់ Cloud/Server រួចរាល់!</strong></div>`;
+          filledBanner.innerHTML = `<span class="banner-icon">🎉</span><div class="banner-text"><strong>បន្ទប់នេះបានរក្សាទុកពិន្ទុ (${localScoresList.length}/${studentsInRoom.length} នាក់) រួចរាល់!</strong></div>`;
         }
       } else {
-        showToast('⚠️ Sync មិនទាន់ជោគជ័យ! សូមពិនិត្យ Supabase Key ក្នុង «កំណត់ AI & Cloud» ឬបណ្តាញ Wi-Fi', '#dc2626');
+        showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត រួចសាកល្បងម្តងទៀត', '#dc2626');
       }
     }
 
@@ -2045,7 +2052,7 @@
     document.getElementById('btnSaveAndSync').addEventListener('click', syncScoresToSupabase);
     document.getElementById('btnRefreshCloudMeta').addEventListener('click', async () => {
       await loadExamMetaAndScores();
-      showToast('🔄 បានទាញអក្សរសម្ងាត់ថ្មីពី Cloud រួចរាល់!', '#059669');
+      showToast('🔄 ធ្វើបច្ចុប្បន្នភាពអក្សរសម្ងាត់រួចរាល់!', '#059669');
     });
 
     // Settings Modal
@@ -2072,7 +2079,7 @@
       localStorage.setItem('sms_mobile_ai_config', JSON.stringify(newCfg));
       document.getElementById('settingsModal').classList.remove('open');
       await loadExamMetaAndScores();
-      showToast('✅ បានរក្សាទុកការកំណត់ AI & Supabase Cloud!', '#16a34a');
+      showToast('✅ រក្សាទុកការកំណត់ជោគជ័យ!', '#16a34a');
     });
 
     // Microphone Toggle (Web Speech km-KH + Gemini 2.5 Flash)
