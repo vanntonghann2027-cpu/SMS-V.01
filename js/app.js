@@ -7717,6 +7717,21 @@ class ScoreManagementApp {
     if (btnCloudSyncScores) {
       btnCloudSyncScores.addEventListener('click', () => triggerManualCloudSync(false));
     }
+    const btnToggleCloudSyncMenu = document.getElementById('btnToggleCloudSyncMenu');
+    const sidebarCloudSyncPanel = document.getElementById('sidebarCloudSyncPanel');
+    if (btnToggleCloudSyncMenu && sidebarCloudSyncPanel) {
+      btnToggleCloudSyncMenu.addEventListener('click', () => {
+        const isHidden = sidebarCloudSyncPanel.hasAttribute('hidden');
+        if (isHidden) {
+          sidebarCloudSyncPanel.removeAttribute('hidden');
+          btnToggleCloudSyncMenu.setAttribute('aria-expanded', 'true');
+        } else {
+          sidebarCloudSyncPanel.setAttribute('hidden', '');
+          btnToggleCloudSyncMenu.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
     const btnSidebarSyncNow = document.getElementById('btnSidebarSyncNow');
     if (btnSidebarSyncNow) {
       btnSidebarSyncNow.addEventListener('click', () => triggerManualCloudSync(false));
@@ -44548,6 +44563,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
   setSupabaseStatusBadge(state, text, headerShortText = '') {
     const dot = document.getElementById('supabaseDot');
     const label = document.getElementById('supabaseStatusText');
+    const menuDot = document.getElementById('sidebarSyncMenuDot');
     const hDot = document.getElementById('headerSupabaseDot');
     const hText = document.getElementById('headerSupabaseText');
     const hPill = document.getElementById('headerSupabasePill');
@@ -44555,6 +44571,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     const safeState = state || 'offline';
 
     if (dot) dot.className = `sms-status-dot ${safeState}`;
+    if (menuDot) menuDot.className = `sms-status-dot ${safeState}`;
     if (label && text) label.textContent = text;
     if (hDot) hDot.className = `sms-status-dot ${safeState}`;
     const shortLabel = headerShortText || String(text || '').replace(/^Supabase:\s*/i, '');
@@ -44567,6 +44584,81 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       const busy = safeState === 'syncing';
       syncBtn.disabled = busy;
       syncBtn.classList.toggle('is-syncing', busy);
+    }
+  }
+
+  setSupabaseSyncProgress(percent, label = '', mode = 'syncing', showFloating = true) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    const pctStr = `${pct}%`;
+
+    const wrap = document.getElementById('sidebarSyncProgressWrap');
+    const lblEl = document.getElementById('sidebarSyncProgressLabel');
+    const pctEl = document.getElementById('sidebarSyncProgressPct');
+    const fillEl = document.getElementById('sidebarSyncProgressFill');
+    const btnLbl = document.getElementById('btnSidebarSyncNowLabel');
+    const menuPct = document.getElementById('sidebarSyncMenuPct');
+    const hText = document.getElementById('headerSupabaseText');
+
+    const floatBar = document.getElementById('globalSyncProgressBar');
+    const floatLbl = document.getElementById('globalSyncProgressLabel');
+    const floatPct = document.getElementById('globalSyncProgressPct');
+    const floatFill = document.getElementById('globalSyncProgressFill');
+    const floatIcon = document.getElementById('globalSyncProgressIcon');
+
+    clearTimeout(this._syncProgressHideTimer);
+
+    const isDone = mode === 'done';
+    const isError = mode === 'error';
+
+    if (wrap) wrap.style.display = 'block';
+    if (lblEl && label) lblEl.textContent = label;
+    if (pctEl) pctEl.textContent = pctStr;
+    if (fillEl) {
+      fillEl.style.width = pctStr;
+      fillEl.classList.toggle('is-done', isDone);
+      fillEl.classList.toggle('is-error', isError);
+    }
+
+    if (btnLbl) {
+      if (isDone) btnLbl.textContent = 'Sync រួចរាល់ (100%)';
+      else if (isError) btnLbl.textContent = 'Sync បរាជ័យ — សាកល្បងម្តងទៀត';
+      else btnLbl.textContent = `កំពុង Sync... ${pctStr}`;
+    }
+
+    if (menuPct) {
+      menuPct.style.display = 'inline-block';
+      menuPct.textContent = isDone ? '100% ✓' : (isError ? 'បរាជ័យ' : pctStr);
+    }
+
+    if (hText && mode === 'syncing') {
+      hText.textContent = `Sync ${pctStr}`;
+    }
+
+    if (floatBar && showFloating) {
+      floatBar.style.display = 'block';
+      floatBar.classList.toggle('is-done', isDone);
+      floatBar.classList.toggle('is-error', isError);
+      if (floatLbl && label) floatLbl.textContent = label;
+      if (floatPct) floatPct.textContent = isDone ? '100% ✓' : pctStr;
+      if (floatFill) {
+        floatFill.style.width = pctStr;
+        floatFill.classList.toggle('is-done', isDone);
+        floatFill.classList.toggle('is-error', isError);
+      }
+      if (floatIcon) {
+        floatIcon.className = isDone
+          ? 'ri-checkbox-circle-fill sms-floating-sync-icon'
+          : (isError ? 'ri-error-warning-fill sms-floating-sync-icon' : 'ri-refresh-line sms-floating-sync-icon is-spinning');
+      }
+    }
+
+    if (isDone || isError) {
+      this._syncProgressHideTimer = setTimeout(() => {
+        if (wrap) wrap.style.display = 'none';
+        if (floatBar) floatBar.style.display = 'none';
+        if (menuPct) menuPct.style.display = 'none';
+        if (btnLbl) btnLbl.textContent = 'Sync ឥឡូវនេះ';
+      }, isDone ? 2600 : 4200);
     }
   }
 
@@ -44741,7 +44833,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     }
 
     const runSync = async () => {
-      this.setSupabaseStatusBadge('syncing', scoresOnly ? 'Supabase: កំពុង Sync ពិន្ទុ...' : 'Supabase: កំពុង Sync...', 'កំពុង Sync...');
+      const showProgress = !silent;
+      this.setSupabaseStatusBadge('syncing', scoresOnly ? 'Supabase: កំពុង Sync ពិន្ទុ...' : 'Supabase: កំពុង Sync...', 'Sync 5%');
+      this.setSupabaseSyncProgress(5, scoresOnly ? 'កំពុងត្រៀមបញ្ជូនពិន្ទុ...' : 'កំពុងភ្ជាប់ Supabase Cloud...', 'syncing', showProgress);
       if (!silent) {
         this.showToast(
           scoresOnly
@@ -44754,14 +44848,17 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       try {
         // Fast Score-Only Sync path: skips uploading/downloading 1,777 students & exam_meta
         if (scoresOnly) {
-          const pushedOk = await this.pushToSupabase({ silent: true, scoresOnly: true });
+          this.setSupabaseSyncProgress(15, 'កំពុងបញ្ជូនពិន្ទុឡើង Cloud...', 'syncing', showProgress);
+          const pushedOk = await this.pushToSupabase({ silent: true, scoresOnly: true, showProgress });
           if (!pushedOk) {
             this.setSupabaseStatusBadge('error', 'Supabase: Sync បរាជ័យ', 'Sync បរាជ័យ');
+            this.setSupabaseSyncProgress(100, 'Sync ពិន្ទុបរាជ័យ!', 'error', showProgress);
             if (!silent) {
               this.showToast('⚠️ មិនអាច Sync ពិន្ទុបានទេ! សូមពិនិត្យអ៊ីនធឺណិត ឬកូដ SQL ក្នុង Supabase។', 'error');
             }
             return false;
           }
+          this.setSupabaseSyncProgress(72, 'កំពុងទាញពិន្ទុថ្មីពី Cloud...', 'syncing', showProgress);
           const pulledCount = await this.pullFromSupabase({ silent: true, scoresOnly: true });
           this._hasPendingCloudSync = false;
           this._lastSupabaseSyncAt = Date.now();
@@ -44769,6 +44866,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           const stuCount = this.getActiveNamedStudentCount();
           this.updateLocalDbStatusBadge();
           this.setSupabaseStatusBadge('online', `Supabase: បាន Sync (${nowStr})`, `Cloud ✓`);
+          this.setSupabaseSyncProgress(100, `Sync ពិន្ទុរួចរាល់! (${pulledCount || 0} ខ្ទង់)`, 'done', showProgress);
           const statusEl = document.getElementById('supabaseLastSyncStatus');
           if (statusEl) {
             statusEl.innerHTML = `✅ បាន Sync ពិន្ទុចុងក្រោយនៅម៉ោង ${nowStr} (ពិន្ទុលើ Cloud៖ <b>${pulledCount || 0}</b> ខ្ទង់)`;
@@ -44779,6 +44877,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           return true;
         }
 
+        this.setSupabaseSyncProgress(10, 'កំពុងពិនិត្យកំណែទិន្នន័យ Cloud...', 'syncing', showProgress);
         const remoteEpoch = await this.fetchRemoteSupabaseSyncEpoch(cfg);
         let localCloudEpoch = '';
         let lastPushedRestoreEpoch = '';
@@ -44795,10 +44894,12 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             silent: true,
             pruneStaleCloud: true,
             bumpEpoch: this._restoreEpoch,
-            forceFullScores: true
+            forceFullScores: true,
+            showProgress
           });
           if (!pushedOk) {
             this.setSupabaseStatusBadge('error', 'Supabase: Sync បរាជ័យ', 'Sync បរាជ័យ');
+            this.setSupabaseSyncProgress(100, 'បញ្ជូនទិន្នន័យឡើង Cloud បរាជ័យ!', 'error', showProgress);
             if (!silent) {
               this.showToast('⚠️ មិនអាចបញ្ជូនទិន្នន័យថ្មីឡើង Supabase Cloud បានទេ!', 'error');
             }
@@ -44808,21 +44909,25 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             localStorage.setItem('sms_last_pushed_restore_epoch', this._restoreEpoch);
             localStorage.setItem('sms_cloud_sync_epoch', this._restoreEpoch);
           } catch (_) { }
+          this.setSupabaseSyncProgress(86, 'កំពុងទាញទិន្នន័យផ្ទៀងផ្ទាត់ពី Cloud...', 'syncing', showProgress);
           pulledCount = await this.pullFromSupabase({ silent: true });
         } else if (remoteEpoch && remoteEpoch !== localCloudEpoch && isStartup) {
           // Priority 2: Another device pushed an authoritative cloud epoch -> replace cleanly from Cloud
+          this.setSupabaseSyncProgress(55, 'កំពុងទាញទិន្នន័យថ្មីពី Cloud...', 'syncing', showProgress);
           pulledCount = await this.pullFromSupabase({ silent: true, replaceLocalFromCloud: true });
           try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) { }
         } else {
           // Standard bidirectional sync: push local edits first, then pull remote updates
-          const pushedOk = await this.pushToSupabase({ silent: true });
+          const pushedOk = await this.pushToSupabase({ silent: true, showProgress });
           if (!pushedOk) {
             this.setSupabaseStatusBadge('error', 'Supabase: Sync បរាជ័យ', 'Sync បរាជ័យ');
+            this.setSupabaseSyncProgress(100, 'Sync បរាជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', 'error', showProgress);
             if (!silent) {
               this.showToast('⚠️ មិនអាច Sync បានទេ! សូមពិនិត្យអ៊ីនធឺណិត ឬកូដ SQL ក្នុង Supabase។', 'error');
             }
             return false;
           }
+          this.setSupabaseSyncProgress(86, 'កំពុងទាញទិន្នន័យថ្មីពី Cloud...', 'syncing', showProgress);
           pulledCount = await this.pullFromSupabase({ silent: true });
           if (remoteEpoch) {
             try { localStorage.setItem('sms_cloud_sync_epoch', remoteEpoch); } catch (_) { }
@@ -44839,6 +44944,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           `Supabase: បានភ្ជាប់ (${stuCount} នាក់)`,
           `Cloud (${stuCount})`
         );
+        this.setSupabaseSyncProgress(100, `Sync រួចរាល់ 100%! (${stuCount} នាក់)`, 'done', showProgress);
 
         const statusEl = document.getElementById('supabaseLastSyncStatus');
         if (statusEl) {
@@ -44851,6 +44957,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       } catch (err) {
         console.warn('syncScoresWithSupabase failed:', err);
         this.setSupabaseStatusBadge('error', 'Supabase: ភ្ជាប់មិនបាន', 'ភ្ជាប់មិនបាន');
+        this.setSupabaseSyncProgress(100, 'ភ្ជាប់ Supabase Cloud មិនបាន!', 'error', showProgress);
         if (!silent) {
           this.showToast('មិនអាច Sync ជាមួយ Supabase Cloud បានទេ! សូមពិនិត្យអ៊ីនធឺណិត។', 'error');
         }
@@ -44917,7 +45024,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     return { examRoomsByGrade, subjectsByGrade, gradeLabels };
   }
 
-  async pushToSupabase({ silent = false, pruneStaleCloud = false, bumpEpoch = '', forceFullScores = false, scoresOnly = false } = {}) {
+  async pushToSupabase({ silent = false, pruneStaleCloud = false, bumpEpoch = '', forceFullScores = false, scoresOnly = false, showProgress = false } = {}) {
     const cfg = this.getSupabaseConfig();
     if (!cfg || !cfg.url || !cfg.key) return false;
 
@@ -44958,7 +45065,12 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
 
       // Upsert score rows in batches of 500
       const batchSize = 500;
+      const totalScoreBatches = Math.max(1, Math.ceil(scoreRows.length / batchSize));
+      const scoreEndPct = scoresOnly ? 65 : 38;
       for (let i = 0; i < scoreRows.length; i += batchSize) {
+        const batchIdx = Math.floor(i / batchSize) + 1;
+        const pct = Math.round(15 + (batchIdx / totalScoreBatches) * (scoreEndPct - 15));
+        this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនពិន្ទុ (${Math.min(i + batchSize, scoreRows.length)}/${scoreRows.length})...`, 'syncing', showProgress);
         const chunk = scoreRows.slice(i, i + batchSize);
         const res = await this.supabaseFetch('/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code', {
           method: 'POST',
@@ -45005,7 +45117,11 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           student_json: st,
           updated_at: nowIso
         }));
+        const totalStuBatches = Math.max(1, Math.ceil(studentRows.length / 250));
         for (let i = 0; i < studentRows.length; i += 250) {
+          const batchIdx = Math.floor(i / 250) + 1;
+          const pct = Math.round(40 + (batchIdx / totalStuBatches) * 28);
+          this.setSupabaseSyncProgress(pct, `កំពុងបញ្ជូនសិស្ស (${Math.min(i + 250, studentRows.length)}/${studentRows.length})...`, 'syncing', showProgress);
           const chunk = studentRows.slice(i, i + 250);
           const stuRes = await this.supabaseFetch('/rest/v1/sms_students?on_conflict=id', {
             method: 'POST',
@@ -45025,12 +45141,14 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
 
       // Optional: prune stale remote student IDs (e.g., old STU-xxx replaced by official student_code)
       if (pruneStaleCloud && Array.isArray(this.students) && this.students.length > 0) {
+        this.setSupabaseSyncProgress(70, 'កំពុងសម្អាតទិន្នន័យចាស់លើ Cloud...', 'syncing', showProgress);
         const localIdSet = new Set(this.students.map(st => String(st.id)));
         await this.pruneStaleCloudStudents(cfg, localIdSet);
       }
 
       // 3. Upsert exam_meta into sms_app_state so Mobile/Tablet & Google AI Studio apps
       //    can verify Active Month, Saved Secret Codes, and Per-Month Room Arrangements directly from Supabase!
+      this.setSupabaseSyncProgress(75, 'កំពុងបញ្ជូនអក្សរសម្ងាត់ និងការកំណត់ប្រឡង...', 'syncing', showProgress);
       this.syncCurrentPeriodExamSnapshot();
       const metaTimestamp = this.examMetaUpdatedAt || nowIso;
       const examMetaPayload = [

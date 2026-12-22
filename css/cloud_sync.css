@@ -437,3 +437,174 @@
 .grade7-table:not(.book-lending-table) td:not(:last-child) {
   white-space: nowrap !important;
 }
+
+/* ==========================================================================
+   Collapsible Cloud Sync Menu Item & Live Percentage Progress Bar
+   ========================================================================== */
+.sms-sync-menu-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.sms-sync-menu-toggle {
+  justify-content: space-between;
+}
+
+.sms-sync-menu-right {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.sms-sync-menu-pct {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0284c7;
+  background: rgba(2, 132, 199, 0.12);
+  padding: 0.08rem 0.38rem;
+  border-radius: 999px;
+  font-family: 'Inter', sans-serif;
+}
+
+.sms-sync-chevron {
+  font-size: 1rem;
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+
+.sms-sync-menu-toggle[aria-expanded="true"] .sms-sync-chevron {
+  transform: rotate(180deg);
+}
+
+.sms-sync-submenu {
+  padding: 0.35rem 0.15rem 0.45rem;
+}
+
+.sms-sync-submenu[hidden] {
+  display: none !important;
+}
+
+.sms-sync-progress-wrap {
+  margin-top: 0.15rem;
+  padding: 0.4rem 0.45rem;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.sms-sync-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  margin-bottom: 0.28rem;
+  color: #cbd5e1;
+}
+
+.sms-sync-progress-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sms-sync-progress-pct {
+  font-family: 'Inter', sans-serif;
+  font-weight: 800;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.sms-sync-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.sms-sync-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #2563eb);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.sms-sync-progress-fill.is-done {
+  background: linear-gradient(90deg, #34d399, #10b981);
+}
+
+.sms-sync-progress-fill.is-error {
+  background: linear-gradient(90deg, #f87171, #dc2626);
+}
+
+/* Floating Global Sync Progress Card (bottom-right) */
+.sms-floating-sync-progress {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1200;
+  width: 310px;
+  max-width: calc(100vw - 2rem);
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.38);
+  border-radius: 12px;
+  padding: 0.72rem 0.85rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.35);
+}
+
+.sms-floating-sync-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sms-floating-sync-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sms-floating-sync-icon.is-spinning {
+  display: inline-block;
+  animation: sms-icon-spin 0.9s linear infinite;
+  color: #38bdf8;
+}
+
+.sms-floating-sync-pct {
+  font-family: 'Inter', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #38bdf8;
+  flex-shrink: 0;
+}
+
+.sms-floating-sync-progress.is-done {
+  border-color: rgba(52, 211, 153, 0.55);
+}
+
+.sms-floating-sync-progress.is-done .sms-floating-sync-pct,
+.sms-floating-sync-progress.is-done .sms-floating-sync-icon {
+  color: #34d399;
+}
+
+.sms-floating-sync-progress.is-error {
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.sms-floating-sync-progress.is-error .sms-floating-sync-pct,
+.sms-floating-sync-progress.is-error .sms-floating-sync-icon {
+  color: #f87171;
+}

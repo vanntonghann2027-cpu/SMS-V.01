@@ -967,6 +967,11 @@
     // Helper: fetch with timeout so slow LAN endpoints never block Cloud requests
     async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
       const controller = new AbortController();
+      const externalSignal = options.signal;
+      if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+      }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(url, { ...options, signal: controller.signal });
@@ -974,6 +979,43 @@
       } finally {
         clearTimeout(timer);
       }
+    }
+
+    // Smart Supabase Fetch: supports BOTH new opaque `sb_publishable_...` keys (apikey-only)
+    // AND legacy JWT `eyJ...` keys (apikey + Authorization: Bearer), with automatic 401 fallback.
+    function buildSupabaseHeaders(cfg, extraHeaders = {}, includeBearer = false) {
+      const headers = {
+        'apikey': cfg.key,
+        'Content-Type': 'application/json',
+        ...extraHeaders
+      };
+      if (includeBearer || (cfg.key && cfg.key.startsWith('eyJ'))) {
+        headers['Authorization'] = `Bearer ${cfg.key}`;
+      }
+      return headers;
+    }
+
+    async function supabaseFetch(cfg, path, options = {}, timeoutMs = 7000) {
+      const fullUrl = path.startsWith('http') ? path : `${cfg.url}${path}`;
+      const extraHeaders = options.headers || {};
+      const isJwt = Boolean(cfg.key && cfg.key.startsWith('eyJ'));
+
+      // For sb_publishable_... keys, omit Authorization: Bearer first (PostgREST rejects non-JWT Bearer with 401)
+      let res = await fetchWithTimeout(fullUrl, {
+        cache: 'no-store',
+        ...options,
+        headers: buildSupabaseHeaders(cfg, extraHeaders, isJwt)
+      }, timeoutMs);
+
+      if (res.status === 401 && cfg.key && !isJwt) {
+        const retryRes = await fetchWithTimeout(fullUrl, {
+          cache: 'no-store',
+          ...options,
+          headers: buildSupabaseHeaders(cfg, extraHeaders, true)
+        }, timeoutMs);
+        if (retryRes.ok || retryRes.status !== 401) return retryRes;
+      }
+      return res;
     }
 
     function applyExamMeta(v) {
@@ -1051,14 +1093,10 @@
         // 1. Single lightweight Supabase query for exam_meta ONLY (~150-300ms)
         if (cfg.url && cfg.key) {
           try {
-            const headers = {
-              'apikey': cfg.key,
-              'Authorization': `Bearer ${cfg.key}`,
-              'Content-Type': 'application/json'
-            };
-            const metaRes = await fetchWithTimeout(
-              `${cfg.url}/rest/v1/sms_app_state?key=eq.exam_meta&select=value`,
-              { headers },
+            const metaRes = await supabaseFetch(
+              cfg,
+              `/rest/v1/sms_app_state?key=eq.exam_meta&select=value`,
+              {},
               6000
             );
             if (metaRes.ok) {
@@ -1071,6 +1109,8 @@
                 loaded = true;
                 document.getElementById('cloudStatusDot').classList.add('online');
               }
+            } else {
+              console.warn('Supabase exam_meta HTTP status:', metaRes.status);
             }
           } catch (e) {
             console.warn('Supabase meta fetch fallback to local:', e);
@@ -1273,16 +1313,9 @@
         try {
           const studentIds = studentsInRoom.map(s => String(s.studentId || s.id)).filter(Boolean);
           const idListParam = studentIds.map(id => `"${id.replace(/"/g, '')}"`).join(',');
-          const url = `${cfg.url}/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(activePeriodKey)}&subject_code=in.(${encodeURIComponent(subDef.fullKey)},${encodeURIComponent(foundSubCode)})&select=student_id,score`;
+          const path = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(activePeriodKey)}&subject_code=in.(${encodeURIComponent(subDef.fullKey)},${encodeURIComponent(foundSubCode)})&select=student_id,score`;
 
-          const scRes = await fetch(url, {
-            signal,
-            headers: {
-              'apikey': cfg.key,
-              'Authorization': `Bearer ${cfg.key}`,
-              'Content-Type': 'application/json'
-            }
-          });
+          const scRes = await supabaseFetch(cfg, path, { signal }, 7000);
           if (scRes.ok) {
             const scRows = await scRes.json();
             let changed = false;
@@ -1732,12 +1765,9 @@
 
         if (cfg.url && cfg.key) {
           tasks.push(
-            fetchWithTimeout(`${cfg.url}/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code`, {
+            supabaseFetch(cfg, `/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code`, {
               method: 'POST',
               headers: {
-                'apikey': cfg.key,
-                'Authorization': `Bearer ${cfg.key}`,
-                'Content-Type': 'application/json',
                 'Prefer': 'resolution=merge-duplicates,return=minimal'
               },
               body: JSON.stringify(rowsToUpsert)
