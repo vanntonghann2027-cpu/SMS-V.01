@@ -18,10 +18,10 @@
   <title>SMS Mobile - បញ្ចូលពិន្ទុតាមទូរស័ព្ទ និង Tablet (AI + Supabase)</title>
   <!-- PWA Meta tags -->
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#312e81" />
+  <meta name="theme-color" content="#1a65b0" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="SMS Mobile" />
+  <meta name="apple-mobile-web-app-title" content="SMS ២៨ មករា" />
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1839,6 +1839,40 @@
       justify-content: space-between;
       cursor: pointer;
     }
+
+    /* Sleek PWA Install App Banner (auto-hidden when already installed) */
+    .pwa-install-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      border: 1.5px solid #93c5fd;
+      border-radius: 14px;
+      padding: 0.65rem 0.75rem;
+      margin: 0 0.9rem 0.85rem;
+      box-shadow: 0 4px 12px rgba(26, 101, 176, 0.08);
+    }
+
+    .pwa-install-banner.in-login {
+      margin: 0.85rem auto 0;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .pwa-install-btn {
+      background: linear-gradient(135deg, #1d6fb8, #145391);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      padding: 0.45rem 0.8rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      font-family: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 
@@ -1890,6 +1924,20 @@
         • ប្រព័ន្ធនឹងបែងចែកមុខងារ <strong>គ្រូបន្ទុកថ្នាក់</strong> និង <strong>គ្រូបង្រៀន</strong> ដោយស្វ័យប្រវត្តិ។
       </div>
     </div>
+
+    <!-- PWA Install Banner on Login Screen -->
+    <div id="pwaInstallBannerLogin" class="pwa-install-banner in-login">
+      <div style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
+        <img src="./assets/icons/icon-192.png" alt="App" style="width:36px; height:36px; border-radius:9px; flex-shrink:0;" />
+        <div style="min-width:0;">
+          <div style="font-size:0.83rem; font-weight:800; color:#1e3a8a;">ដំឡើងកម្មវិធីលើទូរស័ព្ទ</div>
+          <div style="font-size:0.72rem; color:#3b82f6;">បើកលឿនពេញអេក្រង់ (iOS &amp; Android)</div>
+        </div>
+      </div>
+      <button type="button" class="pwa-install-btn js-pwa-install-trigger">
+        <i class="ri-download-2-line"></i> ដំឡើង
+      </button>
+    </div>
   </section>
 
   <!-- =====================================================================
@@ -1937,6 +1985,20 @@
         </div>
         <button type="button" class="sis-school-refresh" id="btnSisHomeRefresh" title="ធ្វើបច្ចុប្បន្នភាពទិន្នន័យ">
           <i class="ri-refresh-line" id="sisHomeRefreshIcon"></i>
+        </button>
+      </div>
+
+      <!-- PWA Install Banner on Home Dashboard (auto-hidden when already installed) -->
+      <div id="pwaInstallBannerHome" class="pwa-install-banner">
+        <div style="display:flex; align-items:center; gap:0.55rem; min-width:0;">
+          <img src="./assets/icons/icon-192.png" alt="App" style="width:36px; height:36px; border-radius:9px; flex-shrink:0;" />
+          <div style="min-width:0;">
+            <div style="font-size:0.83rem; font-weight:800; color:#1e3a8a;">ដំឡើងកម្មវិធី SMS ២៨ មករា</div>
+            <div style="font-size:0.72rem; color:#3b82f6;">ដាក់លើអេក្រង់ទូរស័ព្ទ ងាយស្រួលបើកប្រើ</div>
+          </div>
+        </div>
+        <button type="button" class="pwa-install-btn js-pwa-install-trigger">
+          <i class="ri-download-2-line"></i> ដំឡើង
         </button>
       </div>
 
@@ -2113,6 +2175,20 @@
         <button type="button" class="num-btn" data-key="9">9</button>
         <button type="button" class="num-btn" data-key="0">0</button>
         <button type="button" class="num-btn btn-next" data-key="NEXT">បន្ទាប់ ⏎</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS / Manual PWA Install Guide Modal -->
+  <div class="modal-backdrop" id="iosInstallGuideModal">
+    <div class="modal-card" style="max-width:400px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 style="margin:0; font-size:1rem; color:#1e3a8a;"><i class="ri-smartphone-line"></i> វិធីដំឡើងកម្មវិធីលើទូរស័ព្ទ</h3>
+        <button type="button" id="btnCloseIosGuide" style="background:none; border:none; font-size:1.35rem; cursor:pointer; color:#64748b;">&times;</button>
+      </div>
+      <div id="iosInstallGuideBody" style="font-size:0.86rem; color:#334155; line-height:1.65;"></div>
+      <div style="margin-top:1rem; text-align:right;">
+        <button type="button" class="pwa-install-btn" id="btnOkIosGuide" style="padding:0.5rem 1.25rem;">យល់ព្រម</button>
       </div>
     </div>
   </div>
@@ -4681,6 +4757,77 @@
       if (homeDot && document.getElementById('cloudStatusDot').classList.contains('online')) {
         homeDot.classList.add('online');
       }
+    })();
+
+    // =========================================================================
+    // PWA 1-Tap Install Controller (Android Native Prompt + iOS Visual Guide)
+    // =========================================================================
+    (function initPwaInstallUI() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone) return; // Already installed as an App -> keep UI clean
+
+      let deferredPrompt = null;
+      const loginBanner = document.getElementById('pwaInstallBannerLogin');
+      const homeBanner = document.getElementById('pwaInstallBannerHome');
+      const showBanners = () => {
+        if (loginBanner) loginBanner.style.display = 'flex';
+        if (homeBanner) homeBanner.style.display = 'flex';
+      };
+      const hideBanners = () => {
+        if (loginBanner) loginBanner.style.display = 'none';
+        if (homeBanner) homeBanner.style.display = 'none';
+      };
+
+      // Always show install banner on mobile browsers until installed
+      showBanners();
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        showBanners();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        hideBanners();
+        showToast('✅ ដំឡើងកម្មវិធីលើទូរស័ព្ទជោគជ័យ!', '#16a34a');
+      });
+
+      const guideModal = document.getElementById('iosInstallGuideModal');
+      const guideBody = document.getElementById('iosInstallGuideBody');
+      const closeGuide = () => { if (guideModal) guideModal.classList.remove('open'); };
+      const btnClose = document.getElementById('btnCloseIosGuide');
+      const btnOk = document.getElementById('btnOkIosGuide');
+      if (btnClose) btnClose.addEventListener('click', closeGuide);
+      if (btnOk) btnOk.addEventListener('click', closeGuide);
+
+      document.querySelectorAll('.js-pwa-install-trigger').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            try {
+              const choice = await deferredPrompt.userChoice;
+              if (choice && choice.outcome === 'accepted') hideBanners();
+            } catch (_) { }
+            deferredPrompt = null;
+            return;
+          }
+          // iOS Safari or browser without native beforeinstallprompt -> show clean 2-step guide
+          const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (/Macintosh/i.test(navigator.userAgent || '') && navigator.maxTouchPoints > 1);
+          if (guideBody) {
+            guideBody.innerHTML = isIOS
+              ? `<strong>សម្រាប់ iPhone / iPad (Safari)៖</strong><br>
+                 ១. ចុចប៊ូតុង <strong>Share (<i class="ri-share-box-line"></i>)</strong> នៅខាងក្រោមអេក្រង់ Safari<br>
+                 ២. អូសចុះក្រោម រួចចុច <strong>«Add to Home Screen»</strong> (បន្ថែមទៅអេក្រង់ដើម)<br>
+                 ៣. ចុច <strong>Add</strong> នៅជ្រុងខាងលើស្តាំ ជាការស្រេច!`
+              : `<strong>សម្រាប់ Android (Chrome)៖</strong><br>
+                 ១. ចុចប៊ូតុង <strong>ម៉ឺនុយ (⋮)</strong> នៅជ្រុងខាងលើស្តាំនៃ Chrome<br>
+                 ២. ចុច <strong>«Install app»</strong> ឬ <strong>«Add to Home screen»</strong><br>
+                 ៣. ចុច <strong>Install</strong> ដើម្បីដំឡើង Icon លើអេក្រង់ទូរស័ព្ទ!`;
+          }
+          if (guideModal) guideModal.classList.add('open');
+        });
+      });
     })();
 
     // Register Service Worker for PWA with Auto-Update (no new link needed on GitHub/Render push)

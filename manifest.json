@@ -1,11 +1,11 @@
 {
-  "name": "SMS Teacher Mobile - ប្រព័ន្ធបញ្ចូលពិន្ទុតាមទូរស័ព្ទ",
-  "short_name": "SMS Mobile",
-  "description": "កម្មវិធីបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ និងសម្លេង AI សម្រាប់លោកគ្រូ អ្នកគ្រូ",
+  "name": "វិទ្យាល័យ ២៨ មករា - SMS Mobile",
+  "short_name": "SMS ២៨ មករា",
+  "description": "កម្មវិធីគ្រប់គ្រងសាលារៀន និងបញ្ចូលពិន្ទុសម្រាប់លោកគ្រូ អ្នកគ្រូ វិទ្យាល័យ ២៨ មករា",
   "start_url": "./mobile.html",
   "display": "standalone",
-  "background_color": "#1e1b4b",
-  "theme_color": "#312e81",
+  "background_color": "#1a65b0",
+  "theme_color": "#1a65b0",
   "orientation": "any",
   "icons": [
     {
