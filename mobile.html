@@ -1050,14 +1050,25 @@
       listening: false
     };
 
+    const DEFAULT_SUPABASE_URL = 'https://ztyqyvogvvkgaduwdjoy.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1';
+
     function getConfig() {
       let saved = {};
       try { saved = JSON.parse(localStorage.getItem('sms_db_connection_config') || '{}'); } catch (_) { }
       let mobileCfg = {};
       try { mobileCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}'); } catch (_) { }
+      let rawUrl = String(mobileCfg.url || saved.url || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '');
+      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(rawUrl)) {
+        rawUrl = DEFAULT_SUPABASE_URL;
+      }
+      let rawKey = String(mobileCfg.key || saved.key || DEFAULT_SUPABASE_KEY).trim();
+      if (!rawKey.startsWith('sb_publishable_') && !rawKey.startsWith('eyJ')) {
+        rawKey = DEFAULT_SUPABASE_KEY;
+      }
       return {
-        url: (mobileCfg.url || saved.url || 'https://ztyqyvogvvkgaduwdjoy.supabase.co').replace(/\/+$/, ''),
-        key: (mobileCfg.key || saved.key || 'sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1').trim(),
+        url: rawUrl,
+        key: rawKey,
         teacherName: mobileCfg.teacherName || saved.teacherName || 'teacher_mobile',
         voiceEngine: mobileCfg.voiceEngine || 'hybrid',
         geminiKey: (mobileCfg.geminiKey || '').trim()
@@ -1108,38 +1119,54 @@
     }
 
     // Smart Supabase Fetch: supports BOTH new opaque `sb_publishable_...` keys (apikey-only)
-    // AND legacy JWT `eyJ...` keys (apikey + Authorization: Bearer), with automatic 401 fallback.
-    function buildSupabaseHeaders(cfg, extraHeaders = {}, includeBearer = false) {
+    // AND legacy JWT `eyJ...` keys (apikey + Authorization: Bearer), with automatic 401/default-key fallback.
+    function buildSupabaseHeaders(cfg, extraHeaders = {}, includeBearer = false, method = 'GET') {
       const headers = {
         'apikey': cfg.key,
-        'Content-Type': 'application/json',
         ...extraHeaders
       };
+      if (method && method.toUpperCase() !== 'GET' && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
       if (includeBearer || (cfg.key && cfg.key.startsWith('eyJ'))) {
         headers['Authorization'] = `Bearer ${cfg.key}`;
       }
       return headers;
     }
 
-    async function supabaseFetch(cfg, path, options = {}, timeoutMs = 7000) {
+    async function supabaseFetch(cfg, path, options = {}, timeoutMs = 10000) {
       const fullUrl = path.startsWith('http') ? path : `${cfg.url}${path}`;
       const extraHeaders = options.headers || {};
+      const method = options.method || 'GET';
       const isJwt = Boolean(cfg.key && cfg.key.startsWith('eyJ'));
 
       // For sb_publishable_... keys, omit Authorization: Bearer first (PostgREST rejects non-JWT Bearer with 401)
       let res = await fetchWithTimeout(fullUrl, {
         cache: 'no-store',
         ...options,
-        headers: buildSupabaseHeaders(cfg, extraHeaders, isJwt)
+        headers: buildSupabaseHeaders(cfg, extraHeaders, isJwt, method)
       }, timeoutMs);
 
-      if (res.status === 401 && cfg.key && !isJwt) {
+      if ((res.status === 401 || res.status === 403) && cfg.key && !isJwt) {
         const retryRes = await fetchWithTimeout(fullUrl, {
           cache: 'no-store',
           ...options,
-          headers: buildSupabaseHeaders(cfg, extraHeaders, true)
+          headers: buildSupabaseHeaders(cfg, extraHeaders, true, method)
         }, timeoutMs);
-        if (retryRes.ok || retryRes.status !== 401) return retryRes;
+        if (retryRes.ok) return retryRes;
+        res = retryRes;
+      }
+
+      // Self-heal: if phone had a stale/wrong key saved in localStorage, retry once with built-in default key
+      if ((res.status === 401 || res.status === 403) && cfg.key !== DEFAULT_SUPABASE_KEY) {
+        const defCfg = { ...cfg, url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_KEY };
+        const defUrl = path.startsWith('http') ? path : `${DEFAULT_SUPABASE_URL}${path}`;
+        const defRes = await fetchWithTimeout(defUrl, {
+          cache: 'no-store',
+          ...options,
+          headers: buildSupabaseHeaders(defCfg, extraHeaders, false, method)
+        }, timeoutMs);
+        if (defRes.ok) return defRes;
       }
       return res;
     }
@@ -1251,59 +1278,66 @@
         }
 
         let loaded = false;
+        let lastCloudError = '';
 
         // 1. Fast 2-step Supabase query (works reliably on Mobile 4G/5G & GitHub Pages!)
         if (cfg.url && cfg.key) {
-          try {
-            // Step 1: Tiny query (~80 KB) for activeScorePeriod + saved secret codes
-            const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod`;
-            const metaRes = await supabaseFetch(cfg, step1Url, {}, 15000);
-            if (metaRes.ok) {
-              const rows = await metaRes.json();
-              if (rows && rows[0]) {
-                const r = rows[0];
-                const activeP = r.activeScorePeriod || 'test_early';
-                const normPeriod = (activeP === 'year_start_test') ? 'test_early' : activeP;
-                state.activeScorePeriod = activeP;
-                state.roomSubjectSecrets = r.roomSubjectSecrets || {};
-                state.roomSubjectSecretsByPeriod = r.roomSubjectSecretsByPeriod || {};
-                const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
-                document.getElementById('activePeriodBadge').textContent = pTitle;
-                document.getElementById('cloudStatusDot').classList.add('online');
-                loaded = true;
+          const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod`;
+          for (let attempt = 1; attempt <= 2 && !loaded; attempt++) {
+            try {
+              // Step 1: Tiny query (~80 KB) for activeScorePeriod + saved secret codes
+              const metaRes = await supabaseFetch(cfg, step1Url, {}, 20000);
+              if (metaRes.ok) {
+                const rows = await metaRes.json();
+                if (rows && rows[0]) {
+                  const r = rows[0];
+                  const activeP = r.activeScorePeriod || 'test_early';
+                  const normPeriod = (activeP === 'year_start_test') ? 'test_early' : activeP;
+                  state.activeScorePeriod = activeP;
+                  state.roomSubjectSecrets = r.roomSubjectSecrets || {};
+                  state.roomSubjectSecretsByPeriod = r.roomSubjectSecretsByPeriod || {};
+                  const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
+                  document.getElementById('activePeriodBadge').textContent = pTitle;
+                  document.getElementById('cloudStatusDot').classList.add('online');
+                  loaded = true;
 
-                // Step 2: Fetch ONLY the active month's room arrangements (skips all other months!)
-                const safePeriodKey = normPeriod.replace(/[^a-zA-Z0-9_]/g, '');
-                const step2Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangementsByPeriod-%3E${safePeriodKey}`;
-                const arrRes = await supabaseFetch(cfg, step2Url, {}, 25000);
-                if (arrRes.ok) {
-                  const arrRows = await arrRes.json();
-                  const arr = arrRows && arrRows[0] && Array.isArray(arrRows[0].arr) ? arrRows[0].arr : [];
-                  if (arr.length > 0) {
-                    const slim = slimExamArrangements(arr);
-                    state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
-                    state.examArrangements = slim;
-                  } else {
-                    // Fallback to root examArrangements if per-period array is empty
-                    const fallbackRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangements`, {}, 25000);
-                    if (fallbackRes.ok) {
-                      const fbRows = await fallbackRes.json();
-                      const fbArr = fbRows && fbRows[0] && Array.isArray(fbRows[0].arr) ? fbRows[0].arr : [];
-                      if (fbArr.length > 0) {
-                        const slim = slimExamArrangements(fbArr);
-                        state.examArrangements = slim;
-                        state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
+                  // Step 2: Fetch ONLY the active month's room arrangements (skips all other months!)
+                  const safePeriodKey = normPeriod.replace(/[^a-zA-Z0-9_]/g, '');
+                  const step2Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangementsByPeriod-%3E${safePeriodKey}`;
+                  const arrRes = await supabaseFetch(cfg, step2Url, {}, 25000);
+                  if (arrRes.ok) {
+                    const arrRows = await arrRes.json();
+                    const arr = arrRows && arrRows[0] && Array.isArray(arrRows[0].arr) ? arrRows[0].arr : [];
+                    if (arr.length > 0) {
+                      const slim = slimExamArrangements(arr);
+                      state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
+                      state.examArrangements = slim;
+                    } else {
+                      // Fallback to root examArrangements if per-period array is empty
+                      const fallbackRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangements`, {}, 25000);
+                      if (fallbackRes.ok) {
+                        const fbRows = await fallbackRes.json();
+                        const fbArr = fbRows && fbRows[0] && Array.isArray(fbRows[0].arr) ? fbRows[0].arr : [];
+                        if (fbArr.length > 0) {
+                          const slim = slimExamArrangements(fbArr);
+                          state.examArrangements = slim;
+                          state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
+                        }
                       }
                     }
                   }
+                  saveCompactExamMetaCache();
+                } else {
+                  lastCloudError = 'Empty exam_meta';
                 }
-                saveCompactExamMetaCache();
+              } else {
+                lastCloudError = `HTTP ${metaRes.status}`;
+                console.warn('Supabase exam_meta HTTP status:', metaRes.status);
               }
-            } else {
-              console.warn('Supabase exam_meta HTTP status:', metaRes.status);
+            } catch (e) {
+              lastCloudError = (e && e.name === 'AbortError') ? 'Timeout' : (e && e.message ? e.message : 'Network error');
+              console.warn(`Supabase meta fetch attempt ${attempt} failed:`, e);
             }
-          } catch (e) {
-            console.warn('Supabase meta fetch fallback to local:', e);
           }
         }
 
@@ -1337,8 +1371,8 @@
         if (!loaded) {
           const hasCache = Boolean(localStorage.getItem('sms_mobile_cached_exam_meta'));
           if (!hasCache) {
-            document.getElementById('activePeriodBadge').textContent = 'មិនអាចភ្ជាប់ Cloud';
-            showToast('⚠️ មិនអាចទាញខែ Active ពី Supabase Cloud បានទេ! សូមពិនិត្យអ៊ីនធឺណិត រួចចុច ទាញអក្សរសម្ងាត់', '#dc2626');
+            document.getElementById('activePeriodBadge').textContent = `មិនអាចភ្ជាប់ Cloud (${lastCloudError || 'Offline'})`;
+            showToast(`⚠️ មិនអាចទាញខែ Active ពី Supabase បានទេ (${lastCloudError || 'Offline'})! សូមពិនិត្យអ៊ីនធឺណិត រួចចុច ទាញអក្សរសម្ងាត់`, '#dc2626');
           }
         } else {
           const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
