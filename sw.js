@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sms-mobile-v2';
+const CACHE_NAME = 'sms-mobile-v4';
 const ASSETS_TO_CACHE = [
   './mobile.html',
   './manifest.json',
@@ -31,26 +31,32 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  // Let API, Supabase REST API & Google AI Studio calls bypass cache
+  if (e.request.method !== 'GET') return;
+
+  const url = new URL(e.request.url);
+
+  // Never intercept APIs, Supabase, Google AI, Desktop pages, or JS/CSS bundles
   if (
-    e.request.method !== 'GET' ||
-    e.request.url.includes('/api/') ||
-    e.request.url.includes('supabase.co') ||
-    e.request.url.includes('googleapis.com')
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/js/') ||
+    url.pathname.startsWith('/css/') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.hostname.includes('supabase.co') ||
+    url.hostname.includes('googleapis.com')
   ) {
     return;
   }
 
-  // Network-first for HTML pages so clients always get the latest update when online
-  const isHtml =
-    e.request.mode === 'navigate' ||
-    e.request.url.endsWith('.html') ||
-    e.request.url.endsWith('/mobile') ||
-    e.request.url.endsWith('/mobile/');
+  // Network-first ONLY for mobile.html / /mobile navigation
+  const isMobilePage =
+    url.pathname.endsWith('/mobile.html') ||
+    url.pathname === '/mobile' ||
+    url.pathname === '/mobile/';
 
-  if (isHtml) {
+  if (isMobilePage) {
     e.respondWith(
-      fetch(e.request)
+      fetch(e.request, { cache: 'no-cache' })
         .then((networkRes) => {
           if (networkRes && networkRes.ok) {
             const copy = networkRes.clone();
@@ -63,11 +69,18 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // Cache-first for static assets (icons, fonts, css)
-  e.respondWith(
-    caches.match(e.request).then((res) => {
-      return res || fetch(e.request).catch(() => caches.match('./mobile.html'));
-    })
-  );
+  // Cache-first ONLY for PWA manifest, app icons, and CDN fonts/icons (never fallback to HTML!)
+  const isCacheableAsset =
+    url.pathname.endsWith('/manifest.json') ||
+    url.pathname.includes('/assets/icons/') ||
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com') ||
+    url.hostname.includes('cdn.jsdelivr.net');
+
+  if (isCacheableAsset) {
+    e.respondWith(
+      caches.match(e.request).then((res) => res || fetch(e.request))
+    );
+  }
 });
 
