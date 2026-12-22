@@ -1429,6 +1429,40 @@
     }
 
     /* SIS-Style Class/Subject Score Entry & Bottom Sheet (Images 2, 3, 4) */
+    /* Score Mode 2-Tab Switcher (១. មុខវិជ្ជាបង្រៀន | ២. តាមការធ្វើតេស្ដស្តង់ដារ) */
+    .sis-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+      background: #e2e8f0;
+      padding: 0.3rem;
+      border-radius: 12px;
+      margin-bottom: 0.9rem;
+    }
+
+    .sis-mode-tab {
+      border: none;
+      border-radius: 9px;
+      padding: 0.55rem 0.5rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #475569;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      transition: all 0.15s ease;
+    }
+
+    .sis-mode-tab.active {
+      background: #1a65b0;
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(26, 101, 176, 0.25);
+    }
+
     .sis-filter-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1782,7 +1816,8 @@
 
       <div class="sis-login-hint">
         💡 <strong>ណែនាំសម្រាប់លោកគ្រូ អ្នកគ្រូ៖</strong><br>
-        • អាចប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) ឬ <strong>លេខទូរស័ព្ទ</strong> (ឧ. <code>0715752444</code>) និងពាក្យសម្ងាត់ <code>123456</code><br>
+        • អាចប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) ឬ <strong>លេខទូរស័ព្ទ</strong> (ឧ.
+        <code>0715752444</code>) និងពាក្យសម្ងាត់ <code>123456</code><br>
         • ប្រព័ន្ធនឹងបែងចែកមុខងារ <strong>គ្រូបន្ទុកថ្នាក់</strong> និង <strong>គ្រូបង្រៀន</strong> ដោយស្វ័យប្រវត្តិ។
       </div>
     </div>
@@ -1916,15 +1951,18 @@
         style="padding:0.35rem 0.5rem;">
         <i class="ri-arrow-left-line"></i>
       </button>
-      <span class="app-title-text">បញ្ចូលពិន្ទុ</span>
+      <span class="app-title-text">តេស្ដស្តង់ដារ</span>
       <span class="status-dot" id="cloudStatusDot" title="ស្ថានភាពតភ្ជាប់ Cloud"></span>
     </div>
     <div class="header-actions">
+      <button type="button" class="btn-icon" id="btnSwitchToTeachingScores" title="ប្តូរទៅមុខវិជ្ជាបង្រៀន">
+        <i class="ri-book-open-line"></i> <span>មុខវិជ្ជាបង្រៀន</span>
+      </button>
       <button type="button" class="btn-icon" id="btnRefreshCloudMeta" title="ទាញអក្សរសម្ងាត់ថ្មី">
-        <i class="ri-refresh-line" id="refreshIcon"></i> <span class="btn-label-hide-xs">ទាញអក្សរសម្ងាត់</span>
+        <i class="ri-refresh-line" id="refreshIcon"></i>
       </button>
       <button type="button" class="btn-icon" id="btnOpenSettings" title="កំណត់ AI & Cloud">
-        <i class="ri-settings-4-line"></i> <span class="btn-label-hide-xs">AI & Cloud</span>
+        <i class="ri-settings-4-line"></i>
       </button>
     </div>
   </header>
@@ -3626,23 +3664,38 @@
       return pairs.sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subName.localeCompare(b.subName));
     }
 
-    // STEP 1 (Image 3): SIS Class & Subject Picker
+    // STEP 1 (Image 3): SIS Score Entry with 2 Modes:
+    // ១. មុខវិជ្ជាបង្រៀន (Class & Subject list) | ២. តាមការធ្វើតេស្ដស្តង់ដារ (Secret Code + AI Voice)
     function openSisScoreClassPicker() {
       const u = sisState.user;
       if (!u) return;
+      // Ensure latest teaching assignments are hydrated for this teacher
+      if (u.teacherId && u.role !== 'admin') {
+        const freshDetails = getTeacherRoleDetails(u.teacherId, u.homeroomClasses);
+        if (freshDetails.teachingAssignments.length > 0) u.teachingAssignments = freshDetails.teachingAssignments;
+        if (freshDetails.homeroomClasses.length > 0) u.homeroomClasses = freshDetails.homeroomClasses;
+      }
+
       const subTitle = document.getElementById('sisSubTitle');
       const subBody = document.getElementById('sisSubBody');
       const headerRight = document.getElementById('sisSubHeaderRight');
 
       subTitle.textContent = 'បញ្ចូលពិន្ទុ';
-      headerRight.innerHTML = `<button type="button" id="btnSwitchToSecretEntry" style="background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.28); border-radius:999px; padding:0.32rem 0.7rem; font-size:0.76rem; font-weight:700; font-family:inherit; cursor:pointer; white-space:nowrap;">🔑 អក្សរសម្ងាត់</button>`;
-      document.getElementById('btnSwitchToSecretEntry').addEventListener('click', () => showSisView('score'));
+      headerRight.innerHTML = '';
 
       const allPairs = getAllClassSubjectPairsForUser(u);
       const grades = Array.from(new Set(allPairs.map(p => p.gradeKey)));
       const classes = Array.from(new Set(allPairs.map(p => p.className)));
 
       subBody.innerHTML = `
+        <div class="sis-mode-tabs">
+          <button type="button" class="sis-mode-tab active" id="tabScoreTeaching">
+            <i class="ri-book-open-line"></i> ១. មុខវិជ្ជាបង្រៀន
+          </button>
+          <button type="button" class="sis-mode-tab" id="tabScoreStandardTest">
+            <i class="ri-key-2-line"></i> ២. តេស្ដស្តង់ដារ
+          </button>
+        </div>
         <div class="sis-filter-row">
           <select id="sisScoreGradeFilter" class="sis-pill-select">
             <option value="ALL">គ្រប់កម្រិត</option>
@@ -3655,6 +3708,8 @@
         </div>
         <div id="sisScoreClassList"></div>
       `;
+
+      document.getElementById('tabScoreStandardTest').addEventListener('click', () => showSisView('score'));
 
       const renderCards = () => {
         const gVal = document.getElementById('sisScoreGradeFilter').value;
@@ -4332,6 +4387,7 @@
       if (e.key === 'Enter') handleSisLoginSubmit();
     });
     document.getElementById('btnBackToSisHome').addEventListener('click', () => renderSisHomeDashboard());
+    document.getElementById('btnSwitchToTeachingScores').addEventListener('click', () => openSisScoreClassPicker());
     document.getElementById('btnSisSubBack').addEventListener('click', () => {
       if (sisState.sisScoreSession) {
         sisState.sisScoreSession = null;
@@ -4382,6 +4438,17 @@
       }
 
       await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
+      // Refresh logged-in teacher's homeroom & teaching assignments as soon as fresh Cloud data arrives
+      if (sisState.user && sisState.user.teacherId && sisState.user.role !== 'admin') {
+        const freshDetails = getTeacherRoleDetails(sisState.user.teacherId, sisState.user.homeroomClasses);
+        sisState.user.homeroomClasses = freshDetails.homeroomClasses;
+        sisState.user.teachingAssignments = freshDetails.teachingAssignments;
+        sisState.user.role = freshDetails.homeroomClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher';
+        try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
+        if (document.getElementById('sisHomeView').style.display === 'block') {
+          renderSisHomeDashboard();
+        }
+      }
       const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
       const homeBadge = document.getElementById('sisHomePeriodBadge');
       if (homeBadge) homeBadge.textContent = pTitle;

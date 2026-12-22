@@ -212,13 +212,40 @@
     return Array.from(set);
   }
 
+  function buildSlimTeacherManagementMeta() {
+    const tm = (window.app && window.app.teacherManagement) || {};
+    return {
+      teachers: (tm.teachers || []).map(t => ({
+        id: t.id,
+        khmerName: t.khmerName || t.fullName || t.name || '',
+        gender: t.gender || '',
+        dob: t.dob || t.dateOfBirth || '',
+        phone: t.phone || '',
+        specialty: t.specialty || t.subject || t.major || '',
+        photo: (t.photo && t.photo.length < 40000) ? t.photo : ''
+      })),
+      homeroomAssignments: tm.homeroomAssignments || {},
+      subjectAssignments: tm.subjectAssignments || {}
+    };
+  }
+
   function persistAccounts() {
     const app = window.app;
     if (!app) return;
+    // Ensure every linked teacher account carries its latest phone number & roleGroupNames
+    const tById = new Map(getTeachersList().map(t => [String(t.id), t]));
+    (app.userAccounts || []).forEach(acc => {
+      if (!acc) return;
+      const t = tById.get(String(acc.teacherId || acc.username || ''));
+      if (t && t.phone && !acc.phone) acc.phone = String(t.phone).trim();
+    });
     if (typeof app.cacheUserAccountsLocally === 'function') app.cacheUserAccountsLocally();
     if (typeof app.updateSidebarUserCountBadge === 'function') app.updateSidebarUserCountBadge();
     if (typeof app.saveState === 'function') app.saveState(false, 200);
     pushMetaToCloud('user_accounts_meta', app.userAccounts || []);
+    // Also sync teacher_management_meta (teachers + phone + homeroomAssignments + subjectAssignments)
+    // so Mobile SIS login-by-phone and teaching subjects work immediately!
+    pushMetaToCloud('teacher_management_meta', buildSlimTeacherManagementMeta());
   }
 
   function buildPanelShell() {
@@ -896,6 +923,10 @@
         setTimeout(() => {
           if (activeTab === 'accounts') renderTeacherAccountsTable();
           else renderRoleGroupsTable();
+          // Ensure latest teacher_management_meta & phones are synced to Cloud for Mobile SIS
+          if (getTeachersList().length > 0) {
+            pushMetaToCloud('teacher_management_meta', buildSlimTeacherManagementMeta());
+          }
         }, 60);
       });
     }
