@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="km">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -13,7 +14,9 @@
   <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap"
+    rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet" />
   <style>
     :root {
@@ -28,7 +31,12 @@
       --muted: #64748b;
       --border: #e2e8f0;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
       margin: 0;
       padding: 0;
@@ -38,6 +46,7 @@
       padding-bottom: 210px;
       -webkit-font-smoothing: antialiased;
     }
+
     body.numpad-collapsed {
       padding-bottom: 84px;
     }
@@ -56,6 +65,7 @@
       gap: 0.5rem;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
     }
+
     .app-title {
       display: flex;
       align-items: center;
@@ -65,20 +75,23 @@
       min-width: 0;
       white-space: nowrap;
     }
+
     .app-title-text {
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
     .header-actions {
       display: flex;
       align-items: center;
       gap: 0.4rem;
       flex-shrink: 0;
     }
+
     .btn-icon {
-      background: rgba(255,255,255,0.14);
+      background: rgba(255, 255, 255, 0.14);
       color: #fff;
-      border: 1px solid rgba(255,255,255,0.22);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 9px;
       padding: 0.44rem 0.68rem;
       font-size: 0.82rem;
@@ -93,10 +106,12 @@
       min-height: 36px;
       transition: background 0.15s ease, transform 0.1s ease;
     }
+
     .btn-icon:active {
-      background: rgba(255,255,255,0.24);
+      background: rgba(255, 255, 255, 0.24);
       transform: scale(0.97);
     }
+
     .status-dot {
       width: 9px;
       height: 9px;
@@ -105,7 +120,11 @@
       display: inline-block;
       flex-shrink: 0;
     }
-    .status-dot.online { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+
+    .status-dot.online {
+      background: #4ade80;
+      box-shadow: 0 0 6px #4ade80;
+    }
 
     .container {
       max-width: 980px;
@@ -132,12 +151,14 @@
       gap: 0.45rem;
       margin-bottom: 0.55rem;
     }
+
     .secret-card-title {
       font-weight: 700;
       font-size: 0.9rem;
       color: #334155;
       line-height: 1.35;
     }
+
     .show-names-toggle {
       font-size: 0.82rem;
       display: inline-flex;
@@ -159,6 +180,7 @@
       gap: 0.5rem;
       align-items: stretch;
     }
+
     .secret-input {
       flex: 1;
       min-width: 0;
@@ -173,15 +195,18 @@
       letter-spacing: 0.5px;
       min-height: 46px;
     }
+
     .secret-input:focus {
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
     }
+
     .secret-actions {
       display: flex;
       gap: 0.45rem;
       flex-shrink: 0;
     }
+
     .btn-primary {
       background: linear-gradient(135deg, #4f46e5, #4338ca);
       color: #fff;
@@ -200,13 +225,18 @@
       white-space: nowrap;
       transition: opacity 0.15s ease, transform 0.1s ease;
     }
-    .btn-primary:active, .btn-sync:active {
+
+    .btn-primary:active,
+    .btn-sync:active {
       transform: scale(0.98);
     }
-    .btn-primary:disabled, .btn-sync:disabled {
+
+    .btn-primary:disabled,
+    .btn-sync:disabled {
       opacity: 0.68;
       cursor: not-allowed;
     }
+
     .btn-sync {
       background: linear-gradient(135deg, #059669, #047857);
       color: #fff;
@@ -238,6 +268,7 @@
       border-radius: 10px;
       font-size: 0.85rem;
     }
+
     .room-meta-item {
       display: flex;
       align-items: center;
@@ -245,7 +276,10 @@
       flex-wrap: wrap;
       line-height: 1.35;
     }
-    .room-meta-item strong { color: #4c1d95; }
+
+    .room-meta-item strong {
+      color: #4c1d95;
+    }
 
     /* Error Banner */
     .error-banner {
@@ -267,6 +301,7 @@
       grid-template-columns: 1fr;
       gap: 0.5rem;
     }
+
     .student-row {
       display: flex;
       align-items: center;
@@ -278,11 +313,13 @@
       border-radius: 12px;
       transition: border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
     }
+
     .student-row.active-row {
       border-color: #7c3aed;
       background: #f5f3ff;
       box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
     }
+
     .seq-badge {
       width: 34px;
       height: 34px;
@@ -297,11 +334,13 @@
       font-size: 0.92rem;
       flex-shrink: 0;
     }
+
     .student-row.active-row .seq-badge {
       background: #7c3aed;
       color: #fff;
       border-color: #6d28d9;
     }
+
     .student-meta {
       flex: 1;
       min-width: 0;
@@ -313,12 +352,14 @@
       flex-wrap: wrap;
       gap: 0.3rem 0.45rem;
     }
+
     .student-label-text {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       max-width: 100%;
     }
+
     .score-box {
       width: 104px;
       height: 42px;
@@ -335,29 +376,35 @@
       flex-shrink: 0;
       transition: all 0.15s ease;
     }
+
     .score-box:focus {
       border-color: #7c3aed;
       box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
       background: #ffffff;
     }
+
     .student-row.active-row .score-box {
       border-color: #7c3aed;
       background: #fff;
     }
+
     .score-box.has-val {
       border-color: #16a34a;
       color: #15803d;
       background: #f0fdf4;
     }
+
     .score-box.invalid-val {
       border-color: #dc2626;
       color: #dc2626;
       background: #fef2f2;
     }
+
     .student-row.score-entered {
       background: #fafdfb;
       border-left: 3.5px solid #22c55e;
     }
+
     .status-pill-ok {
       display: inline-flex;
       align-items: center;
@@ -370,6 +417,7 @@
       font-weight: 700;
       white-space: nowrap;
     }
+
     .room-already-filled-banner {
       background: #eff6ff;
       border: 1.5px solid #bfdbfe;
@@ -384,15 +432,18 @@
       align-items: flex-start;
       gap: 0.6rem;
     }
+
     .room-already-filled-banner .banner-icon {
       font-size: 1.15rem;
       line-height: 1.2;
       flex-shrink: 0;
     }
+
     .room-already-filled-banner .banner-text {
       flex: 1;
       min-width: 0;
     }
+
     .room-already-filled-banner .banner-sub {
       display: block;
       font-size: 0.79rem;
@@ -400,11 +451,13 @@
       opacity: 0.9;
       margin-top: 0.12rem;
     }
+
     .room-already-filled-banner.full {
       background: #f0fdf4;
       border-color: #86efac;
       color: #166534;
     }
+
     .room-already-filled-banner.syncing {
       background: #f8fafc;
       border-color: #cbd5e1;
@@ -424,10 +477,12 @@
       box-shadow: 0 -8px 25px rgba(15, 23, 42, 0.1);
       padding: 0.48rem 0.65rem calc(0.48rem + env(safe-area-inset-bottom));
     }
+
     .dock-inner {
       max-width: 980px;
       margin: 0 auto;
     }
+
     .voice-bar {
       display: flex;
       align-items: center;
@@ -435,12 +490,15 @@
       gap: 0.45rem;
       margin-bottom: 0.45rem;
     }
+
     .bottom-dock.collapsed .voice-bar {
       margin-bottom: 0;
     }
+
     .bottom-dock.collapsed .numpad-grid {
       display: none;
     }
+
     .voice-status {
       flex: 1;
       min-width: 0;
@@ -455,6 +513,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
     .btn-dock-toggle {
       background: #f1f5f9;
       color: #334155;
@@ -472,6 +531,7 @@
       gap: 0.25rem;
       flex-shrink: 0;
     }
+
     .btn-mic {
       background: linear-gradient(135deg, #7c3aed, #6d28d9);
       color: #fff;
@@ -489,18 +549,34 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+
     .btn-mic.listening {
       background: linear-gradient(135deg, #dc2626, #b91c1c);
       animation: pulseMic 1.2s infinite;
     }
+
     @keyframes pulseMic {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
-      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+      }
+
+      50% {
+        box-shadow: 0 0 0 8px rgba(220, 38, 38, 0);
+      }
     }
+
     @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
+      from {
+        transform: rotate(0deg);
+      }
+
+      to {
+        transform: rotate(360deg);
+      }
     }
+
     .spin-icon {
       display: inline-block;
       animation: spin 0.9s linear infinite;
@@ -511,6 +587,7 @@
       grid-template-columns: repeat(7, 1fr);
       gap: 0.35rem;
     }
+
     .num-btn {
       height: 44px;
       border-radius: 9px;
@@ -527,16 +604,19 @@
       user-select: none;
       transition: background 0.08s ease, transform 0.08s ease;
     }
+
     .num-btn:active {
       background: #e2e8f0;
       transform: scale(0.96);
     }
+
     .num-btn.btn-zero-a {
       background: #fef3c7;
       border-color: #fcd34d;
       color: #92400e;
       font-size: 0.95rem;
     }
+
     .num-btn.btn-next {
       background: linear-gradient(135deg, #4f46e5, #4338ca);
       border-color: #4338ca;
@@ -550,13 +630,16 @@
       .container {
         padding: 1rem;
       }
+
       .card {
         padding: 1.05rem 1.15rem;
       }
+
       .room-meta-grid {
         grid-template-columns: repeat(4, 1fr);
         font-size: 0.86rem;
       }
+
       .num-btn {
         height: 48px;
         font-size: 1.16rem;
@@ -568,7 +651,8 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0.6rem;
       }
-      .student-list > .empty-state-card {
+
+      .student-list>.empty-state-card {
         grid-column: 1 / -1;
       }
     }
@@ -578,90 +662,114 @@
       body {
         padding-bottom: 196px;
       }
+
       .app-header {
         padding: calc(0.55rem + env(safe-area-inset-top)) 0.65rem 0.55rem;
       }
+
       .app-title {
         font-size: 0.92rem;
       }
+
       .btn-icon {
         padding: 0.38rem 0.55rem;
         font-size: 0.78rem;
         min-height: 34px;
       }
+
       .btn-icon .btn-label-hide-xs {
         display: none;
       }
+
       .container {
         padding: 0.55rem;
       }
+
       .card {
         padding: 0.75rem;
         border-radius: 12px;
         margin-bottom: 0.6rem;
       }
+
       .secret-search-row {
         flex-direction: column;
         gap: 0.45rem;
       }
+
       .secret-actions {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 0.45rem;
       }
+
       .secret-input {
         font-size: 1.05rem;
         min-height: 44px;
       }
-      .btn-primary, .btn-sync {
+
+      .btn-primary,
+      .btn-sync {
         min-height: 42px;
         font-size: 0.88rem;
         padding: 0 0.75rem;
       }
+
       .room-meta-grid {
         font-size: 0.8rem;
         padding: 0.55rem 0.65rem;
       }
+
       .student-row {
         padding: 0.48rem 0.6rem;
       }
+
       .seq-badge {
         width: 30px;
         height: 30px;
         font-size: 0.84rem;
       }
+
       .student-meta {
         font-size: 0.85rem;
       }
+
       .score-box {
         width: 86px;
         height: 38px;
         font-size: 1.12rem;
       }
+
       .bottom-dock {
         padding: 0.42rem 0.5rem calc(0.42rem + env(safe-area-inset-bottom));
       }
+
       .voice-status {
         font-size: 0.76rem;
         padding: 0.38rem 0.55rem;
       }
+
       .btn-mic {
         padding: 0 0.62rem;
         font-size: 0.78rem;
         height: 34px;
       }
+
       .btn-dock-toggle {
         height: 34px;
         padding: 0 0.5rem;
       }
+
       .numpad-grid {
         gap: 0.28rem;
       }
+
       .num-btn {
         height: 40px;
         font-size: 1.02rem;
       }
-      .num-btn.btn-zero-a, .num-btn.btn-next {
+
+      .num-btn.btn-zero-a,
+      .num-btn.btn-next {
         font-size: 0.84rem;
       }
     }
@@ -677,7 +785,11 @@
       justify-content: center;
       padding: 1rem;
     }
-    .modal-backdrop.open { display: flex; }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
     .modal-card {
       background: #fff;
       width: 100%;
@@ -687,7 +799,11 @@
       max-height: 90vh;
       overflow-y: auto;
     }
-    .form-group { margin-bottom: 0.75rem; }
+
+    .form-group {
+      margin-bottom: 0.75rem;
+    }
+
     .form-group label {
       display: block;
       font-size: 0.83rem;
@@ -695,6 +811,7 @@
       margin-bottom: 0.28rem;
       color: #334155;
     }
+
     .form-control {
       width: 100%;
       padding: 0.55rem 0.75rem;
@@ -703,6 +820,7 @@
       font-size: 0.9rem;
       font-family: inherit;
     }
+
     .toast-box {
       position: fixed;
       top: 64px;
@@ -715,13 +833,14 @@
       border-radius: 10px;
       font-size: 0.86rem;
       font-weight: 600;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
       display: none;
       max-width: 92vw;
       text-align: center;
     }
   </style>
 </head>
+
 <body>
 
   <!-- Top Header -->
@@ -751,7 +870,8 @@
     <div class="card">
       <div class="secret-card-header">
         <span class="secret-card-title">
-          🔑 បញ្ចូលអក្សរសម្ងាត់ (ខែ Active៖ <strong id="activePeriodBadge" style="color: #4f46e5;">កំពុងផ្ទុក...</strong>)
+          🔑 បញ្ចូលអក្សរសម្ងាត់ (ខែ Active៖ <strong id="activePeriodBadge"
+            style="color: #4f46e5;">កំពុងផ្ទុក...</strong>)
         </span>
         <label class="show-names-toggle">
           <input type="checkbox" id="chkShowNames"> បង្ហាញឈ្មោះសិស្ស
@@ -759,7 +879,8 @@
       </div>
 
       <div class="secret-search-row">
-        <input type="text" id="inputSecretCode" class="secret-input" placeholder="ឧ. MO10A, M12SCa..." autocomplete="off" />
+        <input type="text" id="inputSecretCode" class="secret-input" placeholder="ឧ. MO10A, M12SCa..."
+          autocomplete="off" />
         <div class="secret-actions">
           <button type="button" class="btn-primary" id="btnFetchRoom">
             <i class="ri-search-2-line"></i> ទាញយក
@@ -786,7 +907,8 @@
       <div class="card empty-state-card" style="text-align: center; padding: 2.2rem 1rem; color: #64748b;">
         <i class="ri-key-2-line" style="font-size: 2.2rem; color: #8b5cf6; display: block; margin-bottom: 0.4rem;"></i>
         <div style="font-weight: 700; color: #334155;">សូមវាយអក្សរសម្ងាត់ រួចចុច «ទាញយក»</div>
-        <div style="font-size: 0.82rem; margin-top: 0.25rem;">ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់អក្សរសម្ងាត់តាមកម្រិតថ្នាក់ក្នុងខែ Active រួចបង្ហាញបញ្ជីបញ្ចូលពិន្ទុភ្លាមៗ។</div>
+        <div style="font-size: 0.82rem; margin-top: 0.25rem;">ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់អក្សរសម្ងាត់តាមកម្រិតថ្នាក់ក្នុងខែ
+          Active រួចបង្ហាញបញ្ជីបញ្ចូលពិន្ទុភ្លាមៗ។</div>
       </div>
     </div>
   </main>
@@ -828,8 +950,10 @@
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
-        <h3 style="margin:0; font-size:1.02rem; color:#1e1b4b;"><i class="ri-cloud-line"></i> កំណត់ការតភ្ជាប់ Supabase & Google AI Studio</h3>
-        <button type="button" id="btnCloseSettings" style="background:none; border:none; font-size:1.3rem; cursor:pointer;">&times;</button>
+        <h3 style="margin:0; font-size:1.02rem; color:#1e1b4b;"><i class="ri-cloud-line"></i> កំណត់ការតភ្ជាប់ Supabase &
+          Google AI Studio</h3>
+        <button type="button" id="btnCloseSettings"
+          style="background:none; border:none; font-size:1.3rem; cursor:pointer;">&times;</button>
       </div>
 
       <div class="form-group">
@@ -844,7 +968,9 @@
 
       <div class="form-group">
         <label>Supabase Publishable / Anon Key</label>
-        <input type="password" id="cfgSupabaseKey" class="form-control" value="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1" placeholder="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1" />
+        <input type="password" id="cfgSupabaseKey" class="form-control"
+          value="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1"
+          placeholder="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1" />
       </div>
 
       <div class="form-group">
@@ -899,16 +1025,16 @@
     const SUBJECT_DEFS = {
       LE: { name: 'តែងសេចក្តី', fullKey: 'kh_essay', max789: 60, maxHigh: 125 },
       DI: { name: 'សរសេរតាមអាន', fullKey: 'kh_dict', max789: 40, maxHigh: 50 },
-      K:  { name: 'ភាសាខ្មែរ', fullKey: 'kh', max789: 100, maxHigh: 125 },
-      M:  { name: 'គណិតវិទ្យា', fullKey: 'math', max789: 100, maxHigh: 125 },
-      P:  { name: 'រូបវិទ្យា', fullKey: 'phy', max789: 50, maxHigh: 75 },
-      C:  { name: 'គីមីវិទ្យា', fullKey: 'chem', max789: 50, maxHigh: 75 },
-      B:  { name: 'ជីវវិទ្យា', fullKey: 'bio', max789: 50, maxHigh: 75 },
-      H:  { name: 'ប្រវត្តិវិទ្យា', fullKey: 'hist', max789: 50, maxHigh: 50 },
-      G:  { name: 'ភូមិវិទ្យា', fullKey: 'geo', max789: 50, maxHigh: 50 },
+      K: { name: 'ភាសាខ្មែរ', fullKey: 'kh', max789: 100, maxHigh: 125 },
+      M: { name: 'គណិតវិទ្យា', fullKey: 'math', max789: 100, maxHigh: 125 },
+      P: { name: 'រូបវិទ្យា', fullKey: 'phy', max789: 50, maxHigh: 75 },
+      C: { name: 'គីមីវិទ្យា', fullKey: 'chem', max789: 50, maxHigh: 75 },
+      B: { name: 'ជីវវិទ្យា', fullKey: 'bio', max789: 50, maxHigh: 75 },
+      H: { name: 'ប្រវត្តិវិទ្យា', fullKey: 'hist', max789: 50, maxHigh: 50 },
+      G: { name: 'ភូមិវិទ្យា', fullKey: 'geo', max789: 50, maxHigh: 50 },
       MO: { name: 'សីលធម៌-ពលរដ្ឋ', fullKey: 'moral', max789: 50, maxHigh: 50 },
       ES: { name: 'ផែនដីវិទ្យា', fullKey: 'earth', max789: 50, maxHigh: 50 },
-      E:  { name: 'ភាសាអង់គ្លេស', fullKey: 'eng', max789: 50, maxHigh: 50 }
+      E: { name: 'ភាសាអង់គ្លេស', fullKey: 'eng', max789: 50, maxHigh: 50 }
     };
 
     const state = {
@@ -926,9 +1052,9 @@
 
     function getConfig() {
       let saved = {};
-      try { saved = JSON.parse(localStorage.getItem('sms_db_connection_config') || '{}'); } catch (_) {}
+      try { saved = JSON.parse(localStorage.getItem('sms_db_connection_config') || '{}'); } catch (_) { }
       let mobileCfg = {};
-      try { mobileCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}'); } catch (_) {}
+      try { mobileCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}'); } catch (_) { }
       return {
         url: (mobileCfg.url || saved.url || 'https://ztyqyvogvvkgaduwdjoy.supabase.co').replace(/\/+$/, ''),
         key: (mobileCfg.key || saved.key || 'sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1').trim(),
@@ -952,16 +1078,16 @@
     function playKhmerTts(text) {
       if (!text) return;
       if (ttsCache.has(text)) {
-        new Audio(ttsCache.get(text)).play().catch(() => {});
+        new Audio(ttsCache.get(text)).play().catch(() => { });
         return;
       }
       const enc = encodeURIComponent(text);
       const audio = new Audio(`/api/tts?text=${enc}`);
       audio.onerror = () => {
         const gAudio = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&tl=km&client=gtx&q=${enc}`);
-        gAudio.play().catch(() => {});
+        gAudio.play().catch(() => { });
       };
-      audio.play().catch(() => {});
+      audio.play().catch(() => { });
     }
 
     // Helper: fetch with timeout so slow LAN endpoints never block Cloud requests
@@ -1035,7 +1161,7 @@
       try {
         const cachedMeta = JSON.parse(localStorage.getItem('sms_mobile_cached_exam_meta') || 'null');
         if (cachedMeta) applyExamMeta(cachedMeta);
-      } catch (_) {}
+      } catch (_) { }
       try {
         const cachedScores = JSON.parse(localStorage.getItem('sms_mobile_cached_scores') || '{}');
         if (cachedScores && typeof cachedScores === 'object') {
@@ -1044,7 +1170,7 @@
             Object.assign(state.scores[sid], cachedScores[sid]);
           });
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     // Auto-fetch Supabase Config from Local Server (non-blocking with short timeout)
@@ -1066,11 +1192,47 @@
             localStorage.setItem('sms_mobile_ai_config', JSON.stringify(merged));
           }
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
-    // FAST Startup: Only fetch lightweight exam_meta (1 single query!)
-    // Room scores are fetched on-demand per room (~25 rows instead of 100,000 rows!)
+    // Slim down exam arrangements to only fields needed by Mobile/Tablet (saves ~80% RAM & localStorage quota!)
+    function slimExamArrangements(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map(item => ({
+        studentId: item.studentId || item.id || '',
+        id: item.id || item.studentId || '',
+        khmerName: item.khmerName || item.fullName || item.name || '',
+        roomNumber: item.roomNumber,
+        deskNumber: item.deskNumber,
+        grade: item.grade || '',
+        class: item.class || item.className || '',
+        classType: item.classType || ''
+      }));
+    }
+
+    function saveCompactExamMetaCache() {
+      try {
+        const normPeriod = (state.activeScorePeriod === 'year_start_test') ? 'test_early' : (state.activeScorePeriod || 'test_early');
+        const activeSecrets = (state.roomSubjectSecretsByPeriod && state.roomSubjectSecretsByPeriod[normPeriod]) || state.roomSubjectSecrets || {};
+        const activeArr = (state.examArrangementsByPeriod && Array.isArray(state.examArrangementsByPeriod[normPeriod]) && state.examArrangementsByPeriod[normPeriod].length > 0)
+          ? state.examArrangementsByPeriod[normPeriod]
+          : (state.examArrangements || []);
+        const compact = {
+          activeScorePeriod: state.activeScorePeriod,
+          roomSubjectSecrets: activeSecrets,
+          roomSubjectSecretsByPeriod: { [normPeriod]: activeSecrets },
+          examArrangements: slimExamArrangements(activeArr),
+          examArrangementsByPeriod: { [normPeriod]: slimExamArrangements(activeArr) }
+        };
+        localStorage.setItem('sms_mobile_cached_exam_meta', JSON.stringify(compact));
+      } catch (e) {
+        console.warn('Cache save skipped:', e);
+      }
+    }
+
+    // FAST 2-Step Startup:
+    // Step 1: Fetch ONLY activeScorePeriod + secret codes (~80 KB, <1s) -> shows Active Month immediately!
+    // Step 2: Fetch ONLY the active month's room arrangements (~800 KB instead of 2.1 MB full blob!)
     async function loadExamMetaAndScores() {
       hydrateInstantCache();
 
@@ -1090,24 +1252,52 @@
 
         let loaded = false;
 
-        // 1. Single lightweight Supabase query for exam_meta ONLY (~150-300ms)
+        // 1. Fast 2-step Supabase query (works reliably on Mobile 4G/5G & GitHub Pages!)
         if (cfg.url && cfg.key) {
           try {
-            const metaRes = await supabaseFetch(
-              cfg,
-              `/rest/v1/sms_app_state?key=eq.exam_meta&select=value`,
-              {},
-              6000
-            );
+            // Step 1: Tiny query (~80 KB) for activeScorePeriod + saved secret codes
+            const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod`;
+            const metaRes = await supabaseFetch(cfg, step1Url, {}, 15000);
             if (metaRes.ok) {
               const rows = await metaRes.json();
-              if (rows && rows[0] && rows[0].value) {
-                applyExamMeta(rows[0].value);
-                try {
-                  localStorage.setItem('sms_mobile_cached_exam_meta', JSON.stringify(rows[0].value));
-                } catch (_) {}
-                loaded = true;
+              if (rows && rows[0]) {
+                const r = rows[0];
+                const activeP = r.activeScorePeriod || 'test_early';
+                const normPeriod = (activeP === 'year_start_test') ? 'test_early' : activeP;
+                state.activeScorePeriod = activeP;
+                state.roomSubjectSecrets = r.roomSubjectSecrets || {};
+                state.roomSubjectSecretsByPeriod = r.roomSubjectSecretsByPeriod || {};
+                const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
+                document.getElementById('activePeriodBadge').textContent = pTitle;
                 document.getElementById('cloudStatusDot').classList.add('online');
+                loaded = true;
+
+                // Step 2: Fetch ONLY the active month's room arrangements (skips all other months!)
+                const safePeriodKey = normPeriod.replace(/[^a-zA-Z0-9_]/g, '');
+                const step2Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangementsByPeriod-%3E${safePeriodKey}`;
+                const arrRes = await supabaseFetch(cfg, step2Url, {}, 25000);
+                if (arrRes.ok) {
+                  const arrRows = await arrRes.json();
+                  const arr = arrRows && arrRows[0] && Array.isArray(arrRows[0].arr) ? arrRows[0].arr : [];
+                  if (arr.length > 0) {
+                    const slim = slimExamArrangements(arr);
+                    state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
+                    state.examArrangements = slim;
+                  } else {
+                    // Fallback to root examArrangements if per-period array is empty
+                    const fallbackRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.exam_meta&select=arr:value-%3EexamArrangements`, {}, 25000);
+                    if (fallbackRes.ok) {
+                      const fbRows = await fallbackRes.json();
+                      const fbArr = fbRows && fbRows[0] && Array.isArray(fbRows[0].arr) ? fbRows[0].arr : [];
+                      if (fbArr.length > 0) {
+                        const slim = slimExamArrangements(fbArr);
+                        state.examArrangements = slim;
+                        state.examArrangementsByPeriod = { ...(state.examArrangementsByPeriod || {}), [normPeriod]: slim };
+                      }
+                    }
+                  }
+                }
+                saveCompactExamMetaCache();
               }
             } else {
               console.warn('Supabase exam_meta HTTP status:', metaRes.status);
@@ -1127,13 +1317,11 @@
                 activeScorePeriod: d.activeScorePeriod || 'test_early',
                 roomSubjectSecrets: d.roomSubjectSecrets || {},
                 roomSubjectSecretsByPeriod: d.roomSubjectSecretsByPeriod || {},
-                examArrangements: d.examArrangements || [],
+                examArrangements: slimExamArrangements(d.examArrangements || []),
                 examArrangementsByPeriod: d.examArrangementsByPeriod || {}
               };
               applyExamMeta(metaObj);
-              try {
-                localStorage.setItem('sms_mobile_cached_exam_meta', JSON.stringify(metaObj));
-              } catch (_) {}
+              saveCompactExamMetaCache();
               if (d.scores && typeof d.scores === 'object') {
                 Object.keys(d.scores).forEach(sid => {
                   if (!state.scores[sid]) state.scores[sid] = {};
@@ -1143,11 +1331,19 @@
               loaded = true;
               document.getElementById('cloudStatusDot').classList.add('online');
             }
-          } catch (_) {}
+          } catch (_) { }
         }
 
-        const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
-        document.getElementById('activePeriodBadge').textContent = pTitle;
+        if (!loaded) {
+          const hasCache = Boolean(localStorage.getItem('sms_mobile_cached_exam_meta'));
+          if (!hasCache) {
+            document.getElementById('activePeriodBadge').textContent = 'មិនអាចភ្ជាប់ Cloud';
+            showToast('⚠️ មិនអាចទាញខែ Active ពី Supabase Cloud បានទេ! សូមពិនិត្យអ៊ីនធឺណិត រួចចុច ទាញអក្សរសម្ងាត់', '#dc2626');
+          }
+        } else {
+          const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
+          document.getElementById('activePeriodBadge').textContent = pTitle;
+        }
       } finally {
         if (refreshIcon) refreshIcon.classList.remove('spin-icon');
       }
@@ -1335,7 +1531,7 @@
             if (changed) {
               try {
                 localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores));
-              } catch (_) {}
+              } catch (_) { }
               renderStudentRows();
             }
             const freshStats = updateRoomFilledBanner(true);
@@ -1494,7 +1690,7 @@
       // Persist to local cache so reload never loses entered scores
       try {
         localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores));
-      } catch (_) {}
+      } catch (_) { }
 
       const rows = document.querySelectorAll('.student-row');
       const activeRow = rows[state.activeRowIndex];
@@ -1739,7 +1935,7 @@
       // Persist to local cache immediately
       try {
         localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores));
-      } catch (_) {}
+      } catch (_) { }
 
       const btnSync = document.getElementById('btnSaveAndSync');
       const prevBtnHtml = btnSync.innerHTML;
@@ -1760,7 +1956,7 @@
               subjectCode: subDef.fullKey,
               scores: localScoresList
             })
-          }, 2000).then(r => { if (r.ok) syncedLocal = true; }).catch(() => {})
+          }, 2000).then(r => { if (r.ok) syncedLocal = true; }).catch(() => { })
         ];
 
         if (cfg.url && cfg.key) {
@@ -1856,7 +2052,7 @@
       const label = document.getElementById('btnMicLabel');
       if (state.listening) {
         state.listening = false;
-        if (recognition) { try { recognition.stop(); } catch (_) {} }
+        if (recognition) { try { recognition.stop(); } catch (_) { } }
         btn.classList.remove('listening');
         label.textContent = 'និយាយពិន្ទុ (AI)';
         return;
@@ -1887,10 +2083,10 @@
       };
       recognition.onend = () => {
         if (state.listening) {
-          try { recognition.start(); } catch (_) {}
+          try { recognition.start(); } catch (_) { }
         }
       };
-      try { recognition.start(); } catch (_) {}
+      try { recognition.start(); } catch (_) { }
     });
 
     // Initial load
@@ -1913,7 +2109,7 @@
             // Check for updates whenever the teacher returns to the app
             document.addEventListener('visibilitychange', () => {
               if (document.visibilityState === 'visible') {
-                reg.update().catch(() => {});
+                reg.update().catch(() => { });
               }
             });
           })
@@ -1922,5 +2118,5 @@
     }
   </script>
 </body>
-</html>
 
+</html>
