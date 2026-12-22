@@ -27548,11 +27548,15 @@ class ScoreManagementApp {
     this.studentTableBody.innerHTML = '';
 
     if (filtered.length === 0) {
+      const noAssignedClasses = typeof this.isAdminUser === 'function' && !this.isAdminUser() &&
+        Array.isArray(this.getAllowedClassesForCurrentUser()) && this.getAllowedClassesForCurrentUser().length === 0;
       this.studentTableBody.innerHTML = `
         <tr>
-          <td colspan="14" style="text-align: center; padding: 2rem; color: var(--text-muted);">
-            <i class="ri-user-unfollow-line" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
-            មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ
+          <td colspan="14" style="text-align: center; padding: 2rem; color: ${noAssignedClasses ? '#0369a1' : 'var(--text-muted)'};">
+            <i class="${noAssignedClasses ? 'ri-information-line' : 'ri-user-unfollow-line'}" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
+            ${noAssignedClasses
+              ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
+              : 'មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
           </td>
         </tr>
       `;
@@ -27663,12 +27667,13 @@ class ScoreManagementApp {
           <button class="btn-table-action" title="មើលព្រឹត្តិបត្រពិន្ទុបុគ្គល" onclick="app.viewStudentTranscript('${stu.id}')">
             <i class="ri-file-user-line"></i>
           </button>
+          ${(!this.isHomeroomClassForCurrentUser || this.isHomeroomClassForCurrentUser(stu.class)) ? `
           <button class="btn-table-action" title="កែប្រែព័ត៌មាន" onclick="app.editStudent('${stu.id}')">
             <i class="ri-edit-line"></i>
           </button>
           <button class="btn-table-action delete" title="លុបសិស្ស" onclick="app.deleteStudent('${stu.id}')">
             <i class="ri-delete-bin-line"></i>
-          </button>
+          </button>` : ''}
         </td>
       `;
       fragment.appendChild(tr);
@@ -27829,11 +27834,15 @@ class ScoreManagementApp {
     // 3. Render Table Body (SIS-Style Paginated DOM: 50 rows/page for locked 60fps zoom & scroll!)
     this.gradeTableBody.innerHTML = '';
     if (filteredResults.length === 0) {
+      const noAssignedClasses = typeof this.isAdminUser === 'function' && !this.isAdminUser() &&
+        Array.isArray(this.getAllowedClassesForCurrentUser()) && this.getAllowedClassesForCurrentUser().length === 0;
       this.gradeTableBody.innerHTML = `
         <tr>
-          <td colspan="${(activeSubjects.length * 3) + 11}" style="text-align: center; padding: 2.5rem; color: var(--text-muted);">
-            <i class="ri-file-search-line" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
-            មិនមានទិន្នន័យពិន្ទុត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ
+          <td colspan="${(activeSubjects.length * 3) + 11}" style="text-align: center; padding: 2.5rem; color: ${noAssignedClasses ? '#0369a1' : 'var(--text-muted)'};">
+            <i class="${noAssignedClasses ? 'ri-information-line' : 'ri-file-search-line'}" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
+            ${noAssignedClasses
+              ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
+              : 'មិនមានទិន្នន័យពិន្ទុត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
           </td>
         </tr>
       `;
@@ -27923,9 +27932,16 @@ class ScoreManagementApp {
                    style="background-color: #f1f5f9; font-weight: 700; color: #1e3a8a; cursor: not-allowed; border-color: #cbd5e1;"
                    title="ពិន្ទុភាសាខ្មែរ = សរសេរតាមអាន (${dictVal !== undefined ? dictVal : 0}) + តែងសេចក្តី (${essayVal !== undefined ? essayVal : 0}) (គណនាស្វ័យប្រវត្តិ)">`;
         } else {
+          const subPerm = (!isLocked && typeof this.canCurrentUserScoreSubjectInClass === 'function')
+            ? this.canCurrentUserScoreSubjectInClass(stu.class, sub.code, period)
+            : { editable: !isLocked, reason: '' };
+          const cellLocked = isLocked || !subPerm.editable;
+          const lockTitle = isLocked
+            ? 'ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ'
+            : (subPerm.reason || '');
           inputHtml = `
             <input type="number" 
-                   class="score-input ${isLocked ? 'score-input-locked' : ''}" 
+                   class="score-input ${cellLocked ? 'score-input-locked' : ''}" 
                    min="0" 
                    max="${sub.maxScore}" 
                    step="0.25"
@@ -27933,7 +27949,7 @@ class ScoreManagementApp {
                    data-student="${stu.id}"
                    data-subject="${sub.code}"
                    data-max="${sub.maxScore}"
-                   ${isLocked ? 'disabled readonly title="ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ"' : ''}
+                   ${cellLocked ? `disabled readonly title="${lockTitle.replace(/"/g, '&quot;')}"` : ''}
                    onchange="app.handleScoreChange(this)">`;
         }
 
@@ -36280,7 +36296,18 @@ class ScoreManagementApp {
       }
     }
 
+    this._lastSecretCodeDeniedMsg = '';
     if (!foundGrade || !foundRoom || !foundSubCode) {
+      return null;
+    }
+
+    if (typeof this.canCurrentUserScoreSecretGrade === 'function' && !this.canCurrentUserScoreSecretGrade(foundGrade)) {
+      const allowedGrades = (typeof this.getAllowedGradeKeysForCurrentUser === 'function' ? this.getAllowedGradeKeysForCurrentUser() : []) || [];
+      const gLabel = (typeof GRADE_PRESETS !== 'undefined' && GRADE_PRESETS[foundGrade] && GRADE_PRESETS[foundGrade].label) || foundGrade;
+      const allowedText = allowedGrades.length
+        ? allowedGrades.map(g => (typeof GRADE_PRESETS !== 'undefined' && GRADE_PRESETS[g] && GRADE_PRESETS[g].label) || g).join(', ')
+        : 'មិនទាន់កំណត់';
+      this._lastSecretCodeDeniedMsg = `អក្សរសម្ងាត់ «${cleanCode}» ជារបស់ ${gLabel}។ គណនីរបស់អ្នកអាចបញ្ចូលបានតែ៖ ${allowedText} ប៉ុណ្ណោះ។`;
       return null;
     }
 
@@ -36302,14 +36329,30 @@ class ScoreManagementApp {
     const rawPeriod = this.activeScorePeriod || this.getActiveScoringPeriod();
     const periodTitle = this.getExamPeriodTitle(rawPeriod);
 
-    // Pre-cache and play AI voice: "គ្មានអក្សរសម្ងាត់ហ្នឹងទេ"
-    this.preloadVoiceCompletionTts();
-    this.playAudioChime(260, 0.22);
-    this.playKhmerSpeech('គ្មានអក្សរសម្ងាត់ហ្នឹងទេ');
+    const deniedMsg = this._lastSecretCodeDeniedMsg || '';
+    this._lastSecretCodeDeniedMsg = '';
 
-    this.showToast(`⚠️ គ្មានអក្សរសម្ងាត់ហ្នឹងទេ! អក្សរសម្ងាត់ «${cleanCode}» មិនមានក្នុងបញ្ជីដែលបានរក្សាទុកតាមកម្រិតថ្នាក់ក្នុងខែ Active (${periodTitle}) ឡើយ។`, 'error');
+    let errorRowHtml = '';
+    if (deniedMsg) {
+      this.showToast(deniedMsg, 'error');
+      errorRowHtml = `
+      <tr>
+        <td colspan="6" style="text-align: center; padding: 2.5rem 1rem; color: #9a3412; background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 8px;">
+          <i class="ri-lock-2-fill" style="font-size: 2.4rem; display: block; margin-bottom: 0.45rem; color: #ea580c;"></i>
+          <div style="font-weight: 800; font-size: 1.08rem; color: #9a3412;">គ្មានសិទ្ធិបញ្ចូលអក្សរសម្ងាត់ «${cleanCode}»</div>
+          <div style="font-size: 0.92rem; color: #7c2d12; margin-top: 0.4rem;">${deniedMsg}</div>
+        </td>
+      </tr>
+      `;
+    } else {
+      // Pre-cache and play AI voice: "គ្មានអក្សរសម្ងាត់ហ្នឹងទេ"
+      this.preloadVoiceCompletionTts();
+      this.playAudioChime(260, 0.22);
+      this.playKhmerSpeech('គ្មានអក្សរសម្ងាត់ហ្នឹងទេ');
 
-    const errorRowHtml = `
+      this.showToast(`⚠️ គ្មានអក្សរសម្ងាត់ហ្នឹងទេ! អក្សរសម្ងាត់ «${cleanCode}» មិនមានក្នុងបញ្ជីដែលបានរក្សាទុកតាមកម្រិតថ្នាក់ក្នុងខែ Active (${periodTitle}) ឡើយ។`, 'error');
+
+      errorRowHtml = `
       <tr>
         <td colspan="6" style="text-align: center; padding: 2.5rem 1rem; color: #b91c1c; background: #fef2f2; border: 1.5px solid #fecaca; border-radius: 8px;">
           <i class="ri-error-warning-fill" style="font-size: 2.4rem; display: block; margin-bottom: 0.45rem; color: #dc2626;"></i>
@@ -36320,7 +36363,8 @@ class ScoreManagementApp {
           </div>
         </td>
       </tr>
-    `;
+      `;
+    }
 
     if (targetTab === 'secret') {
       this.clearSecretScoreTable(false);

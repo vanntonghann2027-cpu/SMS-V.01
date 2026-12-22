@@ -36,6 +36,15 @@
       badgeColor: '#065f46',
       badgeBorder: '#a7f3d0',
       icon: 'ri-user-star-line'
+    },
+    subject_teacher: {
+      key: 'subject_teacher',
+      label: 'គ្រូបង្រៀន (Teacher)',
+      shortLabel: 'គ្រូបង្រៀន',
+      badgeBg: '#eff6ff',
+      badgeColor: '#1d4ed8',
+      badgeBorder: '#bfdbfe',
+      icon: 'ri-book-open-line'
     }
   };
 
@@ -44,7 +53,7 @@
     'grade_11_sci', 'grade_11_soc', 'grade_12_sci', 'grade_12_soc'
   ];
 
-  // Allowed periods for Homeroom Teacher (4 approved modules, locked to their class)
+  // Allowed periods for Teachers (Homeroom + Subject Teachers; homeroom report gated separately)
   const HOMEROOM_ALLOWED_PERIODS = new Set([
     'student_info',
     'overview_stats',
@@ -54,10 +63,37 @@
     'sem1_exam', 'sem1_monthly_avg', 'sem1_overall',
     'sem2_exam', 'sem2_monthly_avg', 'sem2_overall',
     'yearly',
+    'exam_score_entry',
     'report_student',
     'report_study',
     'report_homeroom'
   ]);
+
+  const SUB_TEACH_ALIASES = {
+    kh: ['kh', 'kh_dict', 'kh_essay', 'k', 'di', 'le'],
+    kh_dict: ['kh_dict', 'kh', 'di'],
+    kh_essay: ['kh_essay', 'kh', 'le'],
+    his: ['his', 'hist', 'h'],
+    hist: ['hist', 'his', 'h'],
+    moral: ['moral', 'civics', 'mo'],
+    civics: ['civics', 'moral', 'mo'],
+    eng: ['eng', 'lag', 'e'],
+    lag: ['lag', 'eng', 'e'],
+    chem: ['chem', 'c'],
+    phy: ['phy', 'p'],
+    bio: ['bio', 'b'],
+    geo: ['geo', 'g'],
+    earth: ['earth', 'es'],
+    geo_env: ['geo_env', 'es'],
+    math: ['math', 'm'],
+    ict: ['ict'],
+    home_ec: ['home_ec'],
+    economics: ['economics'],
+    sport: ['sport'],
+    life_skills: ['life_skills'],
+    art: ['art'],
+    agriculture: ['agriculture']
+  };
 
   // Pure-JS deterministic SHA-256 (works on HTTP LAN, file://, and HTTPS alike)
   function sha256Hex(ascii) {
@@ -176,7 +212,7 @@
       if (!item || typeof item !== 'object') return;
       const username = String(item.username || '').trim().toLowerCase();
       if (!username) return;
-      const role = ROLE_DEFS[item.role] ? item.role : 'homeroom_teacher';
+      const role = ROLE_DEFS[item.role] ? item.role : 'subject_teacher';
       const classes = Array.isArray(item.assignedClasses)
         ? [...new Set(item.assignedClasses.map(c => String(c || '').trim()).filter(Boolean))]
         : (item.assignedClass ? [String(item.assignedClass).trim()].filter(Boolean) : []);
@@ -204,6 +240,9 @@
         createdAt: item.createdAt || now,
         updatedAt: item.updatedAt || now
       };
+      if (normalized.role !== 'admin' && this.teacherManagement) {
+        normalized.role = this.getEffectiveRoleForAccount(normalized);
+      }
       byUsername.set(username, normalized);
     });
 
@@ -268,6 +307,7 @@
     if (this._currentUser && this._currentUser.username) {
       const fresh = accounts.find(u => u.username === this._currentUser.username && u.isActive !== false);
       if (fresh) {
+        fresh.role = this.getEffectiveRoleForAccount(fresh);
         this._currentUser = fresh;
         return fresh;
       }
@@ -281,6 +321,7 @@
       if (!sess || !sess.username) return null;
       const found = accounts.find(u => u.username === String(sess.username).toLowerCase() && u.isActive !== false);
       if (found) {
+        found.role = this.getEffectiveRoleForAccount(found);
         this._currentUser = found;
         return found;
       }
@@ -288,14 +329,93 @@
     return null;
   };
 
+  AppProto.getHomeroomOnlyClassesForAccount = function (acc) {
+    if (!acc) return [];
+    const set = new Set(Array.isArray(acc.assignedClasses) ? acc.assignedClasses.map(c => String(c || '').trim()).filter(Boolean) : []);
+    const tid = acc.teacherId || acc.username;
+    if (tid) {
+      this.getHomeroomClassesForTeacherId(tid).forEach(c => set.add(c));
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  };
+
+  AppProto.getSubjectTeachingInfoForTeacherId = function (teacherId) {
+    const tid = String(teacherId || '').trim();
+    const taughtClassesSet = new Set();
+    const taughtSubjectsByClass = {};
+    const taughtGradeKeysSet = new Set();
+    if (!tid) {
+      return { taughtClasses: [], taughtSubjectsByClass, taughtGradeKeys: [] };
+    }
+    const saMap = (this.teacherManagement && this.teacherManagement.subjectAssignments) || {};
+    const yearKey = this.activeYear || '2026-2027';
+
+    const scanYear = (yearObj) => {
+      if (!yearObj || typeof yearObj !== 'object') return;
+      Object.entries(yearObj).forEach(([clsName, subObj]) => {
+        if (!subObj || typeof subObj !== 'object') return;
+        const normCls = normalizeClassToken(clsName);
+        Object.entries(subObj).forEach(([subCode, rec]) => {
+          if (!rec || typeof rec !== 'object') return;
+          if (String(rec.teacherId || '').trim() === tid) {
+            const cleanCls = String(clsName || '').trim();
+            if (cleanCls) taughtClassesSet.add(cleanCls);
+            if (!taughtSubjectsByClass[normCls]) taughtSubjectsByClass[normCls] = new Set();
+            taughtSubjectsByClass[normCls].add(String(subCode || '').trim().toLowerCase());
+            const gk = rec.gradeKey || this.getGradeKeyForClassName(cleanCls);
+            if (gk) taughtGradeKeysSet.add(gk);
+          }
+        });
+      });
+    };
+
+    if (saMap[yearKey]) scanYear(saMap[yearKey]);
+    if (taughtClassesSet.size === 0) {
+      Object.values(saMap).forEach(yearObj => scanYear(yearObj));
+    }
+
+    return {
+      taughtClasses: Array.from(taughtClassesSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+      taughtSubjectsByClass,
+      taughtGradeKeys: Array.from(taughtGradeKeysSet)
+    };
+  };
+
+  AppProto.getEffectiveRoleForAccount = function (acc) {
+    if (!acc) return 'subject_teacher';
+    const groups = Array.isArray(acc.roleGroupNames) ? acc.roleGroupNames : [];
+    if (acc.role === 'admin' || groups.some(g => /admin|right manager/i.test(String(g || '')))) {
+      return 'admin';
+    }
+    const hrClasses = this.getHomeroomOnlyClassesForAccount(acc);
+    if (hrClasses.length > 0) return 'homeroom_teacher';
+    return 'subject_teacher';
+  };
+
   AppProto.isAdminUser = function () {
     const u = this.getCurrentUserAccount();
     return Boolean(u && u.role === 'admin');
   };
 
+  AppProto.hasHomeroomAssignment = function () {
+    const u = this.getCurrentUserAccount();
+    if (!u) return false;
+    if (u.role === 'admin') return true;
+    return this.getHomeroomOnlyClassesForAccount(u).length > 0;
+  };
+
+  AppProto.isHomeroomClassForCurrentUser = function (className) {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return true;
+    const normTarget = normalizeClassToken(className);
+    if (!normTarget) return false;
+    return this.getHomeroomOnlyClassesForAccount(u).some(c => normalizeClassToken(c) === normTarget);
+  };
+
+  // Kept true for all non-admin teachers so existing class-scoped filters remain enforced
   AppProto.isHomeroomTeacherUser = function () {
     const u = this.getCurrentUserAccount();
-    return Boolean(u && u.role === 'homeroom_teacher');
+    return Boolean(u && u.role !== 'admin');
   };
 
   // Dynamically resolve classes assigned to a teacherId from teacher_homeroom module
@@ -325,21 +445,46 @@
     return [...new Set(found)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   };
 
-  // Returns null for Admin (unrestricted), or array of allowed class names (e.g. ['7A']) for Homeroom Teacher
+  // Returns null for Admin/Director (unrestricted), or union of homeroom + taught classes for teachers
   AppProto.getAllowedClassesForCurrentUser = function () {
     const u = this.getCurrentUserAccount();
     if (!u || u.role === 'admin') return null;
+    const groups = Array.isArray(u.roleGroupNames) ? u.roleGroupNames : [];
+    if (groups.some(g => /director/i.test(String(g || '')))) return null;
 
-    let classes = Array.isArray(u.assignedClasses)
-      ? u.assignedClasses.map(c => String(c || '').trim()).filter(Boolean)
-      : [];
+    const hrClasses = this.getHomeroomOnlyClassesForAccount(u);
+    const teaching = this.getSubjectTeachingInfoForTeacherId(u.teacherId || u.username);
+    const merged = new Set([...hrClasses, ...teaching.taughtClasses]);
+    return Array.from(merged).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  };
 
-    // Fallback to dynamic Homeroom Assignment if teacherId is linked and explicit classes were left blank
-    if (classes.length === 0 && u.teacherId) {
-      classes = this.getHomeroomClassesForTeacherId(u.teacherId);
+  AppProto.canCurrentUserScoreSubjectInClass = function (className, subCode, periodKey) {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return { editable: true, reason: '' };
+    const normCls = normalizeClassToken(className);
+    const teaching = this.getSubjectTeachingInfoForTeacherId(u.teacherId || u.username);
+    const taughtSet = teaching.taughtSubjectsByClass[normCls];
+    const reqCode = String(subCode || '').trim().toLowerCase();
+    const candidates = SUB_TEACH_ALIASES[reqCode] || [reqCode];
+    const isTaught = Boolean(taughtSet && candidates.some(c => taughtSet.has(c)));
+    if (!isTaught) {
+      return { editable: false, reason: 'សម្រាប់តែគ្រូបង្រៀនមុខវិជ្ជានេះប៉ុណ្ណោះ' };
     }
+    if (window.SMSScoreLockSchedule && typeof window.SMSScoreLockSchedule.getSubjectLockStatus === 'function') {
+      const lock = window.SMSScoreLockSchedule.getSubjectLockStatus(className, reqCode, periodKey, false);
+      if (lock && lock.isLocked) {
+        return { editable: false, reason: lock.reason || 'មុខវិជ្ជានេះត្រូវបានចាក់សោដោយ Admin' };
+      }
+    }
+    return { editable: true, reason: '' };
+  };
 
-    return [...new Set(classes)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  AppProto.canCurrentUserScoreSecretGrade = function (gradeKey) {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return true;
+    const allowedGrades = this.getAllowedGradeKeysForCurrentUser();
+    if (allowedGrades === null) return true;
+    return allowedGrades.includes(String(gradeKey || '').trim());
   };
 
   AppProto.isClassAllowedForCurrentUser = function (className) {
@@ -402,10 +547,9 @@
   AppProto.isPeriodAllowedForCurrentUser = function (periodKey) {
     const u = this.getCurrentUserAccount();
     if (!u || u.role === 'admin') return true;
-    if (u.role === 'homeroom_teacher') {
-      return HOMEROOM_ALLOWED_PERIODS.has(String(periodKey || ''));
-    }
-    return false;
+    const pk = String(periodKey || '');
+    if (pk === 'report_homeroom' && !this.hasHomeroomAssignment()) return false;
+    return HOMEROOM_ALLOWED_PERIODS.has(pk);
   };
 
   AppProto.getAllAvailableClassesAcrossSchool = function () {
@@ -617,13 +761,49 @@
       return Boolean(p && (p === inputDigits || (p.length >= 8 && inputDigits.length >= 8 && p.slice(-8) === inputDigits.slice(-8))));
     };
 
-    const acc = accounts.find(u => {
+    let acc = accounts.find(u => {
       if (u.username === username) return true;
       if (String(u.teacherId || '').trim().toLowerCase() === username) return true;
       if (matchesPhone(u.phone)) return true;
       const linkedT = teachersList.find(t => String(t.id) === String(u.teacherId || u.username));
       return Boolean(linkedT && matchesPhone(linkedT.phone));
     });
+
+    // Fallback to teacher_management roster by Teacher ID or Phone (default pass 123456 or phone digits)
+    if (!acc && teachersList.length > 0) {
+      const tObj = teachersList.find(t =>
+        String(t.id || '').trim().toLowerCase() === username || matchesPhone(t.phone)
+      );
+      if (tObj) {
+        const cleanPhone = String(tObj.phone || '').replace(/\D/g, '');
+        const passClean = String(password || '').trim();
+        const validFallbackPass = (passClean === '123456') || (cleanPhone && (passClean === cleanPhone || cleanPhone.endsWith(passClean)));
+        if (validFallbackPass) {
+          const tid = String(tObj.id).trim();
+          const hrClasses = this.getHomeroomClassesForTeacherId(tid);
+          const nowIso = new Date().toISOString();
+          acc = {
+            id: `usr_${tid}`,
+            username: tid.toLowerCase(),
+            passwordHash: hashUserPassword(tid.toLowerCase(), passClean),
+            displayName: tObj.khmerName || tObj.fullName || tObj.name || tid,
+            role: hrClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher',
+            roleGroupNames: hrClasses.length > 0 ? ['Homeroom Teacher', 'Teacher'] : ['Teacher'],
+            teacherId: tid,
+            phone: String(tObj.phone || '').trim(),
+            assignedClasses: hrClasses,
+            isActive: true,
+            isDefaultPassword: passClean === '123456',
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          this.userAccounts = this.normalizeUserAccounts([...accounts, acc]);
+          this.cacheUserAccountsLocally();
+          acc = this.userAccounts.find(u => u.username === tid.toLowerCase()) || acc;
+        }
+      }
+    }
+
     if (!acc) {
       showErr('មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! សូមពិនិត្យអត្តលេខ ឬលេខទូរស័ព្ទម្តងទៀត។');
       return;
@@ -639,15 +819,8 @@
       return;
     }
 
-    // Check if homeroom teacher actually has at least 1 class assigned
-    if (acc.role === 'homeroom_teacher') {
-      const explicitClasses = Array.isArray(acc.assignedClasses) ? acc.assignedClasses.filter(Boolean) : [];
-      const linkedClasses = acc.teacherId ? this.getHomeroomClassesForTeacherId(acc.teacherId) : [];
-      if (explicitClasses.length === 0 && linkedClasses.length === 0) {
-        showErr('គណនីគ្រូបន្ទុកថ្នាក់នេះមិនទាន់ត្រូវបាន Admin កំណត់ថ្នាក់បន្ទុកនៅឡើយទេ!');
-        return;
-      }
-    }
+    // Resolve accurate role dynamically (Admin / Homeroom Teacher / Subject Teacher) — never block teachers without homeroom
+    acc.role = this.getEffectiveRoleForAccount(acc);
 
     if (errEl) errEl.style.display = 'none';
     this._currentUser = acc;
@@ -663,9 +836,12 @@
     if (passEl) passEl.value = '';
     this.syncAuthGateAndPermissions({ justLoggedIn: true });
 
-    const roleMeta = ROLE_DEFS[acc.role] || ROLE_DEFS.homeroom_teacher;
+    const roleMeta = ROLE_DEFS[acc.role] || ROLE_DEFS.subject_teacher;
+    const hrClasses = this.getHomeroomOnlyClassesForAccount(acc);
     const allowed = this.getAllowedClassesForCurrentUser();
-    const scopeTxt = allowed && allowed.length > 0 ? ` — ថ្នាក់ ${allowed.join(', ')}` : '';
+    const scopeTxt = acc.role === 'homeroom_teacher' && hrClasses.length > 0
+      ? ` — ថ្នាក់ ${hrClasses.join(', ')}`
+      : (acc.role === 'subject_teacher' && allowed && allowed.length > 0 ? ` — ${allowed.length} ថ្នាក់បង្រៀន` : '');
     this.showToast(`សូមស្វាគមន៍ ${acc.displayName} (${roleMeta.shortLabel}${scopeTxt})!`, 'success');
   };
 
@@ -720,21 +896,27 @@
     this.applySidebarPermissions(user);
     this.applyHeaderGradeAndClassLock(user);
 
-    // Ensure Homeroom Teacher is strictly on an allowed grade, class, and period
-    if (user.role === 'homeroom_teacher') {
+    // Ensure non-admin teachers are strictly scoped to their allowed grades, classes, and periods
+    if (user.role !== 'admin') {
       const allowedClasses = this.getAllowedClassesForCurrentUser() || [];
       const allowedGrades = this.getAllowedGradeKeysForCurrentUser() || [];
+      const hasHr = this.hasHomeroomAssignment();
 
-      const targetGrade = allowedGrades.includes(this.activeClass) ? this.activeClass : (allowedGrades[0] || 'grade_7');
-      const targetClass = allowedClasses.includes(this.sectionFilter) ? this.sectionFilter : (allowedClasses[0] || 'ALL');
+      const targetGrade = allowedGrades.includes(this.activeClass)
+        ? this.activeClass
+        : (allowedGrades[0] || this.activeClass || 'grade_7');
+      const targetClass = allowedClasses.includes(this.sectionFilter)
+        ? this.sectionFilter
+        : (allowedClasses[0] || 'ALL');
 
       this.setActiveClass(targetGrade, true);
       this.sectionFilter = targetClass;
       this.populateClassSectionToolbarFilter();
 
-      // Redirect to student_info (or report_homeroom) if current view isn't allowed
+      // Subject teachers land directly on active monthly score entry; homeroom teachers land on student_info
+      const defaultLanding = hasHr ? 'student_info' : (this.activeScorePeriod || 'm12');
       if (!this.isPeriodAllowedForCurrentUser(this.currentPeriod) || justLoggedIn) {
-        this.switchPeriod('student_info');
+        this.switchPeriod(defaultLanding);
       } else {
         this.renderNavigation();
         this.renderCurrentView();
@@ -764,11 +946,14 @@
     if (!pill || !user) return;
     pill.style.display = 'inline-flex';
 
-    const roleMeta = ROLE_DEFS[user.role] || ROLE_DEFS.homeroom_teacher;
+    const roleMeta = ROLE_DEFS[user.role] || ROLE_DEFS.subject_teacher;
+    const hrClasses = this.getHomeroomOnlyClassesForAccount(user);
     const allowedClasses = this.getAllowedClassesForCurrentUser();
-    const classBadgeTxt = (user.role === 'homeroom_teacher' && allowedClasses && allowedClasses.length > 0)
-      ? `ថ្នាក់ ${allowedClasses.join(', ')}`
-      : roleMeta.shortLabel;
+    const classBadgeTxt = (user.role === 'homeroom_teacher' && hrClasses.length > 0)
+      ? `ថ្នាក់ ${hrClasses.join(', ')}`
+      : (user.role === 'subject_teacher' && allowedClasses && allowedClasses.length > 0
+        ? `គ្រូបង្រៀន (${allowedClasses.length} ថ្នាក់)`
+        : roleMeta.shortLabel);
 
     if (nameEl) nameEl.textContent = user.displayName || user.username;
     if (roleEl) {
@@ -783,7 +968,11 @@
     if (menuInfoEl) {
       const scopeDesc = user.role === 'admin'
         ? 'សិទ្ធិពេញលេញ (គ្រប់មុខងារ និងគ្រប់ថ្នាក់)'
-        : `គ្រូបន្ទុកថ្នាក់ • ប្រើបានតែថ្នាក់ ${allowedClasses && allowedClasses.length ? allowedClasses.join(', ') : '—'}`;
+        : (user.role === 'homeroom_teacher'
+          ? `គ្រូបន្ទុកថ្នាក់ • បន្ទុកថ្នាក់ ${hrClasses.join(', ') || '—'}`
+          : (allowedClasses && allowedClasses.length
+            ? `គ្រូបង្រៀន • បង្រៀន ${allowedClasses.length} ថ្នាក់ (${allowedClasses.slice(0, 6).join(', ')}${allowedClasses.length > 6 ? '...' : ''})`
+            : 'គ្រូបង្រៀន • មិនទាន់កំណត់ថ្នាក់បង្រៀន'));
       menuInfoEl.innerHTML = `
         <div style="font-weight:700; color:var(--text-primary); font-size:0.88rem;">${escHtml(user.displayName)}</div>
         <div style="font-size:0.76rem; color:var(--text-muted);">@${escHtml(user.username)} • ${escHtml(scopeDesc)}</div>
@@ -793,7 +982,9 @@
 
   AppProto.applySidebarPermissions = function (user) {
     const isAdmin = user && user.role === 'admin';
+    const hasHr = isAdmin || this.hasHomeroomAssignment();
     document.body.classList.toggle('role-homeroom-teacher', !isAdmin);
+    document.body.classList.toggle('role-subject-teacher', !isAdmin && !hasHr);
     document.body.classList.toggle('role-admin', isAdmin);
 
     const setDisplay = (el, show) => {
@@ -804,7 +995,7 @@
     // 1. All sidebar nav items with data-period
     document.querySelectorAll('.app-sidebar .nav-item[data-period]').forEach(btn => {
       const p = btn.getAttribute('data-period');
-      const allowed = isAdmin || HOMEROOM_ALLOWED_PERIODS.has(p);
+      const allowed = isAdmin || (HOMEROOM_ALLOWED_PERIODS.has(p) && (p !== 'report_homeroom' || hasHr));
       const li = btn.closest('li');
       setDisplay(li || btn, allowed);
     });
@@ -821,17 +1012,33 @@
       setDisplay(currBtn.closest('.nav-section') || currBtn, isAdmin);
     }
 
-    // 4. Exam Preparation section -> Admin only
-    const examBtn = document.getElementById('navExamDateConfigBtn');
-    if (examBtn) {
-      setDisplay(examBtn.closest('.nav-section'), isAdmin);
+    // 4. Exam Preparation section -> keep section & Secret Score Entry visible for teachers; hide Admin config items
+    const examDateBtn = document.getElementById('navExamDateConfigBtn');
+    const examPrepBtn = document.getElementById('navExamPrepBtn');
+    const examScoreBtn = document.getElementById('navExamScoreEntryBtn');
+    if (examDateBtn) setDisplay(examDateBtn.closest('li') || examDateBtn, isAdmin);
+    if (examPrepBtn) setDisplay(examPrepBtn.closest('li') || examPrepBtn, isAdmin);
+    if (examScoreBtn) {
+      setDisplay(examScoreBtn.closest('li') || examScoreBtn, true);
+      setDisplay(examScoreBtn.closest('.nav-section'), true);
     }
+    // Inside Exam Score Entry: restrict admin-only subtabs & student-info reveal checkboxes
+    ['subtabAuditSecretBtn', 'subtabSubjectScoreBtn', 'subtabSemesterAvgBtn', 'btnLockUnlockSystem'].forEach(id => {
+      setDisplay(document.getElementById(id), isAdmin);
+    });
+    ['chkShowStudentInfoSecret', 'chkShowStudentInfoVoiceSecret'].forEach(id => {
+      const chk = document.getElementById(id);
+      if (chk) {
+        if (!isAdmin) chk.checked = false;
+        setDisplay(chk.closest('label') || chk, isAdmin);
+      }
+    });
 
-    // 5. Data & Backup section -> Admin only
+    // 5. Data & Backup section -> keep section & Cloud Sync visible for teachers; hide Backup/Reset for non-Admin
     const backupBtn = document.getElementById('btnOpenBackupModal');
-    if (backupBtn) {
-      setDisplay(backupBtn.closest('.nav-section'), isAdmin);
-    }
+    const syncMenuBtn = document.getElementById('btnToggleCloudSyncMenu');
+    if (backupBtn) setDisplay(backupBtn.closest('li') || backupBtn, isAdmin);
+    if (syncMenuBtn) setDisplay(syncMenuBtn.closest('.nav-section'), true);
 
     // 6. System Settings section -> Admin only
     const subjectSettingsBtn = document.getElementById('btnOpenSubjectSettings');
@@ -848,11 +1055,13 @@
     const miniRow = document.querySelector('.sms-sidebar-mini-row');
     setDisplay(miniRow, isAdmin);
 
-    // 9. Global / Bulk toolbar buttons inside Student Info view that cross classes
+    // 9. Global / Bulk toolbar buttons inside Student Info view
     const autoAssignBtn = document.getElementById('btnOpenAutoClassAssignModal');
     setDisplay(autoAssignBtn, isAdmin);
     const importStuBtn = document.getElementById('btnOpenImportStudentModal');
     setDisplay(importStuBtn, isAdmin);
+    const addStuBtn = document.getElementById('btnOpenAddStudentModal');
+    setDisplay(addStuBtn, isAdmin || hasHr);
 
     // 10. Top header Mobile App link & Cloud pill (keep Cloud pill non-clickable to DB modal for non-admin)
     const headerCloudPill = document.getElementById('headerSupabasePill');

@@ -713,7 +713,7 @@
         username: tid,
         passwordHash: hashPass(tid, '123456'),
         displayName: t.khmerName || t.fullName || t.name || tid,
-        role: 'homeroom_teacher',
+        role: hrClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher',
         roleGroupNames: groupNames,
         teacherId: tid,
         phone: t.phone || '',
@@ -886,7 +886,7 @@
           acc.teacherId = teacherId || acc.teacherId || '';
           acc.assignedClasses = classes;
           acc.roleGroupNames = pickedGroups.length ? pickedGroups : ['Teacher'];
-          acc.role = isAdminGroup ? 'admin' : 'homeroom_teacher';
+          acc.role = isAdminGroup ? 'admin' : (classes.length > 0 ? 'homeroom_teacher' : 'subject_teacher');
           acc.isActive = isActive;
           if (pass) {
             acc.passwordHash = hashPass(username, pass);
@@ -900,7 +900,7 @@
           username,
           passwordHash: hashPass(username, pass || '123456'),
           displayName: name,
-          role: isAdminGroup ? 'admin' : 'homeroom_teacher',
+          role: isAdminGroup ? 'admin' : (classes.length > 0 ? 'homeroom_teacher' : 'subject_teacher'),
           roleGroupNames: pickedGroups.length ? pickedGroups : ['Teacher'],
           teacherId: teacherId || username,
           assignedClasses: classes,

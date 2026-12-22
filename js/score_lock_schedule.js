@@ -326,8 +326,75 @@
     }
   }
 
+  const SUB_LOCK_ALIASES = {
+    kh_dict: ['kh_dict', 'kh'],
+    kh_essay: ['kh_essay', 'kh'],
+    hist: ['hist', 'his'],
+    his: ['his', 'hist'],
+    civics: ['civics', 'moral'],
+    moral: ['moral', 'civics'],
+    lag: ['lag', 'eng'],
+    eng: ['eng', 'lag']
+  };
+
+  function getSubjectLockStatus(className, subCode, periodKey, isAdmin = false) {
+    if (isAdmin) return { isLocked: false, reason: '', startDate: '', endDate: '' };
+    const cls = String(className || '').trim();
+    const byClass = (scheduleData && scheduleData.byClass) || {};
+    const classRules = byClass[cls] || byClass[cls.toUpperCase()] || {};
+    const candidates = SUB_LOCK_ALIASES[subCode] || [subCode];
+    let rule = null;
+    for (const c of candidates) {
+      if (classRules[c] && classRules[c][periodKey]) {
+        rule = classRules[c][periodKey];
+        break;
+      }
+    }
+    if (!rule || rule.locked) {
+      return {
+        isLocked: true,
+        reason: 'មុខវិជ្ជានេះត្រូវបានចាក់សោដោយ Admin',
+        startDate: (rule && rule.startDate) || '',
+        endDate: (rule && rule.endDate) || ''
+      };
+    }
+    if (!rule.startDate || !rule.endDate) {
+      return {
+        isLocked: true,
+        reason: 'Admin មិនទាន់កំណត់កាលបរិច្ឆេទបញ្ចូលពិន្ទុ',
+        startDate: rule.startDate || '',
+        endDate: rule.endDate || ''
+      };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (today < rule.startDate) {
+      return {
+        isLocked: true,
+        reason: `មិនទាន់ដល់កាលបរិច្ឆេទបញ្ចូលពិន្ទុ (ចាប់ផ្ដើម ${rule.startDate})`,
+        startDate: rule.startDate,
+        endDate: rule.endDate
+      };
+    }
+    if (today > rule.endDate) {
+      return {
+        isLocked: true,
+        reason: `ផុតកាលបរិច្ឆេទបញ្ចូលពិន្ទុហើយ (ផុតកំណត់ ${rule.endDate})`,
+        startDate: rule.startDate,
+        endDate: rule.endDate
+      };
+    }
+    return { isLocked: false, reason: '', startDate: rule.startDate, endDate: rule.endDate };
+  }
+
   function initScoreLockScheduleUI() {
     loadLocalSchedule();
+    window.SMSScoreLockSchedule = {
+      getSubjectLockStatus,
+      pullScheduleFromCloud
+    };
+    // Sync latest schedule from cloud automatically after boot so Desktop rules match Mobile
+    setTimeout(() => { pullScheduleFromCloud(); }, 900);
+
     const modal = document.getElementById('scoreLockScheduleModal');
     const btnOpen = document.getElementById('btnOpenScoreLockSchedule');
     const btnClose = document.getElementById('btnCloseScoreLockSchedule');
