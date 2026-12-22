@@ -172,7 +172,8 @@
         endDate: r.endDate || ''
       };
     }
-    return { locked: false, startDate: '', endDate: '' };
+    // Default locked until Admin explicitly unlocks and sets start/end dates
+    return { locked: true, startDate: '', endDate: '' };
   }
 
   function setRule(className, subCode, periodKey, patch) {

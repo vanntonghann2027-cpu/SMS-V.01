@@ -2629,6 +2629,32 @@
         return;
       }
 
+      // Enforce Teacher Grade-Level Permission on Secret Code Entry (Admin has full access)
+      if (sisState.user && sisState.user.role !== 'admin') {
+        const taughtGrades = new Set();
+        (sisState.user.teachingAssignments || []).forEach(a => {
+          const m = String(a.className || '').match(/^(\d+)/);
+          if (m) taughtGrades.add(m[1]);
+        });
+        const matchGradeNumMatch = String(match.foundGrade || '').match(/grade_(\d+)/);
+        const matchGradeNum = matchGradeNumMatch ? matchGradeNumMatch[1] : '';
+
+        if (taughtGrades.size === 0 || (matchGradeNum && !taughtGrades.has(matchGradeNum))) {
+          state.currentBundle = null;
+          metaGrid.style.display = 'none';
+          filledBanner.style.display = 'none';
+          errBanner.style.display = 'block';
+          const allowedText = taughtGrades.size > 0
+            ? `ថ្នាក់ទី ${Array.from(taughtGrades).sort((a, b) => Number(a) - Number(b)).join(', ')}`
+            : 'គ្មានកម្រិតថ្នាក់បង្រៀន';
+          errBanner.innerHTML = `🚫 គ្មានសិទ្ធិបញ្ចូលពិន្ទុកម្រិតថ្នាក់នេះទេ! («${rawCode}» សម្រាប់ <strong>${GRADE_LABELS[match.foundGrade] || match.foundGrade}</strong> — អ្នកអាចបញ្ចូលបានតែកម្រិតថ្នាក់ដែលអ្នកបង្រៀន៖ <strong>${allowedText}</strong> ប៉ុណ្ណោះ)`;
+          listEl.innerHTML = '';
+          playKhmerTts('គ្មានសិទ្ធិបញ្ចូលពិន្ទុកម្រិតថ្នាក់នេះទេ');
+          showToast(`🚫 គ្មានសិទ្ធិ! អាចបញ្ចូលបានតែ ${allowedText} ប៉ុណ្ណោះ`, '#dc2626');
+          return;
+        }
+      }
+
       errBanner.style.display = 'none';
       const { foundGrade, foundRoom, foundSubCode, activePeriodKey } = match;
       const subDef = SUBJECT_DEFS[foundSubCode] || { name: foundSubCode, fullKey: foundSubCode.toLowerCase() };
@@ -3594,30 +3620,43 @@
     }
 
     function checkScoreLockRule(className, subCode, periodKey) {
+      // Admin can always enter/review scores; Teachers require Admin to explicitly open & set valid start/end dates!
+      const isAdmin = Boolean(sisState.user && sisState.user.role === 'admin');
       const byClass = (sisState.scoreLockSchedule && sisState.scoreLockSchedule.byClass) || {};
       const rule = byClass?.[className]?.[subCode]?.[periodKey] || null;
-      if (!rule) {
-        return { isLocked: false, reason: '', startDate: '', endDate: '' };
+
+      if (!rule || rule.locked) {
+        return {
+          isLocked: !isAdmin,
+          reason: '🔒 មុខវិជ្ជានេះត្រូវបានចាក់សោ (Admin មិនទាន់បើកឲ្យបញ្ចូលពិន្ទុនៅឡើយទេ)',
+          startDate: (rule && rule.startDate) || '',
+          endDate: (rule && rule.endDate) || ''
+        };
       }
-      if (rule.locked) {
-        return { isLocked: true, reason: '🔒 មុខវិជ្ជានេះត្រូវបាន Admin ចាក់សោមិនឲ្យបញ្ចូលពិន្ទុទេ!', startDate: rule.startDate || '', endDate: rule.endDate || '' };
+      if (!rule.startDate || !rule.endDate) {
+        return {
+          isLocked: !isAdmin,
+          reason: '🔒 Admin មិនទាន់កំណត់កាលបរិច្ឆេទបើកឲ្យបញ្ចូលពិន្ទុសម្រាប់មុខវិជ្ជានេះនៅឡើយទេ!',
+          startDate: rule.startDate || '',
+          endDate: rule.endDate || ''
+        };
       }
       const today = new Date().toISOString().slice(0, 10);
-      if (rule.startDate && today < rule.startDate) {
+      if (today < rule.startDate) {
         return {
-          isLocked: true,
+          isLocked: !isAdmin,
           reason: `🔒 មិនទាន់ដល់កាលបរិច្ឆេទបញ្ចូលពិន្ទុ (ចាប់ផ្ដើម ${formatIsoToKhDate(rule.startDate)})`,
-          startDate: rule.startDate, endDate: rule.endDate || ''
+          startDate: rule.startDate, endDate: rule.endDate
         };
       }
-      if (rule.endDate && today > rule.endDate) {
+      if (today > rule.endDate) {
         return {
-          isLocked: true,
+          isLocked: !isAdmin,
           reason: `🔒 ផុតកាលបរិច្ឆេទបញ្ចូលពិន្ទុហើយ (ផុតកំណត់ ${formatIsoToKhDate(rule.endDate)})`,
-          startDate: rule.startDate || '', endDate: rule.endDate
+          startDate: rule.startDate, endDate: rule.endDate
         };
       }
-      return { isLocked: false, reason: '', startDate: rule.startDate || '', endDate: rule.endDate || '' };
+      return { isLocked: false, reason: '', startDate: rule.startDate, endDate: rule.endDate };
     }
 
     function getAllClassSubjectPairsForUser(u) {
@@ -3647,19 +3686,8 @@
           });
         });
       } else {
+        // Strictly show ONLY the classes & subjects this teacher actually teaches (teachingAssignments)
         (u.teachingAssignments || []).forEach(a => addPair(a.className, a.subCode, a.gradeKey));
-        // Also include homeroom class subjects for homeroom teachers
-        if (u.role === 'homeroom_teacher' && Array.isArray(u.homeroomClasses)) {
-          const subMap = (sisState.teacherManagement && sisState.teacherManagement.subjectAssignments) || {};
-          u.homeroomClasses.forEach(cls => {
-            Object.values(subMap).forEach(yearObj => {
-              const subObj = yearObj && yearObj[cls];
-              if (subObj && typeof subObj === 'object') {
-                Object.keys(subObj).forEach(sc => addPair(cls, sc, subObj[sc] && subObj[sc].gradeKey));
-              }
-            });
-          });
-        }
       }
       return pairs.sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }) || a.subName.localeCompare(b.subName));
     }
