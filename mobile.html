@@ -4291,6 +4291,41 @@
       return true;
     }
 
+    // Background non-blocking score edit history logger (logs into Supabase `score_history_meta`)
+    async function appendMobileScoreHistory(entries) {
+      if (!Array.isArray(entries) || !entries.length) return;
+      const cfg = getConfig();
+      if (!cfg.url || !cfg.key) return;
+      try {
+        let map = {};
+        const getRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.score_history_meta&select=value`, {}, 8000);
+        if (getRes && getRes.ok) {
+          const rows = await getRes.json();
+          if (Array.isArray(rows) && rows[0] && rows[0].value && typeof rows[0].value === 'object') {
+            map = rows[0].value;
+          }
+        }
+        entries.forEach(e => {
+          const p = (e.periodKey === 'year_start_test') ? 'test_early' : String(e.periodKey || '');
+          const sc = String(e.subCode || '').toLowerCase();
+          const canon = sc === 'hist' || sc === 'h' ? 'his' : (sc === 'earth' || sc === 'es' ? 'geo_env' : (sc === 'civics' || sc === 'mo' ? 'moral' : (sc === 'he' ? 'home_ec' : sc)));
+          const k = `${e.studentId}|${p}|${canon}`;
+          if (!Array.isArray(map[k])) map[k] = [];
+          const prevEntry = map[k][map[k].length - 1];
+          const beforeVal = e.before !== undefined ? e.before : (prevEntry ? prevEntry.after : 'Empty');
+          if (String(beforeVal) === String(e.after)) return;
+          map[k].push({ at: e.at, by: e.by, source: e.source, before: beforeVal, after: e.after });
+          if (map[k].length > 15) map[k] = map[k].slice(-15);
+        });
+        const nowIso = new Date().toISOString();
+        await supabaseFetch(cfg, `/rest/v1/sms_app_state?on_conflict=key`, {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([{ key: 'score_history_meta', value: map, updated_at: nowIso }])
+        }, 10000);
+      } catch (_) { }
+    }
+
     async function submitSisClassScores() {
       const s = sisState.sisScoreSession;
       if (!s || s.lockInfo.isLocked) return;
@@ -4299,6 +4334,7 @@
       const teacherName = (sisState.user && sisState.user.name) || cfg.teacherName || 'teacher_mobile';
 
       const rows = [];
+      const histEntries = [];
       Object.entries(s.scoresMap).forEach(([sid, val]) => {
         if (val === '' || val === null || val === undefined) return;
         const num = Number(val);
@@ -4310,6 +4346,15 @@
           score: num,
           updated_by: teacherName,
           updated_at: nowIso
+        });
+        histEntries.push({
+          studentId: String(sid),
+          periodKey: String(s.periodKey),
+          subCode: String(s.subCode),
+          at: nowIso,
+          by: teacherName,
+          source: 'កម្មវិធីទូរស័ព្ទ : Gradebook',
+          after: num
         });
       });
 
@@ -4329,6 +4374,7 @@
         }, 10000);
         if (res && res.ok) {
           showToast(`✅ ការបញ្ចូលពិន្ទុ រក្សាទុកជោគជ័យ! (${rows.length} នាក់)`, '#16a34a');
+          appendMobileScoreHistory(histEntries);
         } else {
           showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', '#dc2626');
         }

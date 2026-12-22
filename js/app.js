@@ -1621,7 +1621,7 @@ class ScoreManagementApp {
     } catch (_) { }
   }
 
-  saveState(triggerBackup = false, customDebounceMs = 180) {
+  saveState(triggerBackup = false, customDebounceMs = 600) {
     if (!this.roomSubjectSecretsByPeriod) this.roomSubjectSecretsByPeriod = {};
     const rawPeriod = this.activeScorePeriod || 'test_early';
     const activePeriodKey = (rawPeriod === 'year_start_test') ? 'test_early' : rawPeriod;
@@ -1647,7 +1647,14 @@ class ScoreManagementApp {
     const delayMs = Math.max(50, Number(customDebounceMs) || 180);
     this._saveStateDebounceTimer = setTimeout(() => {
       this._saveStateDebounceTimer = null;
-      this.persistStateNow();
+      // Run the heavy 10MB serialize + IndexedDB + /api/data save ONLY when the browser is idle,
+      // so scrolling / zooming / typing never stutters because of it.
+      const run = () => this.persistStateNow();
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(run, { timeout: 2500 });
+      } else {
+        run();
+      }
     }, delayMs);
   }
 
@@ -7201,14 +7208,17 @@ class ScoreManagementApp {
   }
 
   bindEvents() {
-    // Disable trackpad two-finger scroll and mouse wheel increment/decrement on number inputs
-    // Using focusin avoids registering a global scroll-blocking { passive: false } wheel listener on document
+    // Disable trackpad two-finger scroll and mouse wheel increment/decrement on focused number inputs only
+    // Removing the non-passive listener on focusout avoids creating Chromium NonFastScrollableRegions
+    const preventFocusedNumberWheel = (ev) => ev.preventDefault();
     document.addEventListener('focusin', (e) => {
       if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
-        if (!e.target._wheelDisabled) {
-          e.target._wheelDisabled = true;
-          e.target.addEventListener('wheel', (ev) => ev.preventDefault(), { passive: false });
-        }
+        e.target.addEventListener('wheel', preventFocusedNumberWheel, { passive: false });
+      }
+    });
+    document.addEventListener('focusout', (e) => {
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+        e.target.removeEventListener('wheel', preventFocusedNumberWheel, { passive: false });
       }
     });
 
@@ -26867,6 +26877,10 @@ class ScoreManagementApp {
     if (mainHeaderBar) {
       mainHeaderBar.style.display = isExamScore ? 'none' : '';
     }
+    const appMainEl = document.getElementById('appMain');
+    if (appMainEl) {
+      appMainEl.scrollTop = 0;
+    }
     if (isExamScore) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
@@ -27465,6 +27479,64 @@ class ScoreManagementApp {
   // ==========================================================================
   // VIEW 1: Student Information Table
   // ==========================================================================
+  // SIS-Style Pagination Bar (keeps active DOM at ~50 rows for locked 60fps zoom & scroll!)
+  renderSisPaginationBar(barId, tableEl, totalItems, currentPage, pageSize, onPageChange, onSizeChange) {
+    if (!tableEl) return;
+    const container = tableEl.closest('.data-table-container') || tableEl.parentElement;
+    if (!container || !container.parentElement) return;
+    let bar = document.getElementById(barId);
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = barId;
+      bar.style.cssText = 'display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem; padding:0.65rem 1rem; margin-top:0.55rem; background:#fff; border:1px solid #e2e8f0; border-radius:10px; font-size:0.84rem; color:#334155;';
+      container.parentElement.insertBefore(bar, container.nextSibling);
+    }
+    if (totalItems === 0) {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
+    const effSize = pageSize === 'ALL' ? totalItems : Math.max(1, Number(pageSize) || 50);
+    const totalPages = Math.max(1, Math.ceil(totalItems / effSize));
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const startIdx = (safePage - 1) * effSize + 1;
+    const endIdx = Math.min(totalItems, safePage * effSize);
+
+    // Build compact page number buttons (max 5 visible)
+    const pages = [];
+    let pStart = Math.max(1, safePage - 2);
+    let pEnd = Math.min(totalPages, pStart + 4);
+    pStart = Math.max(1, pEnd - 4);
+    for (let p = pStart; p <= pEnd; p++) pages.push(p);
+
+    bar.innerHTML = `
+      <div style="display:flex; align-items:center; gap:0.45rem;">
+        <span>បង្ហាញ</span>
+        <select class="sis-pg-size" style="height:32px; padding:0 0.5rem; border:1px solid #cbd5e1; border-radius:7px; font-family:inherit; font-size:0.82rem; font-weight:700; background:#f8fafc; cursor:pointer;">
+          <option value="25" ${String(pageSize) === '25' ? 'selected' : ''}>25</option>
+          <option value="50" ${String(pageSize) === '50' ? 'selected' : ''}>50</option>
+          <option value="100" ${String(pageSize) === '100' ? 'selected' : ''}>100</option>
+          <option value="ALL" ${String(pageSize) === 'ALL' ? 'selected' : ''}>ទាំងអស់ (${totalItems})</option>
+        </select>
+        <span>ធាតុ <span style="color:#64748b;">(${startIdx}–${endIdx} / សរុប <strong>${totalItems}</strong>)</span></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:0.3rem;">
+        <button type="button" class="sis-pg-prev" ${safePage <= 1 ? 'disabled' : ''} style="width:32px; height:32px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; cursor:pointer; font-weight:700; opacity:${safePage <= 1 ? '0.4' : '1'};">&lsaquo;</button>
+        ${pages.map(p => `
+          <button type="button" class="sis-pg-num" data-p="${p}" style="min-width:32px; height:32px; padding:0 0.45rem; border-radius:50%; border:1px solid ${p === safePage ? '#1d6fb8' : '#cbd5e1'}; background:${p === safePage ? '#1d6fb8' : '#fff'}; color:${p === safePage ? '#fff' : '#334155'}; font-weight:700; cursor:pointer; font-family:Inter,sans-serif;">${p}</button>
+        `).join('')}
+        <button type="button" class="sis-pg-next" ${safePage >= totalPages ? 'disabled' : ''} style="width:32px; height:32px; border-radius:50%; border:1px solid #cbd5e1; background:#fff; cursor:pointer; font-weight:700; opacity:${safePage >= totalPages ? '0.4' : '1'};">&rsaquo;</button>
+      </div>
+    `;
+
+    bar.querySelector('.sis-pg-size').addEventListener('change', (e) => onSizeChange(e.target.value));
+    bar.querySelector('.sis-pg-prev').addEventListener('click', () => { if (safePage > 1) onPageChange(safePage - 1); });
+    bar.querySelector('.sis-pg-next').addEventListener('click', () => { if (safePage < totalPages) onPageChange(safePage + 1); });
+    bar.querySelectorAll('.sis-pg-num').forEach(b => {
+      b.addEventListener('click', () => onPageChange(Number(b.dataset.p)));
+    });
+  }
+
   renderStudentTable() {
     const filtered = this.getFilteredStudents();
     this.studentTableBody.innerHTML = '';
@@ -27478,11 +27550,20 @@ class ScoreManagementApp {
           </td>
         </tr>
       `;
+      this.renderSisPaginationBar('studentTablePaginationBar', this.studentTableBody, 0, 1, 50, () => {}, () => {});
       return;
     }
 
+    if (!this._studentPageSize) this._studentPageSize = 50;
+    const effSize = this._studentPageSize === 'ALL' ? filtered.length : Number(this._studentPageSize);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / effSize));
+    if (!this._studentPage || this._studentPage > totalPages) this._studentPage = 1;
+    const startOffset = (this._studentPage - 1) * effSize;
+    const pageSlice = filtered.slice(startOffset, startOffset + effSize);
+
     const fragment = document.createDocumentFragment();
-    filtered.forEach((stu, index) => {
+    pageSlice.forEach((stu, localIdx) => {
+      const index = startOffset + localIdx;
       const tr = document.createElement('tr');
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
 
@@ -27587,6 +27668,15 @@ class ScoreManagementApp {
       fragment.appendChild(tr);
     });
     this.studentTableBody.appendChild(fragment);
+    this.renderSisPaginationBar(
+      'studentTablePaginationBar',
+      this.studentTableBody,
+      filtered.length,
+      this._studentPage,
+      this._studentPageSize,
+      (p) => { this._studentPage = p; this.renderStudentTable(); const mainEl = document.getElementById('appMain'); if (mainEl) mainEl.scrollTop = 0; },
+      (sz) => { this._studentPageSize = sz === 'ALL' ? 'ALL' : Number(sz); this._studentPage = 1; this.renderStudentTable(); }
+    );
   }
 
   recomputeCompetitionRanks(items) {
@@ -27730,7 +27820,7 @@ class ScoreManagementApp {
     headRow2 += `</tr>`;
     this.gradeTableHead.innerHTML = headRow1 + headRow2;
 
-    // 3. Render Table Body
+    // 3. Render Table Body (SIS-Style Paginated DOM: 50 rows/page for locked 60fps zoom & scroll!)
     this.gradeTableBody.innerHTML = '';
     if (filteredResults.length === 0) {
       this.gradeTableBody.innerHTML = `
@@ -27741,11 +27831,19 @@ class ScoreManagementApp {
           </td>
         </tr>
       `;
+      this.renderSisPaginationBar('gradeTablePaginationBar', this.gradeTableBody, 0, 1, 50, () => {}, () => {});
       return;
     }
 
+    if (!this._gradePageSize) this._gradePageSize = 50;
+    const gEffSize = this._gradePageSize === 'ALL' ? filteredResults.length : Number(this._gradePageSize);
+    const gTotalPages = Math.max(1, Math.ceil(filteredResults.length / gEffSize));
+    if (!this._gradePage || this._gradePage > gTotalPages) this._gradePage = 1;
+    const gStartOffset = (this._gradePage - 1) * gEffSize;
+    const gradePageSlice = filteredResults.slice(gStartOffset, gStartOffset + gEffSize);
+
     const fragment = document.createDocumentFragment();
-    filteredResults.forEach(item => {
+    gradePageSlice.forEach(item => {
       const stu = item.student;
       const tr = document.createElement('tr');
       const rankClass = item.rank === 1 ? 'rank-1' : item.rank === 2 ? 'rank-2' : item.rank === 3 ? 'rank-3' : '';
@@ -27864,6 +27962,15 @@ class ScoreManagementApp {
       fragment.appendChild(tr);
     });
     this.gradeTableBody.appendChild(fragment);
+    this.renderSisPaginationBar(
+      'gradeTablePaginationBar',
+      this.gradeTableBody,
+      filteredResults.length,
+      this._gradePage,
+      this._gradePageSize,
+      (p) => { this._gradePage = p; this.renderGradeTable(); const c = this.gradeTableBody.closest('.data-table-container'); if (c) c.scrollTop = 0; },
+      (sz) => { this._gradePageSize = sz === 'ALL' ? 'ALL' : Number(sz); this._gradePage = 1; this.renderGradeTable(); }
+    );
   }
 
   // Score Calculation Formula
@@ -36985,10 +37092,6 @@ class ScoreManagementApp {
         }
       });
 
-      inp.addEventListener('wheel', (e) => {
-        e.preventDefault();
-      }, { passive: false });
-
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === 'ArrowDown') {
           e.preventDefault();
@@ -38198,9 +38301,6 @@ class ScoreManagementApp {
           this.speakCurrentVoiceNameStudentPrompt(false, inp);
         }
       });
-      inp.addEventListener('wheel', (e) => {
-        e.preventDefault();
-      }, { passive: false });
       inp.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowUp') {
           e.preventDefault();
@@ -40970,7 +41070,7 @@ class ScoreManagementApp {
 
   openMisplacedStudentModal() {
     if (!this.misplacedStudentModal) return;
-    this.misplacedStudentModal.style.display = "flex";
+    this.misplacedStudentModal.style.display = "";
     this.misplacedStudentModal.classList.add("open");
 
     // Auto pre-fill secret code from current open bundle tab
@@ -41004,8 +41104,8 @@ class ScoreManagementApp {
   closeMisplacedStudentModal() {
     this.stopMisplacedVoiceRecognition();
     if (this.misplacedStudentModal) {
+      this.misplacedStudentModal.style.display = "";
       this.misplacedStudentModal.classList.remove("open");
-      this.misplacedStudentModal.style.display = "none";
     }
   }
 
