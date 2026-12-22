@@ -195,7 +195,9 @@
         passwordHash: pwHash,
         displayName: String(item.displayName || username).trim(),
         role,
+        roleGroupNames: Array.isArray(item.roleGroupNames) ? item.roleGroupNames.filter(Boolean) : [],
         teacherId: String(item.teacherId || '').trim(),
+        phone: String(item.phone || '').trim(),
         assignedClasses: role === 'admin' ? [] : classes,
         isActive: item.isActive !== false,
         isDefaultPassword: Boolean(item.isDefaultPassword),
@@ -607,9 +609,23 @@
     }
 
     const accounts = this.normalizeUserAccounts(this.userAccounts);
-    const acc = accounts.find(u => u.username === username);
+    const inputDigits = username.replace(/\D/g, '');
+    const teachersList = (this.teacherManagement && Array.isArray(this.teacherManagement.teachers)) ? this.teacherManagement.teachers : [];
+    const matchesPhone = (phoneVal) => {
+      if (!inputDigits || inputDigits.length < 7) return false;
+      const p = String(phoneVal || '').replace(/\D/g, '');
+      return Boolean(p && (p === inputDigits || (p.length >= 8 && inputDigits.length >= 8 && p.slice(-8) === inputDigits.slice(-8))));
+    };
+
+    const acc = accounts.find(u => {
+      if (u.username === username) return true;
+      if (String(u.teacherId || '').trim().toLowerCase() === username) return true;
+      if (matchesPhone(u.phone)) return true;
+      const linkedT = teachersList.find(t => String(t.id) === String(u.teacherId || u.username));
+      return Boolean(linkedT && matchesPhone(linkedT.phone));
+    });
     if (!acc) {
-      showErr('មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! សូមពិនិត្យ Username ម្តងទៀត។');
+      showErr('មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! សូមពិនិត្យអត្តលេខ ឬលេខទូរស័ព្ទម្តងទៀត។');
       return;
     }
     if (acc.isActive === false) {
@@ -617,7 +633,7 @@
       return;
     }
 
-    const expectedHash = hashUserPassword(username, password);
+    const expectedHash = hashUserPassword(acc.username, password);
     if (acc.passwordHash !== expectedHash) {
       showErr('ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ! សូមព្យាយាមម្តងទៀត។');
       return;

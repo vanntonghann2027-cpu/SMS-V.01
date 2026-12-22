@@ -1760,10 +1760,10 @@
         អ្នកគ្រប់គ្រង)</p>
 
       <div class="sis-input-group">
-        <label for="sisLoginUser">អត្តលេខគ្រូ ឬ ឈ្មោះគណនី</label>
+        <label for="sisLoginUser">អត្តលេខគ្រូ ឬ លេខទូរស័ព្ទ</label>
         <div class="sis-input-box">
           <i class="ri-user-3-line"></i>
-          <input type="text" id="sisLoginUser" placeholder="ឧ. 2400045 ឬ admin" autocomplete="username" />
+          <input type="text" id="sisLoginUser" placeholder="ឧ. 2400045 ឬ 0715752444" autocomplete="username" />
         </div>
       </div>
 
@@ -1782,8 +1782,7 @@
 
       <div class="sis-login-hint">
         💡 <strong>ណែនាំសម្រាប់លោកគ្រូ អ្នកគ្រូ៖</strong><br>
-        • ប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) និងពាក្យសម្ងាត់លំនាំដើម <code>123456</code>
-        (ឬលេខទូរស័ព្ទ)<br>
+        • អាចប្រើ <strong>អត្តលេខគ្រូ</strong> (ឧ. <code>2400045</code>) ឬ <strong>លេខទូរស័ព្ទ</strong> (ឧ. <code>0715752444</code>) និងពាក្យសម្ងាត់ <code>123456</code><br>
         • ប្រព័ន្ធនឹងបែងចែកមុខងារ <strong>គ្រូបន្ទុកថ្នាក់</strong> និង <strong>គ្រូបង្រៀន</strong> ដោយស្វ័យប្រវត្តិ។
       </div>
     </div>
@@ -4225,7 +4224,16 @@
         }
 
         const normUser = rawUser.toLowerCase();
+        const normDigits = rawUser.replace(/\D/g, '');
+        const teachers = (sisState.teacherManagement && sisState.teacherManagement.teachers) || [];
         let matchedSession = null;
+
+        // Helper: check if input matches a teacher's Phone number (handles spaces/dashes/leading 0)
+        const matchesPhone = (phoneVal) => {
+          if (!normDigits || normDigits.length < 7) return false;
+          const p = String(phoneVal || '').replace(/\D/g, '');
+          return Boolean(p && (p === normDigits || (p.length >= 8 && normDigits.length >= 8 && p.slice(-8) === normDigits.slice(-8))));
+        };
 
         // 1. Check Admin default fallback
         if (normUser === 'admin' && rawPass === 'admin123') {
@@ -4241,17 +4249,22 @@
           };
         }
 
-        // 2. Check user_accounts_meta (exact Desktop RBAC accounts)
+        // 2. Check user_accounts_meta (match by username, teacherId, OR phone number!)
         if (!matchedSession && Array.isArray(sisState.userAccounts)) {
-          const acc = sisState.userAccounts.find(a =>
-            a && a.isActive !== false &&
-            (String(a.username || '').trim().toLowerCase() === normUser || String(a.teacherId || '').trim().toLowerCase() === normUser)
-          );
+          const acc = sisState.userAccounts.find(a => {
+            if (!a || a.isActive === false) return false;
+            if (String(a.username || '').trim().toLowerCase() === normUser) return true;
+            if (String(a.teacherId || '').trim().toLowerCase() === normUser) return true;
+            if (matchesPhone(a.phone)) return true;
+            const linkedT = teachers.find(t => String(t.id) === String(a.teacherId || a.username));
+            if (linkedT && matchesPhone(linkedT.phone)) return true;
+            return false;
+          });
           if (acc) {
             const expectedHash = sisHashPass(acc.username, rawPass);
             if (acc.passwordHash === expectedHash || (acc.username === 'admin' && rawPass === 'admin123')) {
               const details = getTeacherRoleDetails(acc.teacherId, acc.assignedClasses || []);
-              const tObj = (sisState.teacherManagement.teachers || []).find(t => String(t.id) === String(acc.teacherId));
+              const tObj = teachers.find(t => String(t.id) === String(acc.teacherId || acc.username));
               matchedSession = {
                 id: acc.id,
                 username: acc.username,
@@ -4266,10 +4279,11 @@
           }
         }
 
-        // 3. Check all 74 teachers in teacher_management_meta by Teacher ID (e.g. 2400045)
+        // 3. Check all 74 teachers in teacher_management_meta by Teacher ID OR Phone number
         if (!matchedSession) {
-          const teachers = (sisState.teacherManagement && sisState.teacherManagement.teachers) || [];
-          const tObj = teachers.find(t => String(t.id || '').trim().toLowerCase() === normUser);
+          const tObj = teachers.find(t =>
+            String(t.id || '').trim().toLowerCase() === normUser || matchesPhone(t.phone)
+          );
           if (tObj) {
             const cleanPhone = String(tObj.phone || '').replace(/\D/g, '');
             const passClean = String(rawPass || '').trim();
