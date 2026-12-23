@@ -480,10 +480,22 @@
     sel.value = cur;
   }
 
+  function canResetPasswords() {
+    const app = window.app;
+    if (!app) return false;
+    if (typeof app.isPrimaryAdminUser === 'function') return app.isPrimaryAdminUser();
+    const cur = typeof app.getCurrentUserAccount === 'function' ? app.getCurrentUserAccount() : null;
+    return Boolean(cur && cur.role === 'admin' && String(cur.username || '').trim().toLowerCase() === 'admin');
+  }
+
   function renderTeacherAccountsTable() {
     const app = window.app;
     const tbody = document.getElementById('sisAccTableBody');
     const badge = document.getElementById('sisAccTotalBadge');
+    const resetBtn = document.getElementById('btnSisAccResetPass');
+    if (resetBtn) {
+      resetBtn.style.display = canResetPasswords() ? '' : 'none';
+    }
     if (!app || !tbody) return;
 
     populateSpecFilter();
@@ -667,9 +679,17 @@
       teachers.map(t => `<option value="${esc(t.id)}">${esc(t.khmerName || t.id)} (${esc(t.id)})</option>`).join('');
     tSel.value = acc ? (acc.teacherId || '') : '';
 
+    const passInput = document.getElementById('sisAccPassInput');
+    const allowResetPass = canResetPasswords();
     document.getElementById('sisAccNameInput').value = acc ? (acc.displayName || '') : '';
     document.getElementById('sisAccUserInput').value = acc ? (acc.username || '') : '';
-    document.getElementById('sisAccPassInput').value = '';
+    if (passInput) {
+      passInput.value = '';
+      passInput.disabled = Boolean(acc && !allowResetPass);
+      passInput.placeholder = (acc && !allowResetPass)
+        ? 'មានតែគណនី admin តែមួយគត់ដែលអាច Reset ពាក្យសម្ងាត់បាន'
+        : (acc ? 'ទុកទទេ ប្រសិនបើមិនប្តូរពាក្យសម្ងាត់' : 'លំនាំដើម 123456');
+    }
     document.getElementById('sisAccClassesInput').value = acc && Array.isArray(acc.assignedClasses) ? acc.assignedClasses.join(', ') : '';
     document.getElementById('sisAccActiveChk').checked = acc ? (acc.isActive !== false) : true;
 
@@ -788,20 +808,29 @@
     document.getElementById('btnSisAccCreate').addEventListener('click', () => openAccountModal(''));
 
     document.getElementById('btnSisAccResetPass').addEventListener('click', () => {
-      if (!selectedAccountIds.size) {
-        if (window.app) window.app.showToast('សូមធីកជ្រើសគណនីគ្រូជាមុនសិន!', 'warning');
+      const app = window.app;
+      if (!canResetPasswords()) {
+        if (app) app.showToast('មានតែគណនី Admin (admin) តែមួយគត់ដែលមានសិទ្ធិកំណត់លេខសំងាត់ឡើងវិញ!', 'error');
         return;
       }
-      const app = window.app;
+      if (!selectedAccountIds.size) {
+        if (app) app.showToast('សូមធីកជ្រើសគណនីគ្រូជាមុនសិន!', 'warning');
+        return;
+      }
       let count = 0;
       (app.userAccounts || []).forEach(acc => {
         if (selectedAccountIds.has(acc.id)) {
+          if (String(acc.username || '').trim().toLowerCase() === 'admin') return;
           acc.passwordHash = hashPass(acc.username, '123456');
           acc.isDefaultPassword = true;
           acc.updatedAt = new Date().toISOString();
           count++;
         }
       });
+      if (count === 0) {
+        app.showToast('មិនអាចកំណត់លេខសំងាត់គណនី admin ទៅ 123456 តាមប៊ូតុងនេះបានទេ (សូមប្រើមុខងារប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន)!', 'warning');
+        return;
+      }
       persistAccounts();
       selectedAccountIds.clear();
       renderTeacherAccountsTable();
@@ -889,6 +918,10 @@
           acc.role = isAdminGroup ? 'admin' : (classes.length > 0 ? 'homeroom_teacher' : 'subject_teacher');
           acc.isActive = isActive;
           if (pass) {
+            if (!canResetPasswords()) {
+              app.showToast('មានតែគណនី Admin (admin) តែមួយគត់ដែលមានសិទ្ធិ Reset ឬប្ដូរពាក្យសម្ងាត់អ្នកប្រើប្រាស់ផ្សេង!', 'error');
+              return;
+            }
             acc.passwordHash = hashPass(username, pass);
             acc.isDefaultPassword = (pass === '123456') || (username.toLowerCase() === 'admin' && pass === 'admin123');
           }

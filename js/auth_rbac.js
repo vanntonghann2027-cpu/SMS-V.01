@@ -451,6 +451,11 @@
     return Boolean(u && u.role === 'admin');
   };
 
+  AppProto.isPrimaryAdminUser = function () {
+    const u = this.getCurrentUserAccount();
+    return Boolean(u && u.role === 'admin' && String(u.username || '').trim().toLowerCase() === DEFAULT_ADMIN_USERNAME);
+  };
+
   AppProto.hasHomeroomAssignment = function () {
     const u = this.getCurrentUserAccount();
     if (!u) return false;
@@ -600,8 +605,9 @@
 
   AppProto.isPeriodAllowedForCurrentUser = function (periodKey) {
     const u = this.getCurrentUserAccount();
-    if (!u || u.role === 'admin') return true;
     const pk = String(periodKey || '');
+    if (pk === 'user_accounts') return this.isPrimaryAdminUser();
+    if (!u || u.role === 'admin') return true;
     if (pk === 'report_homeroom' && !this.hasHomeroomAssignment()) return false;
     return HOMEROOM_ALLOWED_PERIODS.has(pk);
   };
@@ -1058,7 +1064,7 @@
       roleEl.style.borderColor = roleMeta.badgeBorder;
     }
     if (menuManageBtn) {
-      menuManageBtn.style.display = user.role === 'admin' ? 'flex' : 'none';
+      menuManageBtn.style.display = this.isPrimaryAdminUser() ? 'flex' : 'none';
     }
     if (menuInfoEl) {
       const scopeDesc = user.role === 'admin'
@@ -1077,6 +1083,7 @@
 
   AppProto.applySidebarPermissions = function (user) {
     const isAdmin = user && user.role === 'admin';
+    const isPrimaryAdmin = this.isPrimaryAdminUser();
     const hasHr = isAdmin || this.hasHomeroomAssignment();
     document.body.classList.toggle('role-homeroom-teacher', !isAdmin);
     document.body.classList.toggle('role-subject-teacher', !isAdmin && !hasHr);
@@ -1090,7 +1097,9 @@
     // 1. All sidebar nav items with data-period
     document.querySelectorAll('.app-sidebar .nav-item[data-period]').forEach(btn => {
       const p = btn.getAttribute('data-period');
-      const allowed = isAdmin || (HOMEROOM_ALLOWED_PERIODS.has(p) && (p !== 'report_homeroom' || hasHr));
+      const allowed = p === 'user_accounts'
+        ? isPrimaryAdmin
+        : (isAdmin || (HOMEROOM_ALLOWED_PERIODS.has(p) && (p !== 'report_homeroom' || hasHr)));
       const li = btn.closest('li');
       setDisplay(li || btn, allowed);
     });
@@ -1129,26 +1138,25 @@
       }
     });
 
-    // 5. Data & Backup section -> keep section & Cloud Sync visible for teachers; hide Backup/Reset for non-Admin
-    const backupBtn = document.getElementById('btnOpenBackupModal');
+    // 5. Data & Backup section (ទិន្នន័យ & បម្រុងទុក) -> Primary Admin (admin) ONLY
     const syncMenuBtn = document.getElementById('btnToggleCloudSyncMenu');
-    if (backupBtn) setDisplay(backupBtn.closest('li') || backupBtn, isAdmin);
-    if (syncMenuBtn) setDisplay(syncMenuBtn.closest('.nav-section'), true);
+    const dataBackupSection = syncMenuBtn ? syncMenuBtn.closest('.nav-section') : null;
+    setDisplay(dataBackupSection, isPrimaryAdmin);
 
-    // 6. System Settings section -> Admin only
+    // 6. System Settings section (ការកំណត់ប្រព័ន្ធ) -> Primary Admin (admin) ONLY
     const subjectSettingsBtn = document.getElementById('btnOpenSubjectSettings');
     if (subjectSettingsBtn) {
-      setDisplay(subjectSettingsBtn.closest('.nav-section'), isAdmin);
+      setDisplay(subjectSettingsBtn.closest('.nav-section'), isPrimaryAdmin);
     }
 
-    // 7. Admin User Management sidebar section
+    // 7. Admin User Management sidebar section -> Primary Admin (admin) ONLY
     const userAccountsSec = document.getElementById('navUserAccountsSection');
-    setDisplay(userAccountsSec, isAdmin);
+    setDisplay(userAccountsSec, isPrimaryAdmin);
     this.updateUserAccountsSidebarBadge();
 
-    // 8. Sidebar footer cloud/SQLite config buttons -> Admin only (keep Sync Now visible)
+    // 8. Sidebar footer cloud/SQLite config buttons -> Primary Admin (admin) ONLY
     const miniRow = document.querySelector('.sms-sidebar-mini-row');
-    setDisplay(miniRow, isAdmin);
+    setDisplay(miniRow, isPrimaryAdmin);
 
     // 9. Global / Bulk toolbar buttons inside Student Info view
     const autoAssignBtn = document.getElementById('btnOpenAutoClassAssignModal');
@@ -1317,8 +1325,8 @@
   };
 
   AppProto.renderUserAccountsView = function () {
-    if (!this.isAdminUser()) {
-      this.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
+    if (!this.isPrimaryAdminUser()) {
+      this.showToast('មានតែគណនី Admin (admin) តែមួយគត់ដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
       this.switchPeriod('student_info');
       return;
     }
@@ -1331,8 +1339,8 @@
   };
 
   AppProto.openUserAccountsModal = function () {
-    if (!this.isAdminUser()) {
-      this.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
+    if (!this.isPrimaryAdminUser()) {
+      this.showToast('មានតែគណនី Admin (admin) តែមួយគត់ដែលអាចគ្រប់គ្រងគណនីអ្នកប្រើប្រាស់បាន!', 'error');
       return;
     }
     this.switchPeriod('user_accounts');
@@ -1415,7 +1423,7 @@
 
     if (editIdEl) editIdEl.value = '';
     if (userEl) { userEl.value = ''; userEl.disabled = false; }
-    if (passEl) { passEl.value = ''; passEl.placeholder = 'បញ្ចូលពាក្យសម្ងាត់ (យ៉ាងតិច ៤ តួអក្សរ)'; }
+    if (passEl) { passEl.value = ''; passEl.disabled = false; passEl.placeholder = 'បញ្ចូលពាក្យសម្ងាត់ (យ៉ាងតិច ៤ តួអក្សរ)'; }
     if (nameEl) nameEl.value = '';
     if (roleEl) roleEl.value = 'homeroom_teacher';
     if (teacherEl) teacherEl.value = '';
@@ -1442,9 +1450,16 @@
     const formTitle = document.getElementById('uaFormTitle');
     const submitBtn = document.getElementById('btnUaSaveAccount');
 
+    const canReset = this.isPrimaryAdminUser();
     if (editIdEl) editIdEl.value = acc.id;
     if (userEl) { userEl.value = acc.username; userEl.disabled = true; }
-    if (passEl) { passEl.value = ''; passEl.placeholder = 'ទុកទទេ ប្រសិនបើមិនប្តូរពាក្យសម្ងាត់'; }
+    if (passEl) {
+      passEl.value = '';
+      passEl.disabled = !canReset;
+      passEl.placeholder = canReset
+        ? 'ទុកទទេ ប្រសិនបើមិនប្តូរពាក្យសម្ងាត់'
+        : 'មានតែគណនី Admin (admin) តែមួយគត់ដែលមានសិទ្ធិ Reset ពាក្យសម្ងាត់';
+    }
     if (nameEl) nameEl.value = acc.displayName || '';
     if (roleEl) roleEl.value = acc.role || 'homeroom_teacher';
     if (teacherEl) teacherEl.value = acc.teacherId || '';
@@ -1512,6 +1527,11 @@
       const otherActiveAdmins = accounts.filter(u => u.id !== target.id && u.role === 'admin' && u.isActive !== false);
       if (target.role === 'admin' && (role !== 'admin' || !isActive) && otherActiveAdmins.length === 0) {
         this.showToast('មិនអាចដកសិទ្ធិ ឬបិទគណនី Admin ចុងក្រោយបានទេ!', 'error');
+        return;
+      }
+
+      if (rawPass.length > 0 && !this.isPrimaryAdminUser()) {
+        this.showToast('មានតែគណនី Admin (admin) តែមួយគត់ដែលមានសិទ្ធិ Reset ឬប្ដូរពាក្យសម្ងាត់អ្នកប្រើប្រាស់ផ្សេង!', 'error');
         return;
       }
 
