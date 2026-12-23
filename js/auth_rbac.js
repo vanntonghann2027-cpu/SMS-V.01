@@ -258,6 +258,7 @@
         assignedClasses: role === 'admin' ? [] : classes,
         isActive: item.isActive !== false,
         isDefaultPassword: Boolean(item.isDefaultPassword),
+        qrToken: String(item.qrToken || '').trim(),
         createdAt: item.createdAt || now,
         updatedAt: item.updatedAt || now
       };
@@ -677,6 +678,33 @@
     }
 
     this.cacheUserAccountsLocally();
+
+    // Support direct ?qr=<token> Auto-Login on Desktop as well
+    try {
+      const qrToken = String(new URLSearchParams(window.location.search || '').get('qr') || '').trim();
+      if (qrToken) {
+        const matched = (this.userAccounts || []).find(a => a && a.isActive !== false && a.qrToken && String(a.qrToken).trim() === qrToken);
+        if (matched) {
+          matched.role = this.getEffectiveRoleForAccount(matched);
+          this._currentUser = matched;
+          try {
+            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+              userId: matched.id,
+              username: matched.username,
+              role: matched.role,
+              loginAt: new Date().toISOString()
+            }));
+          } catch (_) { }
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }
+          if (typeof this.showToast === 'function') {
+            this.showToast(`ចូលប្រព័ន្ធដោយ QR Code ជោគជ័យ! (${matched.displayName || matched.username})`, 'success');
+          }
+        }
+      }
+    } catch (_) { }
+
     this.syncAuthGateAndPermissions({ initialLoad: true });
   };
 

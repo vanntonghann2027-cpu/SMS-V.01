@@ -11,7 +11,7 @@
       var isIpadOS = /Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1;
       var isCoarseTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) <= 1024;
       if (isMobileUA || isIpadOS || isCoarseTouch) {
-        window.location.replace('mobile.html');
+        window.location.replace('mobile.html' + window.location.search + window.location.hash);
       }
     })();
   </script>
@@ -37,6 +37,8 @@
   <!-- Khmer Lunar Calendar (Chankitek) CDN API -->
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
+  <!-- Client-side QR Code Generator for System & Auto-Login QR Cards -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
   <!-- Main Stylesheet -->
   <link rel="stylesheet" href="css/style.css?v=20261223_01">
   <!-- Cloud & SQLite Live Sync Status UI -->

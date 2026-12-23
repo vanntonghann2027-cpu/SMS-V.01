@@ -46169,6 +46169,22 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }
       }
 
+      // Upsert teacher_teaching_plans_meta into sms_app_state (shared with Mobile App)
+      if (this.teacherTeachingPlans && typeof this.teacherTeachingPlans === 'object' && Object.keys(this.teacherTeachingPlans).length > 0) {
+        const tpPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.teacher_teaching_plans_meta', {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: JSON.stringify({ value: this.teacherTeachingPlans, updated_at: nowIso })
+        }, cfg);
+        if (!tpPatch.ok) {
+          await this.supabaseFetch('/rest/v1/sms_app_state', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=minimal' },
+            body: JSON.stringify([{ key: 'teacher_teaching_plans_meta', value: this.teacherTeachingPlans, updated_at: nowIso }])
+          }, cfg);
+        }
+      }
+
       if (bumpEpoch) {
         await this.upsertRemoteSupabaseSyncEpoch(cfg, bumpEpoch, nowIso);
       }
@@ -46411,6 +46427,42 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }
       } catch (uaErr) {
         console.warn('Pull user_accounts_meta error:', uaErr);
+      }
+
+      // 0.75. Pull teacher_teaching_plans_meta from sms_app_state (merges mobile & desktop plans by updatedAt)
+      try {
+        const tpRes = await this.supabaseFetch(
+          '/rest/v1/sms_app_state?key=eq.teacher_teaching_plans_meta&select=value',
+          { method: 'GET' },
+          cfg
+        );
+        if (tpRes.ok) {
+          const tpRows = await tpRes.json();
+          if (Array.isArray(tpRows) && tpRows[0] && tpRows[0].value && typeof tpRows[0].value === 'object') {
+            const remotePlans = tpRows[0].value;
+            if (!this.teacherTeachingPlans || typeof this.teacherTeachingPlans !== 'object') {
+              this.teacherTeachingPlans = {};
+            }
+            Object.entries(remotePlans).forEach(([yr, remoteBucket]) => {
+              if (!remoteBucket || typeof remoteBucket !== 'object') return;
+              if (!this.teacherTeachingPlans[yr] || typeof this.teacherTeachingPlans[yr] !== 'object') {
+                this.teacherTeachingPlans[yr] = {};
+              }
+              const localBucket = this.teacherTeachingPlans[yr];
+              Object.entries(remoteBucket).forEach(([bk, rRec]) => {
+                if (!rRec || typeof rRec !== 'object') return;
+                const lRec = localBucket[bk];
+                const rTs = Date.parse(rRec.updatedAt || '') || 0;
+                const lTs = Date.parse((lRec && lRec.updatedAt) || '') || 0;
+                if (!lRec || rTs >= lTs) {
+                  localBucket[bk] = rRec;
+                }
+              });
+            });
+          }
+        }
+      } catch (tpErr) {
+        console.warn('Pull teacher_teaching_plans_meta error:', tpErr);
       }
 
       // 1. Pull students (paginated by 1,000 rows - PostgREST max page) and merge by ID

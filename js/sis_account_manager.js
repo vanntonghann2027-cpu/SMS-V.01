@@ -9,6 +9,8 @@
   'use strict';
 
   const ROLE_GROUPS_KEY = 'sms_sis_role_groups_v1';
+  const QR_BASE_URL_KEY = 'sms_qr_base_url_v1';
+  const DEFAULT_QR_BASE_URL = 'https://vanntonghann2027-cpu.github.io/SMS-V.01';
 
   const PERMISSION_TREE = [
     {
@@ -328,6 +330,12 @@
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.65rem; margin-bottom:0.8rem;">
             <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">គណនីគ្រូ</h3>
             <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <button type="button" id="btnSisQrGeneral" class="btn btn-outline btn-sm" style="color:#4f46e5; border-color:#a5b4fc; background:#eef2ff; font-weight:700;">
+                <i class="ri-qr-code-line"></i> QR ចូលប្រព័ន្ធ (រួម)
+              </button>
+              <button type="button" id="btnSisQrPrintBatch" class="btn btn-outline btn-sm" style="color:#7c3aed; border-color:#c4b5fd; background:#f5f3ff; font-weight:700;">
+                <i class="ri-printer-line"></i> បោះពុម្ព QR គ្រូទាំងអស់
+              </button>
               <button type="button" id="btnSisAccExport" class="btn btn-primary btn-sm" style="background:#1d6fb8;">
                 <i class="ri-download-2-line"></i> នាំចេញ
               </button>
@@ -356,7 +364,7 @@
                   <th style="padding:0.65rem; text-align:center; width:120px;">ស្ថានភាពគណនី</th>
                   <th style="padding:0.65rem; text-align:left; min-width:170px;">ក្រុមអ្នកប្រើប្រាស់</th>
                   <th style="padding:0.65rem; text-align:center; width:80px;">គណនីថ្មី</th>
-                  <th style="padding:0.65rem; text-align:center; width:72px;">សកម្មភាព</th>
+                  <th style="padding:0.65rem; text-align:center; width:96px;">សកម្មភាព</th>
                   <th style="padding:0.65rem; text-align:center; width:42px;"><input type="checkbox" id="sisAccSelectAll" /></th>
                 </tr>
               </thead>
@@ -458,6 +466,58 @@
           <div style="display:flex; justify-content:center; gap:0.75rem; padding:0.85rem 1.2rem; border-top:1px solid #e2e8f0; background:#f8fafc;">
             <button type="button" id="btnCancelSisAccModal" class="btn btn-outline btn-sm" style="min-width:110px;">បោះបង់</button>
             <button type="button" id="btnSaveSisAccModal" class="btn btn-primary btn-sm" style="min-width:110px; background:#1d6fb8;">រក្សាទុក</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL 3: QR Code ចូលប្រព័ន្ធ (រួម ឬ ផ្ទាល់ខ្លួនតាមគ្រូម្នាក់ៗ) -->
+      <div id="sisQrModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.56); z-index:2650; align-items:center; justify-content:center; padding:1rem;">
+        <div style="background:#fff; border-radius:16px; width:100%; max-width:480px; max-height:92vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 60px rgba(15,23,42,0.32);">
+          <div style="display:flex; align-items:center; justify-content:space-between; padding:0.95rem 1.2rem; border-bottom:1px solid #e2e8f0; background:linear-gradient(135deg,#eef2ff,#f5f3ff);">
+            <h3 id="sisQrModalTitle" style="margin:0; font-size:1.04rem; font-weight:800; color:#312e81; display:flex; align-items:center; gap:0.45rem;">
+              <i class="ri-qr-code-line"></i> QR Code ចូលប្រព័ន្ធ
+            </h3>
+            <button type="button" id="btnCloseSisQrModal" style="background:none; border:none; font-size:1.45rem; cursor:pointer; color:#64748b;">&times;</button>
+          </div>
+          <div style="padding:1rem 1.2rem; overflow-y:auto; flex:1; text-align:center;">
+            <div style="text-align:left; margin-bottom:0.85rem;">
+              <label for="sisQrBaseUrlInput" style="display:block; font-size:0.78rem; font-weight:700; color:#475569; margin-bottom:0.25rem;">
+                អាសយដ្ឋានវេបសាយប្រព័ន្ធ (Base URL សម្រាប់ទូរស័ព្ទ Scan)
+              </label>
+              <div style="display:flex; gap:0.4rem;">
+                <input type="text" id="sisQrBaseUrlInput" class="sis-field-control" placeholder="https://vanntonghann2027-cpu.github.io/SMS-V.01/mobile.html" style="flex:1; font-size:0.84rem;" />
+                <button type="button" id="btnApplySisQrBaseUrl" class="btn btn-outline btn-sm" style="white-space:nowrap;">អនុវត្ត</button>
+              </div>
+              <div id="sisQrLocalWarn" style="display:none; font-size:0.75rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:0.35rem 0.6rem; margin-top:0.35rem;">
+                ⚠️ បច្ចុប្បន្នជា <strong>localhost</strong> — ទូរស័ព្ទខាងក្រៅមិនអាចបើកបានទេ។ សូមបញ្ចូល Link Online (ឧ. Render) ឬ IP កុំព្យូទ័រក្នុង Wi-Fi រួចចុច «អនុវត្ត»។
+              </div>
+            </div>
+
+            <div id="sisQrCardPreview" style="display:inline-block; padding:1rem 1.25rem; border:2px dashed #c7d2fe; border-radius:14px; background:#ffffff; margin-bottom:0.8rem;">
+              <div id="sisQrPersonName" style="font-weight:800; font-size:1.05rem; color:#0f172a; margin-bottom:0.15rem;"></div>
+              <div id="sisQrPersonSub" style="font-size:0.8rem; color:#4f46e5; font-weight:600; margin-bottom:0.65rem;"></div>
+              <div id="sisQrImageWrap" style="display:flex; align-items:center; justify-content:center; min-height:220px; min-width:220px;"></div>
+              <div id="sisQrHintText" style="font-size:0.76rem; color:#64748b; margin-top:0.55rem;">📱 Scan ដោយកាមេរ៉ាទូរស័ព្ទ ដើម្បីចូលប្រព័ន្ធភ្លាមៗ</div>
+            </div>
+
+            <div style="display:flex; gap:0.4rem; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:9px; padding:0.4rem 0.55rem; margin-bottom:0.75rem;">
+              <input type="text" id="sisQrFullUrlInput" readonly style="flex:1; border:none; background:transparent; font-size:0.78rem; color:#334155; outline:none; font-family:Inter,monospace;" />
+              <button type="button" id="btnCopySisQrUrl" class="btn btn-outline btn-sm" style="padding:0.25rem 0.65rem; font-size:0.78rem;">
+                <i class="ri-file-copy-line"></i> ចម្លង
+              </button>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:0.5rem;">
+              <button type="button" id="btnDownloadSisQrPng" class="btn btn-primary btn-sm" style="background:#4f46e5;">
+                <i class="ri-download-2-line"></i> ទាញយក PNG
+              </button>
+              <button type="button" id="btnPrintSisQrSingle" class="btn btn-primary btn-sm" style="background:#0284c7;">
+                <i class="ri-printer-line"></i> បោះពុម្ពកាត QR
+              </button>
+              <button type="button" id="btnRegenSisQrToken" class="btn btn-outline btn-sm" style="color:#dc2626; border-color:#fca5a5;">
+                <i class="ri-refresh-line"></i> បង្កើត QR ថ្មី (បិទ QR ចាស់)
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -568,7 +628,11 @@
           <td style="padding:0.65rem; text-align:center;">
             <input type="checkbox" disabled ${acc.isDefaultPassword ? 'checked' : ''} />
           </td>
-          <td style="padding:0.65rem; text-align:center;">
+          <td style="padding:0.65rem; text-align:center; white-space:nowrap;">
+            <button type="button" class="sis-acc-qr-btn" data-id="${esc(acc.id)}" title="QR Code ចូលប្រព័ន្ធភ្លាម (Auto-Login)"
+              style="width:30px; height:30px; border-radius:7px; border:none; background:#eef2ff; color:#4f46e5; cursor:pointer; margin-right:0.25rem;">
+              <i class="ri-qr-code-line"></i>
+            </button>
             <button type="button" class="sis-acc-edit-btn" data-id="${esc(acc.id)}" title="កែប្រែ"
               style="width:30px; height:30px; border-radius:7px; border:none; background:#e0f2fe; color:#0284c7; cursor:pointer;">
               <i class="ri-pencil-line"></i>
@@ -581,6 +645,9 @@
       `;
     }).join('');
 
+    tbody.querySelectorAll('.sis-acc-qr-btn').forEach(btn => {
+      btn.addEventListener('click', () => openQrModalForAccount(btn.dataset.id));
+    });
     tbody.querySelectorAll('.sis-acc-edit-btn').forEach(btn => {
       btn.addEventListener('click', () => openAccountModal(btn.dataset.id));
     });
@@ -752,6 +819,307 @@
     app.showToast(created > 0 ? `បង្កើតគណនីគ្រូថ្មី ${created} នាក់ ជោគជ័យ! (ពាក្យសម្ងាត់លំនាំដើម៖ 123456)` : 'គ្រូទាំងអស់មានគណនីរួចរាល់ហើយ!', 'success');
   }
 
+  let activeQrContext = null; // { mode: 'general' | 'account', accountId?: string }
+
+  function generateQrToken() {
+    try {
+      const bytes = new Uint8Array(12);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    } catch (_) {
+      return (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 24);
+    }
+  }
+
+  function ensureAccountQrToken(acc, forceRegen = false) {
+    if (!acc) return '';
+    if (!forceRegen && acc.qrToken && String(acc.qrToken).trim().length >= 12) {
+      return String(acc.qrToken).trim();
+    }
+    acc.qrToken = generateQrToken();
+    acc.updatedAt = new Date().toISOString();
+    return acc.qrToken;
+  }
+
+  function normalizeQrBaseUrl(raw) {
+    let clean = String(raw || '').trim();
+    if (!/^https?:\/\//i.test(clean)) return '';
+    clean = clean.split(/[?#]/)[0].replace(/\/+$/, '');
+    clean = clean.replace(/\/mobile\.html$/i, '').replace(/\/index\.html$/i, '').replace(/\/+$/, '');
+    return clean;
+  }
+
+  function getQrBaseUrl() {
+    let saved = '';
+    try { saved = normalizeQrBaseUrl(localStorage.getItem(QR_BASE_URL_KEY) || ''); } catch (_) {}
+    if (saved) return saved;
+    return DEFAULT_QR_BASE_URL;
+  }
+
+  function saveQrBaseUrl(raw) {
+    const clean = normalizeQrBaseUrl(raw);
+    if (clean) {
+      try { localStorage.setItem(QR_BASE_URL_KEY, clean); } catch (_) {}
+      return clean;
+    }
+    return getQrBaseUrl();
+  }
+
+  function buildQrDataUrl(text, size = 240) {
+    if (typeof window.qrcode === 'function') {
+      try {
+        const qr = window.qrcode(0, 'M');
+        qr.addData(String(text || ''));
+        qr.make();
+        const count = qr.getModuleCount();
+        const quiet = 3;
+        const total = count + quiet * 2;
+        const cell = Math.max(3, Math.floor(size / total));
+        const dim = cell * total;
+        const canvas = document.createElement('canvas');
+        canvas.width = dim;
+        canvas.height = dim;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, dim, dim);
+        ctx.fillStyle = '#0f172a';
+        for (let r = 0; r < count; r++) {
+          for (let c = 0; c < count; c++) {
+            if (qr.isDark(r, c)) {
+              ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+            }
+          }
+        }
+        return canvas.toDataURL('image/png');
+      } catch (_) {}
+    }
+    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=8&data=${encodeURIComponent(String(text || ''))}`;
+  }
+
+  function buildQrUrlForContext(ctx) {
+    const base = getQrBaseUrl();
+    if (!ctx || ctx.mode === 'general') {
+      return `${base}/mobile.html`;
+    }
+    const app = window.app;
+    const acc = (app && app.userAccounts || []).find(a => a.id === ctx.accountId);
+    if (!acc) return `${base}/mobile.html`;
+    const token = ensureAccountQrToken(acc, false);
+    return `${base}/mobile.html?qr=${encodeURIComponent(token)}`;
+  }
+
+  function renderQrModalContent() {
+    if (!activeQrContext) return;
+    const base = getQrBaseUrl();
+    const baseInp = document.getElementById('sisQrBaseUrlInput');
+    if (baseInp && document.activeElement !== baseInp) baseInp.value = base;
+
+    const localWarn = document.getElementById('sisQrLocalWarn');
+    if (localWarn) {
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
+      localWarn.style.display = isLocal ? 'block' : 'none';
+    }
+
+    const titleEl = document.getElementById('sisQrModalTitle');
+    const nameEl = document.getElementById('sisQrPersonName');
+    const subEl = document.getElementById('sisQrPersonSub');
+    const hintEl = document.getElementById('sisQrHintText');
+    const regenBtn = document.getElementById('btnRegenSisQrToken');
+    const fullUrl = buildQrUrlForContext(activeQrContext);
+
+    if (activeQrContext.mode === 'general') {
+      if (titleEl) titleEl.innerHTML = '<i class="ri-qr-code-line"></i> QR Code ចូលប្រព័ន្ធ (រួម)';
+      if (nameEl) nameEl.textContent = 'ប្រព័ន្ធគ្រប់គ្រងពិន្ទុសិស្ស (SMS Mobile)';
+      if (subEl) subEl.textContent = 'Scan ដើម្បីបើកទំព័រ Login លើទូរស័ព្ទ';
+      if (hintEl) hintEl.textContent = '📱 គ្រូគ្រប់រូបអាច Scan QR នេះ ដើម្បីបើកកម្មវិធីលើទូរស័ព្ទ';
+      if (regenBtn) regenBtn.style.display = 'none';
+    } else {
+      const app = window.app;
+      const acc = (app && app.userAccounts || []).find(a => a.id === activeQrContext.accountId);
+      if (!acc) return;
+      const grp = (Array.isArray(acc.roleGroupNames) && acc.roleGroupNames.length)
+        ? acc.roleGroupNames.join(', ')
+        : (acc.role === 'admin' ? 'Admin' : 'Teacher');
+      if (titleEl) titleEl.innerHTML = '<i class="ri-qr-code-line"></i> QR Code ចូលប្រព័ន្ធស្វ័យប្រវត្តិ (Auto-Login)';
+      if (nameEl) nameEl.textContent = acc.displayName || acc.username;
+      if (subEl) subEl.textContent = `អត្តលេខ: ${acc.teacherId || acc.username} • ${grp}`;
+      if (hintEl) hintEl.textContent = '🔑 Scan ដោយកាមេរ៉ាទូរស័ព្ទ ដើម្បីចូលគណនីភ្លាម (មិនបាច់វាយលេខសម្ងាត់)';
+      if (regenBtn) regenBtn.style.display = '';
+    }
+
+    const urlInp = document.getElementById('sisQrFullUrlInput');
+    if (urlInp) urlInp.value = fullUrl;
+
+    const imgSrc = buildQrDataUrl(fullUrl, 230);
+    const wrap = document.getElementById('sisQrImageWrap');
+    if (wrap) {
+      wrap.innerHTML = `<img id="sisQrRenderedImg" src="${imgSrc}" alt="QR Code" style="width:220px; height:220px; border-radius:8px; border:1px solid #e2e8f0; background:#fff;" />`;
+    }
+  }
+
+  function openGeneralQrModal() {
+    activeQrContext = { mode: 'general' };
+    renderQrModalContent();
+    const modal = document.getElementById('sisQrModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function openQrModalForAccount(accountId) {
+    const app = window.app;
+    const acc = (app && app.userAccounts || []).find(a => a.id === accountId);
+    if (!acc) return;
+    const hadToken = Boolean(acc.qrToken && String(acc.qrToken).trim().length >= 12);
+    ensureAccountQrToken(acc, false);
+    if (!hadToken) {
+      persistAccounts();
+    }
+    activeQrContext = { mode: 'account', accountId: acc.id };
+    renderQrModalContent();
+    const modal = document.getElementById('sisQrModal');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function downloadQrCardPng(title, subtitle, qrUrl, filename) {
+    const imgSrc = buildQrDataUrl(qrUrl, 320);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const w = 440;
+      const h = 520;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#c7d2fe';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+
+      ctx.fillStyle = '#312e81';
+      ctx.font = 'bold 20px "Kantumruy Pro", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ប្រព័ន្ធគ្រប់គ្រងពិន្ទុសិស្ស (SMS)', w / 2, 54);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px "Kantumruy Pro", sans-serif';
+      ctx.fillText(String(title || '').slice(0, 32), w / 2, 92);
+
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = '600 15px "Kantumruy Pro", sans-serif';
+      ctx.fillText(String(subtitle || '').slice(0, 44), w / 2, 120);
+
+      const qrSize = 300;
+      ctx.drawImage(img, (w - qrSize) / 2, 140, qrSize, qrSize);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 14px "Kantumruy Pro", sans-serif';
+      ctx.fillText('Scan ដោយកាមេរ៉ាទូរស័ព្ទ ដើម្បីចូលប្រព័ន្ធភ្លាមៗ', w / 2, 476);
+
+      const link = document.createElement('a');
+      link.download = filename || 'sms_qr_login.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+    img.onerror = () => {
+      const link = document.createElement('a');
+      link.href = imgSrc;
+      link.download = filename || 'sms_qr_login.png';
+      link.target = '_blank';
+      link.click();
+    };
+    img.src = imgSrc;
+  }
+
+  function printQrCards(cards, pageTitle = 'កាត QR Code ចូលប្រព័ន្ធ SMS') {
+    if (!Array.isArray(cards) || !cards.length) return;
+    const win = window.open('', '_blank', 'width=960,height=780');
+    if (!win) {
+      if (window.app) window.app.showToast('សូមអនុញ្ញាត Pop-up ដើម្បីបោះពុម្ព QR Code!', 'warning');
+      return;
+    }
+    const cardsHtml = cards.map(c => `
+      <div class="qr-card">
+        <div class="qr-school">ប្រព័ន្ធគ្រប់គ្រងពិន្ទុសិស្ស (SMS)</div>
+        <div class="qr-name">${esc(c.title)}</div>
+        <div class="qr-sub">${esc(c.subtitle)}</div>
+        <img class="qr-img" src="${c.imgSrc}" alt="QR" />
+        <div class="qr-hint">${esc(c.hint || 'Scan ដោយទូរស័ព្ទ ដើម្បីចូលប្រព័ន្ធភ្លាមៗ')}</div>
+      </div>
+    `).join('');
+
+    win.document.write(`<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(pageTitle)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14mm 10mm; font-family: 'Kantumruy Pro', sans-serif; background: #f8fafc; color: #0f172a; }
+    .print-bar { display: flex; justify-content: space-between; align-items: center; max-width: 900px; margin: 0 auto 14px; padding: 10px 14px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .print-btn { background: #4f46e5; color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font-family: inherit; font-weight: 700; cursor: pointer; }
+    .grid { display: grid; grid-template-columns: repeat(${cards.length === 1 ? 1 : 3}, minmax(0, 1fr)); gap: 12px; max-width: ${cards.length === 1 ? '320px' : '900px'}; margin: 0 auto; }
+    .qr-card { background: #fff; border: 1.5px dashed #94a3b8; border-radius: 12px; padding: 12px 10px; text-align: center; break-inside: avoid; page-break-inside: avoid; }
+    .qr-school { font-size: 11px; font-weight: 700; color: #4f46e5; margin-bottom: 3px; }
+    .qr-name { font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 2px; }
+    .qr-sub { font-size: 11px; color: #475569; margin-bottom: 8px; }
+    .qr-img { width: ${cards.length === 1 ? '210px' : '155px'}; height: ${cards.length === 1 ? '210px' : '155px'}; display: block; margin: 0 auto 6px; }
+    .qr-hint { font-size: 10.5px; color: #334155; font-weight: 600; }
+    @media print {
+      body { background: #fff; padding: 6mm; }
+      .print-bar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <strong>${esc(pageTitle)} (${cards.length} កាត)</strong>
+    <button class="print-btn" onclick="window.print()">🖨️ បោះពុម្ព (Print)</button>
+  </div>
+  <div class="grid">${cardsHtml}</div>
+</body>
+</html>`);
+    win.document.close();
+  }
+
+  function printBatchTeacherQrCards() {
+    const app = window.app;
+    const allAccounts = (app && Array.isArray(app.userAccounts)) ? app.userAccounts : [];
+    let targets = selectedAccountIds.size > 0
+      ? allAccounts.filter(a => a && selectedAccountIds.has(a.id) && a.isActive !== false)
+      : allAccounts.filter(a => a && a.isActive !== false);
+
+    if (!targets.length) {
+      if (app) app.showToast('មិនមានគណនីដំណើរការសម្រាប់បង្កើត QR Code ទេ!', 'warning');
+      return;
+    }
+
+    let generatedCount = 0;
+    const base = getQrBaseUrl();
+    const cards = targets.map(acc => {
+      const had = Boolean(acc.qrToken && String(acc.qrToken).trim().length >= 12);
+      const token = ensureAccountQrToken(acc, false);
+      if (!had) generatedCount++;
+      const grp = (Array.isArray(acc.roleGroupNames) && acc.roleGroupNames.length)
+        ? acc.roleGroupNames.join(', ')
+        : (acc.role === 'admin' ? 'Admin' : 'Teacher');
+      const url = `${base}/mobile.html?qr=${encodeURIComponent(token)}`;
+      return {
+        title: acc.displayName || acc.username,
+        subtitle: `អត្តលេខ: ${acc.teacherId || acc.username} • ${grp}`,
+        imgSrc: buildQrDataUrl(url, 200),
+        hint: 'Scan ដើម្បីចូលគណនីភ្លាមៗ'
+      };
+    });
+
+    if (generatedCount > 0) {
+      persistAccounts();
+    }
+    printQrCards(cards, 'កាត QR Code ចូលប្រព័ន្ធគ្រូ (Auto-Login)');
+  }
+
   function exportAccountsCsv() {
     const app = window.app;
     const accounts = (app && app.userAccounts) || [];
@@ -803,7 +1171,65 @@
       });
     });
 
+    document.getElementById('btnSisQrGeneral').addEventListener('click', openGeneralQrModal);
+    document.getElementById('btnSisQrPrintBatch').addEventListener('click', printBatchTeacherQrCards);
     document.getElementById('btnSisAccExport').addEventListener('click', exportAccountsCsv);
+
+    // Wire QR Modal events
+    const closeQrModal = () => {
+      const m = document.getElementById('sisQrModal');
+      if (m) m.style.display = 'none';
+    };
+    document.getElementById('btnCloseSisQrModal').addEventListener('click', closeQrModal);
+    document.getElementById('sisQrModal').addEventListener('click', (e) => {
+      if (e.target.id === 'sisQrModal') closeQrModal();
+    });
+    document.getElementById('btnApplySisQrBaseUrl').addEventListener('click', () => {
+      const inp = document.getElementById('sisQrBaseUrlInput');
+      if (inp) saveQrBaseUrl(inp.value);
+      renderQrModalContent();
+      if (window.app) window.app.showToast('បានធ្វើបច្ចុប្បន្នភាពអាសយដ្ឋាន QR Code!', 'success');
+    });
+    document.getElementById('btnCopySisQrUrl').addEventListener('click', async () => {
+      const urlInp = document.getElementById('sisQrFullUrlInput');
+      const val = urlInp ? urlInp.value : '';
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        if (window.app) window.app.showToast('បានចម្លងតំណភ្ជាប់ QR Code រួចរាល់!', 'success');
+      } catch (_) {
+        if (urlInp) { urlInp.select(); document.execCommand('copy'); }
+        if (window.app) window.app.showToast('បានចម្លងតំណភ្ជាប់ QR Code រួចរាល់!', 'success');
+      }
+    });
+    document.getElementById('btnDownloadSisQrPng').addEventListener('click', () => {
+      if (!activeQrContext) return;
+      const url = buildQrUrlForContext(activeQrContext);
+      const title = document.getElementById('sisQrPersonName')?.textContent || 'SMS Login';
+      const sub = document.getElementById('sisQrPersonSub')?.textContent || '';
+      const safeName = activeQrContext.mode === 'general'
+        ? 'SMS_System_Login_QR.png'
+        : `QR_${(title || 'teacher').replace(/[^\w\u1780-\u17FF-]+/g, '_')}.png`;
+      downloadQrCardPng(title, sub, url, safeName);
+    });
+    document.getElementById('btnPrintSisQrSingle').addEventListener('click', () => {
+      if (!activeQrContext) return;
+      const url = buildQrUrlForContext(activeQrContext);
+      const title = document.getElementById('sisQrPersonName')?.textContent || 'SMS Login';
+      const sub = document.getElementById('sisQrPersonSub')?.textContent || '';
+      const hint = document.getElementById('sisQrHintText')?.textContent || '';
+      printQrCards([{ title, subtitle: sub, imgSrc: buildQrDataUrl(url, 260), hint }], title);
+    });
+    document.getElementById('btnRegenSisQrToken').addEventListener('click', () => {
+      if (!activeQrContext || activeQrContext.mode !== 'account') return;
+      const app = window.app;
+      const acc = (app && app.userAccounts || []).find(a => a.id === activeQrContext.accountId);
+      if (!acc) return;
+      ensureAccountQrToken(acc, true);
+      persistAccounts();
+      renderQrModalContent();
+      if (app) app.showToast('បានបង្កើត QR Code ថ្មីជោគជ័យ! (QR ចាស់ត្រូវបានបិទ)', 'success');
+    });
     document.getElementById('btnSisAccAutoGen').addEventListener('click', autoGenerateAllTeacherAccounts);
     document.getElementById('btnSisAccCreate').addEventListener('click', () => openAccountModal(''));
 

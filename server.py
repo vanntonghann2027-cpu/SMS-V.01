@@ -1493,6 +1493,20 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(json.dumps(default_cfg, ensure_ascii=False).encode('utf-8'))
                 return True
 
+        if parsed.path == '/api/teacher-plans':
+            try:
+                plans_data = {}
+                if os.path.exists(DATA_FILE):
+                    with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                        curr_data = json.load(f)
+                    if isinstance(curr_data, dict) and isinstance(curr_data.get('teacherTeachingPlans'), dict):
+                        plans_data = curr_data['teacherTeachingPlans']
+                self.end_cors_headers(200, 'application/json; charset=utf-8')
+                self.wfile.write(json.dumps({"status": "ok", "teacherTeachingPlans": plans_data}, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.send_error(500, f"Read teacher plans error: {e}")
+            return True
+
         if parsed.path == '/api/data':
             if os.path.exists(DATA_FILE):
                 try:
@@ -1561,6 +1575,49 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_error(500, f"Save supabase config error: {e}")
             return
 
+        if parsed.path == '/api/teacher-plans':
+            try:
+                length = int(self.headers.get('Content-Length', 0))
+                body = self.rfile.read(length)
+                payload = json.loads(body.decode('utf-8'))
+                year_key = str(payload.get('academicYear') or '2026-2027').strip() or '2026-2027'
+                updates = payload.get('updates') or {}
+                deletes = payload.get('deletes') or []
+                updated_count = 0
+                with _DATA_FILE_LOCK:
+                    curr_data = {}
+                    if os.path.exists(DATA_FILE):
+                        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                            curr_data = json.load(f)
+                    if not isinstance(curr_data, dict):
+                        curr_data = {}
+                    if 'teacherTeachingPlans' not in curr_data or not isinstance(curr_data['teacherTeachingPlans'], dict):
+                        curr_data['teacherTeachingPlans'] = {}
+                    if year_key not in curr_data['teacherTeachingPlans'] or not isinstance(curr_data['teacherTeachingPlans'][year_key], dict):
+                        curr_data['teacherTeachingPlans'][year_key] = {}
+                    year_bucket = curr_data['teacherTeachingPlans'][year_key]
+
+                    if isinstance(updates, dict):
+                        for bk, rec in updates.items():
+                            if bk and isinstance(rec, dict):
+                                year_bucket[bk] = rec
+                                updated_count += 1
+                    if isinstance(deletes, list):
+                        for bk in deletes:
+                            if bk and bk in year_bucket:
+                                del year_bucket[bk]
+                                updated_count += 1
+
+                    _atomic_write_bytes(
+                        DATA_FILE,
+                        json.dumps(curr_data, ensure_ascii=False, indent=2).encode('utf-8')
+                    )
+                self.end_cors_headers(200, 'application/json; charset=utf-8')
+                self.wfile.write(json.dumps({"status": "ok", "updatedCount": updated_count}, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.send_error(500, f"Save teacher plans error: {e}")
+            return
+
         if parsed.path == '/api/mobile-scores':
             try:
                 length = int(self.headers.get('Content-Length', 0))
@@ -1601,6 +1658,20 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 self.send_error(500, f"Save mobile scores error: {e}")
             return
+
+        if parsed.path == '/api/teacher-plans':
+            try:
+                plans_data = {}
+                if os.path.exists(DATA_FILE):
+                    with open(DATA_FILE, 'r', encoding='utf-8') as f:
+                        curr_data = json.load(f)
+                    if isinstance(curr_data, dict) and isinstance(curr_data.get('teacherTeachingPlans'), dict):
+                        plans_data = curr_data['teacherTeachingPlans']
+                self.end_cors_headers(200, 'application/json; charset=utf-8')
+                self.wfile.write(json.dumps({"status": "ok", "teacherTeachingPlans": plans_data}, ensure_ascii=False).encode('utf-8'))
+            except Exception as e:
+                self.send_error(500, f"Read teacher plans error: {e}")
+            return True
 
         if parsed.path == '/api/data':
             try:

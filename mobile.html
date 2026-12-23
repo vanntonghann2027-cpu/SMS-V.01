@@ -1873,6 +1873,999 @@
       cursor: pointer;
       flex-shrink: 0;
     }
+
+    /* =====================================================================
+       MOBILE TEACHER PLAN & HOMEROOM CLASS PLAN (គ.ក.អ.ច / GEIP)
+       ===================================================================== */
+    .sis-tile-icon.pastel-indigo {
+      background: #eef2ff;
+      color: #4f46e5;
+    }
+
+    .sis-tile-icon.pastel-teal {
+      background: #ccfbf1;
+      color: #0f766e;
+    }
+
+    .mtp-hdr-icon-btn {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+
+    .mtp-wrap {
+      padding-bottom: 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .mtp-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.35rem;
+      background: #e2e8f0;
+      padding: 0.25rem;
+      border-radius: 13px;
+    }
+
+    .mtp-mode-tab {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 0.55rem 0.5rem;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      transition: all 0.15s ease;
+    }
+
+    .mtp-mode-tab.active {
+      background: #ffffff;
+      color: #1d4ed8;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .mtp-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .mtp-ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .mtp-ctrl-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .mtp-select,
+    .mtp-mini-select {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.48rem 0.65rem;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+
+    .mtp-template-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .mtp-tpl-btn {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      text-align: left;
+      padding: 0.6rem 0.65rem;
+      border-radius: 12px;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      color: #334155;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mtp-tpl-btn i {
+      font-size: 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .mtp-tpl-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .mtp-tpl-sub {
+      font-size: 0.68rem;
+      color: #64748b;
+      margin-top: 0.1rem;
+    }
+
+    .mtp-tpl-btn.active-blank {
+      border-color: #475569;
+      background: #f1f5f9;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(71, 85, 105, 0.14);
+    }
+
+    .mtp-tpl-btn.active-auto {
+      border-color: #4f46e5;
+      background: linear-gradient(135deg, #eef2ff, #f5f3ff);
+      color: #3730a3;
+      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.16);
+    }
+
+    .mtp-tpl-btn.active-auto i {
+      color: #7c3aed;
+    }
+
+    .mtp-year-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .mtp-year-left {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex: 1;
+      min-width: 190px;
+    }
+
+    .mtp-year-lbl {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+
+    .mtp-year-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .mtp-auto-box {
+      background: #f5f3ff;
+      border: 1px solid #ddd6fe;
+      border-radius: 12px;
+      padding: 0.6rem;
+    }
+
+    .mtp-auto-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.45rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .mtp-btn-auto-run {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 0.62rem 0.8rem;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.25);
+    }
+
+    .mtp-blank-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 11px;
+      padding: 0.55rem 0.65rem;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .mtp-blank-hint {
+      font-size: 0.75rem;
+      color: #334155;
+      line-height: 1.4;
+      flex: 1;
+    }
+
+    .mtp-btn-clear-all {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #dc2626;
+      border-radius: 9px;
+      padding: 0.42rem 0.65rem;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .mtp-overview-card {
+      border-radius: 14px;
+      padding: 0.85rem;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+    }
+
+    .mtp-overview-card.subject {
+      background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+    }
+
+    .mtp-overview-card.homeroom {
+      background: linear-gradient(135deg, #0f766e, #0284c7);
+    }
+
+    .mtp-ov-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .mtp-ov-title {
+      font-size: 0.98rem;
+      font-weight: 800;
+    }
+
+    .mtp-ov-sub {
+      font-size: 0.76rem;
+      opacity: 0.9;
+      margin-top: 0.15rem;
+    }
+
+    .mtp-ov-badge {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mtp-ov-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+
+    .mtp-stat-box {
+      background: rgba(255, 255, 255, 0.95);
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 0.42rem 0.5rem;
+      text-align: center;
+    }
+
+    .mtp-stat-box span {
+      display: block;
+      font-size: 0.68rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .mtp-stat-box strong {
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .mtp-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 0.8rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .mtp-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .mtp-card-title {
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .mtp-card-sub {
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-top: 0.12rem;
+    }
+
+    .mtp-card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.28rem;
+    }
+
+    .mtp-yr-pill,
+    .mtp-up-pill,
+    .mtp-status-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 0.18rem 0.48rem;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .mtp-yr-pill {
+      background: #f1f5f9;
+      color: #334155;
+    }
+
+    .mtp-up-pill {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .mtp-status-pill.auto {
+      background: #ede9fe;
+      color: #6d28d9;
+    }
+
+    .mtp-status-pill.manual {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .mtp-status-pill.blank {
+      background: #f1f5f9;
+      color: #64748b;
+    }
+
+    .mtp-progress-strip {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 0.55rem 0.65rem;
+    }
+
+    .mtp-prog-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: #334155;
+      margin-bottom: 0.35rem;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .mtp-prog-track {
+      position: relative;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 0.45rem;
+    }
+
+    .mtp-prog-target {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: #bae6fd;
+      border-radius: 999px;
+    }
+
+    .mtp-prog-early {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #0284c7, #10b981);
+      border-radius: 999px;
+    }
+
+    .mtp-3yr-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.35rem;
+    }
+
+    .mtp-3yr-chip {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.25rem 0.35rem;
+      text-align: center;
+      font-size: 0.68rem;
+      color: #475569;
+    }
+
+    .mtp-3yr-chip strong {
+      display: block;
+      font-size: 0.72rem;
+      color: #0f172a;
+    }
+
+    .mtp-3yr-chip.is-cur {
+      border-color: #38bdf8;
+      background: #f0f9ff;
+      color: #0369a1;
+    }
+
+    .mtp-3yr-chip.is-cur strong {
+      color: #0369a1;
+    }
+
+    .mtp-q-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.28rem;
+    }
+
+    .mtp-q-tab {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 8px;
+      padding: 0.36rem 0.2rem;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mtp-q-tab.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .mtp-q-table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+    }
+
+    .mtp-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      text-align: center;
+      table-layout: fixed;
+    }
+
+    .mtp-table th {
+      background: #f1f5f9;
+      color: #334155;
+      font-weight: 800;
+      padding: 0.42rem 0.2rem;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 0.72rem;
+    }
+
+    .mtp-table th.mtp-th-tap {
+      color: #1d4ed8;
+      cursor: pointer;
+    }
+
+    .mtp-table td {
+      padding: 0.36rem 0.18rem;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .mtp-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .mtp-table tr.row-abc td {
+      background: #f0f9ff;
+      font-weight: 800;
+      color: #0369a1;
+    }
+
+    .mtp-table tr.row-def td {
+      background: #fff1f2;
+      font-weight: 800;
+      color: #be123c;
+    }
+
+    .mtp-table tr.row-total td {
+      background: #f8fafc;
+      font-weight: 800;
+      color: #0f172a;
+      border-top: 1px solid #cbd5e1;
+    }
+
+    .mtp-g-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.74rem;
+    }
+
+    .mtp-g-tag.g-a, .mtp-grade-badge.g-a { background: #d1fae5; color: #047857; }
+    .mtp-g-tag.g-b, .mtp-grade-badge.g-b { background: #e0f2fe; color: #0369a1; }
+    .mtp-g-tag.g-c, .mtp-grade-badge.g-c { background: #dbeafe; color: #1d4ed8; }
+    .mtp-g-tag.g-d, .mtp-grade-badge.g-d { background: #fef3c7; color: #b45309; }
+    .mtp-g-tag.g-e, .mtp-grade-badge.g-e { background: #ffedd5; color: #c2410c; }
+    .mtp-g-tag.g-f, .mtp-grade-badge.g-f { background: #fee2e2; color: #dc2626; }
+
+    .mtp-col-early { color: #475569; font-weight: 600; }
+    .mtp-col-target { color: #0f172a; font-weight: 800; }
+
+    .mtp-m-cell {
+      cursor: pointer;
+    }
+
+    .mtp-val-p {
+      color: #1d4ed8;
+      font-weight: 700;
+      display: block;
+      line-height: 1.15;
+    }
+
+    .mtp-val-a {
+      color: #dc2626;
+      font-weight: 700;
+      font-size: 0.68rem;
+      display: block;
+      line-height: 1.1;
+    }
+
+    .mtp-legend-line {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      font-size: 0.69rem;
+      color: #64748b;
+    }
+
+    .mtp-leg-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      margin-right: 3px;
+    }
+
+    .mtp-leg-dot.blue { background: #1d4ed8; }
+    .mtp-leg-dot.red { background: #dc2626; }
+
+    .mtp-card-actions {
+      display: grid;
+      grid-template-columns: 1.3fr 1.3fr 0.75fr;
+      gap: 0.4rem;
+    }
+
+    .mtp-act-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      border-radius: 9px;
+      padding: 0.48rem 0.4rem;
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.25rem;
+    }
+
+    .mtp-act-btn.edit {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .mtp-act-btn.auto {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #6d28d9;
+    }
+
+    .mtp-act-btn.blank {
+      background: #fff;
+      border-color: #e2e8f0;
+      color: #64748b;
+    }
+
+    .mtp-save-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid #e2e8f0;
+      padding: 0.6rem 0.9rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    .mtp-save-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .mtp-save-status {
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.28rem;
+    }
+
+    .mtp-save-status.dirty { color: #b45309; }
+    .mtp-save-status.synced { color: #15803d; }
+
+    .mtp-save-btn {
+      border: none;
+      border-radius: 11px;
+      padding: 0.62rem 1rem;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(22, 163, 74, 0.25);
+    }
+
+    .mtp-save-btn.has-dirty {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+    }
+
+    .mtp-loading-card,
+    .mtp-empty-card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 2rem 1rem;
+      text-align: center;
+      color: #64748b;
+    }
+
+    .mtp-empty-card i {
+      font-size: 2.2rem;
+      color: #94a3b8;
+      display: block;
+      margin-bottom: 0.4rem;
+    }
+
+    .mtp-empty-title {
+      font-weight: 800;
+      color: #334155;
+      font-size: 0.92rem;
+    }
+
+    .mtp-empty-sub {
+      font-size: 0.78rem;
+      margin-top: 0.25rem;
+    }
+
+    /* Bottom Sheet Monthly Editor */
+    .mtp-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 9500;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .mtp-sheet-backdrop.open {
+      display: flex;
+    }
+
+    .mtp-sheet-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 520px;
+      border-radius: 20px 20px 0 0;
+      padding: 0.65rem 0.95rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.2);
+    }
+
+    .mtp-sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      margin: 0 auto 0.6rem;
+    }
+
+    .mtp-sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .mtp-sheet-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .mtp-sheet-sub {
+      font-size: 0.74rem;
+      color: #64748b;
+      margin-top: 0.1rem;
+    }
+
+    .mtp-sheet-close {
+      background: #f1f5f9;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      font-size: 1.25rem;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .mtp-month-pills {
+      display: flex;
+      gap: 0.35rem;
+      overflow-x: auto;
+      padding-bottom: 0.45rem;
+      margin-bottom: 0.55rem;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .mtp-month-pill {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 999px;
+      padding: 0.34rem 0.68rem;
+      font-family: inherit;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .mtp-month-pill.active {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+    }
+
+    .mtp-month-pill .mtp-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #22c55e;
+    }
+
+    .mtp-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .mtp-grade-input-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.5rem;
+    }
+
+    .mtp-grade-input-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.38rem;
+    }
+
+    .mtp-grade-badge {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 0.14rem 0.45rem;
+      border-radius: 6px;
+    }
+
+    .mtp-grade-hint {
+      font-size: 0.68rem;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .mtp-stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .mtp-step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .mtp-grade-num {
+      flex: 1;
+      min-width: 0;
+      height: 34px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      text-align: center;
+      font-family: Inter, sans-serif;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #ffffff;
+    }
+
+    .mtp-editor-summary {
+      margin-bottom: 0.6rem;
+    }
+
+    .mtp-sum-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .mtp-sum-chip {
+      flex: 1;
+      text-align: center;
+      padding: 0.38rem 0.4rem;
+      border-radius: 9px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .mtp-sum-chip.abc { background: #e0f2fe; color: #0369a1; }
+    .mtp-sum-chip.def { background: #ffe4e6; color: #be123c; }
+    .mtp-sum-chip.ok { background: #dcfce7; color: #15803d; }
+    .mtp-sum-chip.warn { background: #fef3c7; color: #b45309; }
+
+    .mtp-sum-pill.neutral {
+      background: #f1f5f9;
+      color: #475569;
+      border-radius: 9px;
+      padding: 0.45rem 0.6rem;
+      font-size: 0.76rem;
+      text-align: center;
+    }
+
+    .mtp-editor-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .mtp-tool-btn {
+      flex: 1;
+      min-width: 110px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      border-radius: 9px;
+      padding: 0.44rem 0.5rem;
+      font-family: inherit;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mtp-tool-btn.danger {
+      color: #dc2626;
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .mtp-editor-footer {
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 0.5rem;
+    }
+
+    .mtp-btn-cancel {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      border-radius: 11px;
+      padding: 0.65rem;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mtp-btn-apply {
+      border: none;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #fff;
+      border-radius: 11px;
+      padding: 0.65rem;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
   </style>
 </head>
 
@@ -2299,6 +3292,7 @@
     </div>
   </div>
 
+  <script src="./js/mobile_teacher_plan.js"></script>
   <script>
     // =========================================================================
     // SMS Mobile & Tablet Score Entry (Supabase Cloud + Google AI Studio Gemini)
@@ -3884,6 +4878,20 @@
 
       tiles.push({ id: 'teach_schedule', label: 'កាលវិភាគ', icon: '<i class="ri-calendar-event-line"></i>', cls: 'pastel-pink' });
       tiles.push({ id: 'score_entry', label: 'បញ្ចូលពិន្ទុ', icon: '<span style="font-family:Inter,sans-serif;font-weight:800;font-size:1.35rem;">A<sup>+</sup></span>', cls: 'pastel-sky' });
+
+      const planAccess = window.MobileTeacherPlan
+        ? window.MobileTeacherPlan.getUserPlanAccess(u)
+        : {
+            canViewSubject: true,
+            canViewHomeroom: isHomeroomOrAdmin
+          };
+      if (planAccess.canViewSubject) {
+        tiles.push({ id: 'subject_plan', label: 'ផែនការមុខវិជ្ជា', icon: '<i class="ri-file-chart-line"></i>', cls: 'pastel-indigo' });
+      }
+      if (planAccess.canViewHomeroom) {
+        tiles.push({ id: 'homeroom_plan', label: 'ផែនការបន្ទុកថ្នាក់', icon: '<i class="ri-clipboard-line"></i>', cls: 'pastel-teal' });
+      }
+
       tiles.push({ id: 'mailbox', label: 'ប្រអប់សារ', icon: '<i class="ri-mail-line"></i>', cls: 'pastel-green' });
       tiles.push({ id: 'settings', label: 'កំណត់ AI', icon: '<i class="ri-settings-4-line"></i>', cls: 'pastel-coral' });
 
@@ -4632,6 +5640,14 @@
         openSisScoreClassPicker();
         return;
       }
+      if (action === 'subject_plan' || action === 'homeroom_plan') {
+        if (window.MobileTeacherPlan) {
+          window.MobileTeacherPlan.open(action === 'homeroom_plan' ? 'homeroom' : 'subject');
+        } else {
+          showToast('កំពុងផ្ទុកមុខងារផែនការគ្រូ...', '#2563eb');
+        }
+        return;
+      }
       if (action === 'settings') {
         document.getElementById('btnOpenSettings').click();
         return;
@@ -5213,6 +6229,7 @@
     document.getElementById('btnSisNoticeBell').addEventListener('click', () => handleSisTileClick('mailbox'));
     document.getElementById('btnSisLogout').addEventListener('click', () => {
       sisState.user = null;
+      if (window.MobileTeacherPlan) window.MobileTeacherPlan.clearCache();
       try { localStorage.removeItem(SIS_SESSION_KEY); } catch (_) { }
       document.getElementById('sisLoginPass').value = '';
       showSisView('login');
@@ -5221,6 +6238,7 @@
     document.getElementById('btnSisHomeRefresh').addEventListener('click', async () => {
       const icon = document.getElementById('sisHomeRefreshIcon');
       if (icon) icon.classList.add('spin-icon');
+      if (window.MobileTeacherPlan) window.MobileTeacherPlan.clearCache();
       try {
         await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
         if (sisState.user && sisState.user.teacherId && sisState.user.role !== 'admin') {
@@ -5237,36 +6255,109 @@
       }
     });
 
-    // Initial load: restore SIS session or show SIS Login + load metadata in parallel
+    // Initialize Mobile Teacher Plan & Homeroom Plan module
+    if (window.MobileTeacherPlan) {
+      window.MobileTeacherPlan.init({
+        getUser: () => sisState.user,
+        getTeacherManagement: () => sisState.teacherManagement,
+        getConfig,
+        supabaseFetch,
+        fetchStudentsForClass,
+        getMaxScoreForGradeSubject,
+        inferGradeKeyFromClassName,
+        showToast,
+        showSisView,
+        getActiveYear: () => '2026-2027',
+        SUB_KH_NAMES
+      });
+    }
+
+    // Initial load: restore SIS session (or auto-login via ?qr=TOKEN) + load metadata in parallel
     (async function initSisMobileApp() {
+      let pendingQrToken = '';
       try {
-        const savedSession = JSON.parse(localStorage.getItem(SIS_SESSION_KEY) || 'null');
-        if (savedSession && savedSession.username) {
-          sisState.user = savedSession;
-          // Keep mobile config teacherName synced with restored SIS session
-          try {
-            const mCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}');
-            if (savedSession.name) {
-              mCfg.teacherName = savedSession.name;
-              localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
+        const params = new URLSearchParams(window.location.search || '');
+        pendingQrToken = String(params.get('qr') || '').trim();
+        if (pendingQrToken && window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } catch (_) { }
+
+      if (pendingQrToken) {
+        showSisView('login');
+        showToast('🔄 កំពុងផ្ទៀងផ្ទាត់ QR Code ចូលប្រព័ន្ធ...', '#4f46e5');
+      } else {
+        try {
+          const savedSession = JSON.parse(localStorage.getItem(SIS_SESSION_KEY) || 'null');
+          if (savedSession && savedSession.username) {
+            sisState.user = savedSession;
+            // Keep mobile config teacherName synced with restored SIS session
+            try {
+              const mCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}');
+              if (savedSession.name) {
+                mCfg.teacherName = savedSession.name;
+                localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
+              }
+            } catch (_) { }
+            if (savedSession.mustChangePassword && !savedSession.loggedInViaQr) {
+              showSisView('login');
+              openSisChangePasswordModal({ forced: true });
+            } else {
+              renderSisHomeDashboard();
             }
-          } catch (_) { }
-          if (savedSession.mustChangePassword) {
-            showSisView('login');
-            openSisChangePasswordModal({ forced: true });
           } else {
-            renderSisHomeDashboard();
+            showSisView('login');
           }
-        } else {
+        } catch (_) {
           showSisView('login');
         }
-      } catch (_) {
-        showSisView('login');
       }
 
       await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
+
+      // Auto-login immediately when opened via Personal QR Code (?qr=...)
+      if (pendingQrToken) {
+        const accounts = Array.isArray(sisState.userAccounts) ? sisState.userAccounts : [];
+        const teachers = (sisState.teacherManagement && Array.isArray(sisState.teacherManagement.teachers))
+          ? sisState.teacherManagement.teachers
+          : [];
+        const matchedAcc = accounts.find(a => a && a.qrToken && String(a.qrToken).trim() === pendingQrToken);
+        if (!matchedAcc) {
+          showSisView('login');
+          showToast('⚠️ QR Code មិនត្រឹមត្រូវ ឬត្រូវបានប្តូរថ្មីហើយ! សូមទាក់ទង Admin', '#dc2626');
+        } else if (matchedAcc.isActive === false) {
+          showSisView('login');
+          showToast('🚫 គណនីនេះត្រូវបានបិទដំណើរការ!', '#dc2626');
+        } else {
+          const details = getTeacherRoleDetails(matchedAcc.teacherId, matchedAcc.assignedClasses || []);
+          const tObj = teachers.find(t => String(t.id) === String(matchedAcc.teacherId || matchedAcc.username));
+          const qrSession = {
+            id: matchedAcc.id,
+            username: matchedAcc.username,
+            teacherId: matchedAcc.teacherId || matchedAcc.username,
+            name: matchedAcc.displayName || (tObj && (tObj.khmerName || tObj.fullName || tObj.name)) || matchedAcc.username,
+            phone: matchedAcc.phone || (tObj && tObj.phone) || '',
+            role: matchedAcc.role === 'admin' ? 'admin' : (details.homeroomClasses.length ? 'homeroom_teacher' : 'subject_teacher'),
+            homeroomClasses: details.homeroomClasses,
+            teachingAssignments: details.teachingAssignments,
+            photo: (tObj && tObj.photo) || '',
+            mustChangePassword: false,
+            loggedInViaQr: true
+          };
+          sisState.user = qrSession;
+          try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(qrSession)); } catch (_) { }
+          try {
+            const mCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}');
+            mCfg.teacherName = qrSession.name || qrSession.username;
+            localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
+          } catch (_) { }
+          renderSisHomeDashboard();
+          showToast(`✅ ចូលប្រព័ន្ធដោយ QR Code ជោគជ័យ! សូមស្វាគមន៍ ${qrSession.name}`, '#16a34a');
+        }
+      }
+
       // Check if logged-in user's account is still using a default password after fresh cloud sync
-      if (sisState.user && sisState.user.username) {
+      if (sisState.user && sisState.user.username && !sisState.user.loggedInViaQr) {
         const uname = String(sisState.user.username || '').trim().toLowerCase();
         const freshAcc = (sisState.userAccounts || []).find(a => a && String(a.username || '').trim().toLowerCase() === uname);
         if (freshAcc && isSisAccountUsingDefaultPassword(freshAcc)) {
