@@ -17,6 +17,27 @@
   const ACCOUNTS_FALLBACK_KEY = 'sms_user_accounts_cache_v1';
   const DEFAULT_ADMIN_USERNAME = 'admin';
   const DEFAULT_ADMIN_PASS = 'admin123';
+  const DEFAULT_TEACHER_PASS = '123456';
+
+  function isWeakOrDefaultPassword(rawPassword, acc) {
+    const pw = String(rawPassword || '').trim();
+    const low = pw.toLowerCase();
+    if (['123456', '12345678', 'admin123', '000000', '111111', 'password'].includes(low)) {
+      return true;
+    }
+    if (acc) {
+      const uname = String(acc.username || '').trim().toLowerCase();
+      const tid = String(acc.teacherId || '').trim().toLowerCase();
+      const phoneDigits = String(acc.phone || '').replace(/\D/g, '');
+      const pwDigits = pw.replace(/\D/g, '');
+      if (uname && low === uname) return true;
+      if (tid && low === tid) return true;
+      if (phoneDigits && phoneDigits.length >= 7 && pwDigits && (pwDigits === phoneDigits || phoneDigits.endsWith(pwDigits))) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   const ROLE_DEFS = {
     admin: {
@@ -295,6 +316,39 @@
         localStorage.setItem(ACCOUNTS_FALLBACK_KEY, JSON.stringify(this.normalizeUserAccounts(this.userAccounts)));
       }
     } catch (_) { }
+  };
+
+  AppProto.isAccountUsingDefaultPassword = function (acc) {
+    if (!acc) return false;
+    if (acc.isDefaultPassword === true) return true;
+    const uname = String(acc.username || '').trim().toLowerCase();
+    if (!uname || !acc.passwordHash) return false;
+    if (acc.passwordHash === hashUserPassword(uname, DEFAULT_TEACHER_PASS)) return true;
+    if (uname === DEFAULT_ADMIN_USERNAME && acc.passwordHash === hashUserPassword(DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASS)) {
+      return true;
+    }
+    return false;
+  };
+
+  AppProto.syncUserAccountsToCloud = async function () {
+    if (typeof this.supabaseFetch !== 'function') return;
+    try {
+      const payload = this.normalizeUserAccounts(this.userAccounts);
+      const nowIso = new Date().toISOString();
+      const res = await this.supabaseFetch('/rest/v1/sms_app_state?on_conflict=key', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ key: 'user_accounts_meta', value: payload, updated_at: nowIso }])
+      });
+      if (!res || !res.ok) {
+        await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
+          method: 'PATCH',
+          body: JSON.stringify({ value: payload, updated_at: nowIso })
+        });
+      }
+    } catch (e) {
+      console.warn('syncUserAccountsToCloud warning:', e);
+    }
   };
 
   // ========================================================================
@@ -707,14 +761,35 @@
     const cpModal = document.getElementById('changePasswordModal');
     const btnCloseCp = document.getElementById('btnCloseChangePasswordModal');
     const btnCancelCp = document.getElementById('btnCancelChangePassword');
+    const btnForceCpLogout = document.getElementById('btnForceCpLogout');
     const cpForm = document.getElementById('changePasswordForm');
-    if (btnCloseCp && cpModal) btnCloseCp.addEventListener('click', () => cpModal.classList.remove('open'));
-    if (btnCancelCp && cpModal) btnCancelCp.addEventListener('click', () => cpModal.classList.remove('open'));
-    if (cpModal) {
-      cpModal.addEventListener('click', (e) => {
-        if (e.target === cpModal) cpModal.classList.remove('open');
+    const tryCloseCpModal = () => {
+      if (this._forcePasswordChange) return;
+      if (cpModal) cpModal.classList.remove('open');
+    };
+    if (btnCloseCp && cpModal) btnCloseCp.addEventListener('click', tryCloseCpModal);
+    if (btnCancelCp && cpModal) btnCancelCp.addEventListener('click', tryCloseCpModal);
+    if (btnForceCpLogout) {
+      btnForceCpLogout.addEventListener('click', () => {
+        this._forcePasswordChange = false;
+        if (cpModal) {
+          cpModal.classList.remove('open');
+          cpModal.classList.remove('force-change-mode');
+        }
+        this.logoutCurrentUser();
       });
     }
+    if (cpModal) {
+      cpModal.addEventListener('click', (e) => {
+        if (e.target === cpModal) tryCloseCpModal();
+      });
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this._forcePasswordChange && cpModal && cpModal.classList.contains('open')) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
     if (cpForm) {
       cpForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -793,7 +868,7 @@
             phone: String(tObj.phone || '').trim(),
             assignedClasses: hrClasses,
             isActive: true,
-            isDefaultPassword: passClean === '123456',
+            isDefaultPassword: true,
             createdAt: nowIso,
             updatedAt: nowIso
           };
@@ -835,6 +910,11 @@
 
     if (passEl) passEl.value = '';
     this.syncAuthGateAndPermissions({ justLoggedIn: true });
+
+    if (this.isAccountUsingDefaultPassword(acc)) {
+      this.showToast('សូមប្ដូរពាក្យសម្ងាត់លំនាំដើមជាមុនសិន ដើម្បីសុវត្ថិភាពគណនី!', 'warning');
+      return;
+    }
 
     const roleMeta = ROLE_DEFS[acc.role] || ROLE_DEFS.subject_teacher;
     const hrClasses = this.getHomeroomOnlyClassesForAccount(acc);
@@ -887,10 +967,25 @@
   AppProto.syncAuthGateAndPermissions = function ({ initialLoad = false, justLoggedIn = false } = {}) {
     const user = this.getCurrentUserAccount();
     if (!user) {
+      this._forcePasswordChange = false;
+      const cpModal = document.getElementById('changePasswordModal');
+      if (cpModal) {
+        cpModal.classList.remove('open');
+        cpModal.classList.remove('force-change-mode');
+      }
       this.showLoginOverlay();
       return;
     }
 
+    if (this.isAccountUsingDefaultPassword(user)) {
+      this.hideLoginOverlay();
+      document.body.classList.add('sms-auth-locked');
+      this.updateHeaderUserPillUI(user);
+      this.openChangePasswordModal({ forced: true });
+      return;
+    }
+
+    this._forcePasswordChange = false;
     this.hideLoginOverlay();
     this.updateHeaderUserPillUI(user);
     this.applySidebarPermissions(user);
@@ -1428,7 +1523,7 @@
       target.updatedAt = now;
       if (rawPass.length >= 4) {
         target.passwordHash = hashUserPassword(target.username, rawPass);
-        target.isDefaultPassword = false;
+        target.isDefaultPassword = (rawPass === DEFAULT_TEACHER_PASS) || (target.username === DEFAULT_ADMIN_USERNAME && rawPass === DEFAULT_ADMIN_PASS);
       }
       this.showToast(`បានធ្វើបច្ចុប្បន្នភាពគណនី «${target.displayName}» ជោគជ័យ!`, 'success');
     } else {
@@ -1445,7 +1540,7 @@
         teacherId: role === 'homeroom_teacher' ? teacherId : '',
         assignedClasses: finalClasses,
         isActive,
-        isDefaultPassword: false,
+        isDefaultPassword: (rawPass === DEFAULT_TEACHER_PASS) || (username === DEFAULT_ADMIN_USERNAME && rawPass === DEFAULT_ADMIN_PASS),
         createdAt: now,
         updatedAt: now
       });
@@ -1552,18 +1647,38 @@
     });
   };
 
-  AppProto.openChangePasswordModal = function () {
+  AppProto.openChangePasswordModal = function ({ forced = false } = {}) {
     const cur = this.getCurrentUserAccount();
     if (!cur) return;
     const modal = document.getElementById('changePasswordModal');
     if (!modal) return;
+    this._forcePasswordChange = Boolean(forced);
     const curEl = document.getElementById('cpCurrentPassword');
     const newEl = document.getElementById('cpNewPassword');
     const confEl = document.getElementById('cpConfirmPassword');
+    const noticeEl = document.getElementById('cpForceNotice');
+    const errEl = document.getElementById('cpInlineError');
+    const btnClose = document.getElementById('btnCloseChangePasswordModal');
+    const btnCancel = document.getElementById('btnCancelChangePassword');
+    const btnLogout = document.getElementById('btnForceCpLogout');
+    const titleEl = document.getElementById('cpModalTitle');
+
     if (curEl) curEl.value = '';
     if (newEl) newEl.value = '';
     if (confEl) confEl.value = '';
+    if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+    if (noticeEl) noticeEl.style.display = forced ? 'flex' : 'none';
+    if (btnClose) btnClose.style.display = forced ? 'none' : '';
+    if (btnCancel) btnCancel.style.display = forced ? 'none' : '';
+    if (btnLogout) btnLogout.style.display = forced ? 'inline-flex' : 'none';
+    if (titleEl) {
+      titleEl.innerHTML = forced
+        ? '<i class="ri-shield-keyhole-line" style="color:#d97706;"></i> តម្រូវឲ្យប្ដូរពាក្យសម្ងាត់ថ្មី'
+        : '<i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន';
+    }
+    modal.classList.toggle('force-change-mode', Boolean(forced));
     modal.classList.add('open');
+    if (curEl) setTimeout(() => curEl.focus(), 60);
   };
 
   AppProto.handleChangeOwnPassword = function () {
@@ -1572,19 +1687,38 @@
     const curPw = String((document.getElementById('cpCurrentPassword') || {}).value || '');
     const newPw = String((document.getElementById('cpNewPassword') || {}).value || '');
     const confPw = String((document.getElementById('cpConfirmPassword') || {}).value || '');
+    const errEl = document.getElementById('cpInlineError');
+
+    const showCpErr = (msg) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.style.display = 'block';
+      }
+      this.showToast(msg, 'error');
+    };
 
     if (hashUserPassword(cur.username, curPw) !== cur.passwordHash) {
-      this.showToast('ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ!', 'error');
+      showCpErr('ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ!');
       return;
     }
-    if (newPw.length < 4) {
-      this.showToast('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៤ តួអក្សរ!', 'error');
+    if (newPw.length < 6) {
+      showCpErr('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៦ តួអក្សរ!');
+      return;
+    }
+    if (newPw === curPw) {
+      showCpErr('ពាក្យសម្ងាត់ថ្មីត្រូវតែខុសពីពាក្យសម្ងាត់បច្ចុប្បន្ន!');
+      return;
+    }
+    if (isWeakOrDefaultPassword(newPw, cur)) {
+      showCpErr('ហាមប្រើពាក្យសម្ងាត់លំនាំដើម (123456, admin123) ឬឈ្មោះគណនី/លេខទូរស័ព្ទ! សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។');
       return;
     }
     if (newPw !== confPw) {
-      this.showToast('ការបញ្ជាក់ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ!', 'error');
+      showCpErr('ការបញ្ជាក់ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ!');
       return;
     }
+
+    if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
 
     const accounts = this.normalizeUserAccounts(this.userAccounts);
     const target = accounts.find(u => u.id === cur.id);
@@ -1597,10 +1731,19 @@
     this._currentUser = target;
     this.cacheUserAccountsLocally();
     this.saveState(true);
+    this.syncUserAccountsToCloud();
 
+    const wasForced = Boolean(this._forcePasswordChange);
+    this._forcePasswordChange = false;
     const modal = document.getElementById('changePasswordModal');
-    if (modal) modal.classList.remove('open');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.classList.remove('force-change-mode');
+    }
     this.showToast('បានប្តូរពាក្យសម្ងាត់ថ្មីជោគជ័យ!', 'success');
+    if (wasForced) {
+      this.syncAuthGateAndPermissions({ justLoggedIn: true });
+    }
   };
 
 })(ScoreManagementApp.prototype);

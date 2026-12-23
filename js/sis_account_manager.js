@@ -890,7 +890,7 @@
           acc.isActive = isActive;
           if (pass) {
             acc.passwordHash = hashPass(username, pass);
-            acc.isDefaultPassword = (pass === '123456');
+            acc.isDefaultPassword = (pass === '123456') || (username.toLowerCase() === 'admin' && pass === 'admin123');
           }
           acc.updatedAt = now;
         }
@@ -905,7 +905,7 @@
           teacherId: teacherId || username,
           assignedClasses: classes,
           isActive,
-          isDefaultPassword: !pass || pass === '123456',
+          isDefaultPassword: !pass || pass === '123456' || (username.toLowerCase() === 'admin' && pass === 'admin123'),
           createdAt: now,
           updatedAt: now
         });

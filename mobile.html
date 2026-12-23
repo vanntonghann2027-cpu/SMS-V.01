@@ -1960,6 +1960,9 @@
             </div>
           </div>
           <div class="sis-header-btns">
+            <button type="button" class="sis-bell-btn" id="btnSisChangePassword" title="ប្តូរពាក្យសម្ងាត់">
+              <i class="ri-key-2-line"></i>
+            </button>
             <button type="button" class="sis-bell-btn" id="btnSisNoticeBell" title="ជូនដំណឹង">
               <i class="ri-notification-3-line"></i>
             </button>
@@ -2240,6 +2243,57 @@
       <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem;">
         <button type="button" class="btn-primary" id="btnSaveSettings" style="padding:0.55rem 1.1rem;">
           <i class="ri-save-line"></i> រក្សាទុក និងភ្ជាប់
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Password Modal (Mandatory for Default Passwords & Voluntary from Header) -->
+  <div class="modal-backdrop" id="sisChangePassModal" style="z-index:9999;">
+    <div class="modal-card" style="max-width:420px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+        <h3 id="sisCpModalTitle" style="margin:0; font-size:1.02rem; color:#1e1b4b; display:flex; align-items:center; gap:0.4rem;">
+          <i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន
+        </h3>
+        <button type="button" id="btnCloseSisCpModal"
+          style="background:none; border:none; font-size:1.35rem; cursor:pointer;">&times;</button>
+      </div>
+
+      <div id="sisCpForceNotice"
+        style="display:none; background:#fffbeb; border:1px solid #fcd34d; color:#92400e; border-radius:10px; padding:0.65rem 0.75rem; font-size:0.8rem; line-height:1.45; margin-bottom:0.75rem;">
+        <strong><i class="ri-shield-keyhole-line"></i> តម្រូវឲ្យប្ដូរពាក្យសម្ងាត់ជាបន្ទាន់!</strong><br>
+        គណនីរបស់អ្នកកំពុងប្រើពាក្យសម្ងាត់លំនាំដើម (Default Password)។ ដើម្បីការពារសុវត្ថិភាព និងជៀសវាងមានអ្នកផ្សេងចូលប្រើ សូមបង្កើតពាក្យសម្ងាត់ថ្មីជាមុនសិន។
+      </div>
+
+      <div id="sisCpErrorBox"
+        style="display:none; background:#fef2f2; border:1px solid #fecaca; color:#b91c1c; border-radius:8px; padding:0.55rem 0.7rem; font-size:0.78rem; font-weight:600; margin-bottom:0.7rem;">
+      </div>
+
+      <div class="form-group">
+        <label for="sisCpCurrentPass">ពាក្យសម្ងាត់បច្ចុប្បន្ន</label>
+        <input type="password" id="sisCpCurrentPass" class="form-control" placeholder="បញ្ចូលពាក្យសម្ងាត់បច្ចុប្បន្ន..."
+          autocomplete="current-password" />
+      </div>
+
+      <div class="form-group">
+        <label for="sisCpNewPass">ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៦ តួអក្សរ និងហាមប្រើលំនាំដើម)</label>
+        <input type="password" id="sisCpNewPass" class="form-control" placeholder="បញ្ចូលពាក្យសម្ងាត់ថ្មី..."
+          autocomplete="new-password" minlength="6" />
+      </div>
+
+      <div class="form-group">
+        <label for="sisCpConfirmPass">បញ្ជាក់ពាក្យសម្ងាត់ថ្មីម្តងទៀត</label>
+        <input type="password" id="sisCpConfirmPass" class="form-control" placeholder="វាយពាក្យសម្ងាត់ថ្មីម្តងទៀត..."
+          autocomplete="new-password" minlength="6" />
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-top:1rem;">
+        <button type="button" id="btnSisCpForceLogout"
+          style="display:none; background:#fff; color:#dc2626; border:1px solid #fecaca; border-radius:8px; padding:0.5rem 0.85rem; font-weight:600; font-size:0.82rem; cursor:pointer;">
+          <i class="ri-logout-box-r-line"></i> ចាកចេញ
+        </button>
+        <button type="button" class="btn-primary" id="btnSaveSisCp" style="padding:0.55rem 1.1rem; margin-left:auto;">
+          <i class="ri-check-line"></i> រក្សាទុកពាក្យសម្ងាត់ថ្មី
         </button>
       </div>
     </div>
@@ -4637,22 +4691,9 @@
           return Boolean(p && (p === normDigits || (p.length >= 8 && normDigits.length >= 8 && p.slice(-8) === normDigits.slice(-8))));
         };
 
-        // 1. Check Admin default fallback
-        if (normUser === 'admin' && rawPass === 'admin123') {
-          matchedSession = {
-            id: 'usr_admin_default',
-            username: 'admin',
-            teacherId: 'ADMIN',
-            name: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)',
-            role: 'admin',
-            homeroomClasses: [],
-            teachingAssignments: [],
-            photo: ''
-          };
-        }
-
-        // 2. Check user_accounts_meta (match by username, teacherId, OR phone number!)
-        if (!matchedSession && Array.isArray(sisState.userAccounts)) {
+        // 1. Check user_accounts_meta FIRST (match by username, teacherId, OR phone number!)
+        let matchedAccount = null;
+        if (Array.isArray(sisState.userAccounts)) {
           const acc = sisState.userAccounts.find(a => {
             if (!a || a.isActive === false) return false;
             if (String(a.username || '').trim().toLowerCase() === normUser) return true;
@@ -4664,7 +4705,8 @@
           });
           if (acc) {
             const expectedHash = sisHashPass(acc.username, rawPass);
-            if (acc.passwordHash === expectedHash || (acc.username === 'admin' && rawPass === 'admin123')) {
+            if (acc.passwordHash === expectedHash) {
+              matchedAccount = acc;
               const details = getTeacherRoleDetails(acc.teacherId, acc.assignedClasses || []);
               const tObj = teachers.find(t => String(t.id) === String(acc.teacherId || acc.username));
               matchedSession = {
@@ -4672,17 +4714,60 @@
                 username: acc.username,
                 teacherId: acc.teacherId || acc.username,
                 name: acc.displayName || (tObj && tObj.khmerName) || acc.username,
+                phone: acc.phone || (tObj && tObj.phone) || '',
                 role: acc.role === 'admin' ? 'admin' : (details.homeroomClasses.length ? 'homeroom_teacher' : 'subject_teacher'),
                 homeroomClasses: details.homeroomClasses,
                 teachingAssignments: details.teachingAssignments,
-                photo: (tObj && tObj.photo) || ''
+                photo: (tObj && tObj.photo) || '',
+                mustChangePassword: isSisAccountUsingDefaultPassword(acc)
               };
             }
           }
         }
 
-        // 3. Check all 74 teachers in teacher_management_meta by Teacher ID OR Phone number
-        if (!matchedSession) {
+        // 2. Check Admin default fallback ONLY if no admin account exists in user_accounts_meta
+        const hasAdminInAccounts = Array.isArray(sisState.userAccounts) && sisState.userAccounts.some(a => a && String(a.username || '').trim().toLowerCase() === 'admin');
+        if (!matchedSession && !hasAdminInAccounts && normUser === 'admin' && rawPass === 'admin123') {
+          const nowIso = new Date().toISOString();
+          const defaultAdminAcc = {
+            id: 'usr_admin_default',
+            username: 'admin',
+            passwordHash: sisHashPass('admin', 'admin123'),
+            displayName: 'អ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin)',
+            role: 'admin',
+            teacherId: '',
+            assignedClasses: [],
+            isActive: true,
+            isDefaultPassword: true,
+            createdAt: nowIso,
+            updatedAt: nowIso
+          };
+          sisState.userAccounts = [...(sisState.userAccounts || []), defaultAdminAcc];
+          matchedAccount = defaultAdminAcc;
+          matchedSession = {
+            id: defaultAdminAcc.id,
+            username: 'admin',
+            teacherId: 'ADMIN',
+            name: defaultAdminAcc.displayName,
+            phone: '',
+            role: 'admin',
+            homeroomClasses: [],
+            teachingAssignments: [],
+            photo: '',
+            mustChangePassword: true
+          };
+        }
+
+        // 3. Check all teachers in teacher_management_meta by Teacher ID OR Phone number (only if no userAccount matched)
+        const hasExistingAccountForUser = Array.isArray(sisState.userAccounts) && sisState.userAccounts.some(a => {
+          if (!a) return false;
+          if (String(a.username || '').trim().toLowerCase() === normUser) return true;
+          if (String(a.teacherId || '').trim().toLowerCase() === normUser) return true;
+          if (matchesPhone(a.phone)) return true;
+          const linkedT = teachers.find(t => String(t.id) === String(a.teacherId || a.username));
+          return Boolean(linkedT && matchesPhone(linkedT.phone));
+        });
+        if (!matchedSession && !hasExistingAccountForUser) {
           const tObj = teachers.find(t =>
             String(t.id || '').trim().toLowerCase() === normUser || matchesPhone(t.phone)
           );
@@ -4691,16 +4776,37 @@
             const passClean = String(rawPass || '').trim();
             const validPass = (passClean === '123456') || (cleanPhone && (passClean === cleanPhone || cleanPhone.endsWith(passClean)));
             if (validPass) {
-              const details = getTeacherRoleDetails(tObj.id, []);
-              matchedSession = {
-                id: `teacher_${tObj.id}`,
-                username: String(tObj.id),
-                teacherId: String(tObj.id),
-                name: tObj.khmerName || tObj.fullName || tObj.name || String(tObj.id),
+              const tid = String(tObj.id).trim();
+              const details = getTeacherRoleDetails(tid, []);
+              const nowIso = new Date().toISOString();
+              const newTeacherAcc = {
+                id: `usr_${tid}`,
+                username: tid.toLowerCase(),
+                passwordHash: sisHashPass(tid.toLowerCase(), passClean),
+                displayName: tObj.khmerName || tObj.fullName || tObj.name || tid,
                 role: details.homeroomClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher',
+                roleGroupNames: details.homeroomClasses.length > 0 ? ['Homeroom Teacher', 'Teacher'] : ['Teacher'],
+                teacherId: tid,
+                phone: String(tObj.phone || '').trim(),
+                assignedClasses: details.homeroomClasses,
+                isActive: true,
+                isDefaultPassword: true,
+                createdAt: nowIso,
+                updatedAt: nowIso
+              };
+              sisState.userAccounts = [...(sisState.userAccounts || []), newTeacherAcc];
+              matchedAccount = newTeacherAcc;
+              matchedSession = {
+                id: newTeacherAcc.id,
+                username: newTeacherAcc.username,
+                teacherId: tid,
+                name: newTeacherAcc.displayName,
+                phone: newTeacherAcc.phone,
+                role: newTeacherAcc.role,
                 homeroomClasses: details.homeroomClasses,
                 teachingAssignments: details.teachingAssignments,
-                photo: tObj.photo || ''
+                photo: tObj.photo || '',
+                mustChangePassword: true
               };
             }
           }
@@ -4720,6 +4826,13 @@
           localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
         } catch (_) { }
 
+        if (matchedSession.mustChangePassword) {
+          showSisView('login');
+          openSisChangePasswordModal({ forced: true });
+          showToast('⚠️ សូមប្ដូរពាក្យសម្ងាត់លំនាំដើមជាមុនសិន!', '#d97706');
+          return;
+        }
+
         showToast(`👋 សូមស្វាគមន៍ ${matchedSession.name}!`, '#16a34a');
         renderSisHomeDashboard();
       } finally {
@@ -4728,10 +4841,216 @@
       }
     }
 
+    function isSisAccountUsingDefaultPassword(acc) {
+      if (!acc) return false;
+      if (acc.isDefaultPassword === true) return true;
+      const uname = String(acc.username || '').trim().toLowerCase();
+      if (!uname || !acc.passwordHash) return false;
+      if (acc.passwordHash === sisHashPass(uname, '123456')) return true;
+      if (uname === 'admin' && acc.passwordHash === sisHashPass('admin', 'admin123')) return true;
+      return false;
+    }
+
+    function isSisWeakOrDefaultPassword(rawPass, userObj) {
+      const pw = String(rawPass || '').trim();
+      const low = pw.toLowerCase();
+      if (['123456', '12345678', 'admin123', '000000', '111111', 'password'].includes(low)) return true;
+      if (userObj) {
+        const uname = String(userObj.username || '').trim().toLowerCase();
+        const tid = String(userObj.teacherId || '').trim().toLowerCase();
+        const phoneDigits = String(userObj.phone || '').replace(/\D/g, '');
+        const pwDigits = pw.replace(/\D/g, '');
+        if (uname && low === uname) return true;
+        if (tid && low === tid) return true;
+        if (phoneDigits && phoneDigits.length >= 7 && pwDigits && (pwDigits === phoneDigits || phoneDigits.endsWith(pwDigits))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    let sisForcePasswordChange = false;
+
+    function openSisChangePasswordModal({ forced = false } = {}) {
+      if (!sisState.user) return;
+      sisForcePasswordChange = Boolean(forced);
+      const modal = document.getElementById('sisChangePassModal');
+      const notice = document.getElementById('sisCpForceNotice');
+      const errBox = document.getElementById('sisCpErrorBox');
+      const closeBtn = document.getElementById('btnCloseSisCpModal');
+      const logoutBtn = document.getElementById('btnSisCpForceLogout');
+      const titleEl = document.getElementById('sisCpModalTitle');
+      if (!modal) return;
+
+      document.getElementById('sisCpCurrentPass').value = '';
+      document.getElementById('sisCpNewPass').value = '';
+      document.getElementById('sisCpConfirmPass').value = '';
+      if (errBox) { errBox.textContent = ''; errBox.style.display = 'none'; }
+      if (notice) notice.style.display = forced ? 'block' : 'none';
+      if (closeBtn) closeBtn.style.display = forced ? 'none' : 'inline-block';
+      if (logoutBtn) logoutBtn.style.display = forced ? 'inline-flex' : 'none';
+      if (titleEl) {
+        titleEl.innerHTML = forced
+          ? '<i class="ri-shield-keyhole-line" style="color:#d97706;"></i> តម្រូវឲ្យប្ដូរពាក្យសម្ងាត់ថ្មី'
+          : '<i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន';
+      }
+      modal.classList.add('open');
+    }
+
+    function closeSisChangePasswordModal(forceClose = false) {
+      if (sisForcePasswordChange && !forceClose) return;
+      sisForcePasswordChange = false;
+      const modal = document.getElementById('sisChangePassModal');
+      if (modal) modal.classList.remove('open');
+    }
+
+    async function syncSisUserAccountsToCloud(updatedAcc) {
+      const cfg = getConfig();
+      // Always update local cache first
+      try {
+        const cached = JSON.parse(localStorage.getItem(SIS_AUTH_CACHE_KEY) || '{}');
+        cached.userAccounts = sisState.userAccounts;
+        localStorage.setItem(SIS_AUTH_CACHE_KEY, JSON.stringify(cached));
+      } catch (_) { }
+
+      if (!cfg.url || !cfg.key) return false;
+      try {
+        // Fetch latest remote user_accounts_meta to merge safely without overwriting other accounts
+        let merged = Array.isArray(sisState.userAccounts) ? [...sisState.userAccounts] : [];
+        const getRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value`, {}, 10000);
+        if (getRes && getRes.ok) {
+          const rows = await getRes.json();
+          if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].value)) {
+            const byUser = new Map();
+            rows[0].value.forEach(a => {
+              if (a && a.username) byUser.set(String(a.username).trim().toLowerCase(), a);
+            });
+            byUser.set(String(updatedAcc.username).trim().toLowerCase(), updatedAcc);
+            merged = Array.from(byUser.values());
+            sisState.userAccounts = merged;
+            try {
+              const cached = JSON.parse(localStorage.getItem(SIS_AUTH_CACHE_KEY) || '{}');
+              cached.userAccounts = merged;
+              localStorage.setItem(SIS_AUTH_CACHE_KEY, JSON.stringify(cached));
+            } catch (_) { }
+          }
+        }
+        const nowIso = new Date().toISOString();
+        const res = await supabaseFetch(cfg, `/rest/v1/sms_app_state?on_conflict=key`, {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([{ key: 'user_accounts_meta', value: merged, updated_at: nowIso }])
+        }, 12000);
+        return Boolean(res && res.ok);
+      } catch (e) {
+        console.warn('syncSisUserAccountsToCloud warning:', e);
+        return false;
+      }
+    }
+
+    async function handleSisChangePasswordSubmit() {
+      const u = sisState.user;
+      if (!u) return;
+      const curPw = String(document.getElementById('sisCpCurrentPass').value || '');
+      const newPw = String(document.getElementById('sisCpNewPass').value || '');
+      const confPw = String(document.getElementById('sisCpConfirmPass').value || '');
+      const errBox = document.getElementById('sisCpErrorBox');
+      const saveBtn = document.getElementById('btnSaveSisCp');
+
+      const showCpErr = (msg) => {
+        if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; }
+        showToast(msg, '#dc2626');
+      };
+
+      const uname = String(u.username || '').trim().toLowerCase();
+      let acc = (sisState.userAccounts || []).find(a => a && String(a.username || '').trim().toLowerCase() === uname);
+      if (!acc) {
+        const nowIso = new Date().toISOString();
+        acc = {
+          id: u.id || `usr_${uname}`,
+          username: uname,
+          passwordHash: sisHashPass(uname, curPw),
+          displayName: u.name || uname,
+          role: u.role || 'subject_teacher',
+          teacherId: u.teacherId || uname,
+          phone: u.phone || '',
+          assignedClasses: u.homeroomClasses || [],
+          isActive: true,
+          isDefaultPassword: true,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        sisState.userAccounts = [...(sisState.userAccounts || []), acc];
+      }
+
+      if (sisHashPass(acc.username, curPw) !== acc.passwordHash) {
+        showCpErr('ពាក្យសម្ងាត់បច្ចុប្បន្នមិនត្រឹមត្រូវទេ!');
+        return;
+      }
+      if (newPw.length < 6) {
+        showCpErr('ពាក្យសម្ងាត់ថ្មីត្រូវមានយ៉ាងតិច ៦ តួអក្សរ!');
+        return;
+      }
+      if (newPw === curPw) {
+        showCpErr('ពាក្យសម្ងាត់ថ្មីត្រូវតែខុសពីពាក្យសម្ងាត់បច្ចុប្បន្ន!');
+        return;
+      }
+      if (isSisWeakOrDefaultPassword(newPw, u)) {
+        showCpErr('ហាមប្រើពាក្យសម្ងាត់លំនាំដើម (123456, admin123) ឬអត្តលេខ/លេខទូរស័ព្ទ! សូមជ្រើសរើសពាក្យសម្ងាត់ផ្សេង។');
+        return;
+      }
+      if (newPw !== confPw) {
+        showCpErr('ការបញ្ជាក់ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ!');
+        return;
+      }
+
+      if (errBox) { errBox.textContent = ''; errBox.style.display = 'none'; }
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="ri-loader-4-line spin-icon"></i> កំពុងរក្សាទុក...';
+      }
+
+      try {
+        acc.passwordHash = sisHashPass(acc.username, newPw);
+        acc.isDefaultPassword = false;
+        acc.updatedAt = new Date().toISOString();
+        u.mustChangePassword = false;
+        try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(u)); } catch (_) { }
+
+        await syncSisUserAccountsToCloud(acc);
+
+        const wasForced = sisForcePasswordChange;
+        closeSisChangePasswordModal(true);
+        showToast('✅ បានប្ដូរពាក្យសម្ងាត់ថ្មីជោគជ័យ!', '#16a34a');
+        if (wasForced) {
+          renderSisHomeDashboard();
+        }
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = '<i class="ri-check-line"></i> រក្សាទុកពាក្យសម្ងាត់ថ្មី';
+        }
+      }
+    }
+
     // Wire SIS Navigation & Auth Events
     document.getElementById('btnSisLogin').addEventListener('click', handleSisLoginSubmit);
     document.getElementById('sisLoginPass').addEventListener('keydown', e => {
       if (e.key === 'Enter') handleSisLoginSubmit();
+    });
+    document.getElementById('btnSisChangePassword').addEventListener('click', () => openSisChangePasswordModal({ forced: false }));
+    document.getElementById('btnCloseSisCpModal').addEventListener('click', () => closeSisChangePasswordModal(false));
+    document.getElementById('sisChangePassModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeSisChangePasswordModal(false);
+    });
+    document.getElementById('btnSaveSisCp').addEventListener('click', handleSisChangePasswordSubmit);
+    document.getElementById('btnSisCpForceLogout').addEventListener('click', () => {
+      closeSisChangePasswordModal(true);
+      sisState.user = null;
+      try { localStorage.removeItem(SIS_SESSION_KEY); } catch (_) { }
+      document.getElementById('sisLoginPass').value = '';
+      showSisView('login');
+      showToast('បានចាកចេញពីប្រព័ន្ធ!', '#334155');
     });
     document.getElementById('btnBackToSisHome').addEventListener('click', () => renderSisHomeDashboard());
     document.getElementById('btnSwitchToTeachingScores').addEventListener('click', () => openSisScoreClassPicker());
@@ -4776,7 +5095,12 @@
         const savedSession = JSON.parse(localStorage.getItem(SIS_SESSION_KEY) || 'null');
         if (savedSession && savedSession.username) {
           sisState.user = savedSession;
-          renderSisHomeDashboard();
+          if (savedSession.mustChangePassword) {
+            showSisView('login');
+            openSisChangePasswordModal({ forced: true });
+          } else {
+            renderSisHomeDashboard();
+          }
         } else {
           showSisView('login');
         }
@@ -4785,6 +5109,17 @@
       }
 
       await Promise.all([loadExamMetaAndScores(), loadSisAuthAndTeachers()]);
+      // Check if logged-in user's account is still using a default password after fresh cloud sync
+      if (sisState.user && sisState.user.username) {
+        const uname = String(sisState.user.username || '').trim().toLowerCase();
+        const freshAcc = (sisState.userAccounts || []).find(a => a && String(a.username || '').trim().toLowerCase() === uname);
+        if (freshAcc && isSisAccountUsingDefaultPassword(freshAcc)) {
+          sisState.user.mustChangePassword = true;
+          try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
+          showSisView('login');
+          openSisChangePasswordModal({ forced: true });
+        }
+      }
       // Refresh logged-in teacher's homeroom & teaching assignments as soon as fresh Cloud data arrives
       if (sisState.user && sisState.user.teacherId && sisState.user.role !== 'admin') {
         const freshDetails = getTeacherRoleDetails(sisState.user.teacherId, sisState.user.homeroomClasses);
@@ -4792,7 +5127,7 @@
         sisState.user.teachingAssignments = freshDetails.teachingAssignments;
         sisState.user.role = freshDetails.homeroomClasses.length > 0 ? 'homeroom_teacher' : 'subject_teacher';
         try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
-        if (document.getElementById('sisHomeView').style.display === 'block') {
+        if (!sisState.user.mustChangePassword && document.getElementById('sisHomeView').style.display === 'block') {
           renderSisHomeDashboard();
         }
       }

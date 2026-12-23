@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sms-mobile-v22';
+const CACHE_NAME = 'sms-mobile-v23';
 const ASSETS_TO_CACHE = [
   './mobile.html',
   './manifest.json',

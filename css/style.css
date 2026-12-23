@@ -7190,6 +7190,25 @@ body.sms-auth-locked .app-layout {
   pointer-events: none;
 }
 
+#changePasswordModal.force-change-mode {
+  z-index: 99995;
+  background: linear-gradient(135deg, rgba(11, 51, 117, 0.96), rgba(15, 23, 42, 0.96));
+  backdrop-filter: blur(6px);
+}
+
+.cp-force-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+
 .sms-login-overlay {
   position: fixed;
   inset: 0;

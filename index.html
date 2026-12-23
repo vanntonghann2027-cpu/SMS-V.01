@@ -7023,9 +7023,9 @@
 
   <!-- Change Own Password Modal -->
   <div class="modal-backdrop" id="changePasswordModal">
-    <div class="modal-dialog" style="max-width: 430px;">
+    <div class="modal-dialog" style="max-width: 450px;">
       <div class="modal-header">
-        <h3 style="margin:0; display:flex; align-items:center; gap:0.45rem;">
+        <h3 id="cpModalTitle" style="margin:0; display:flex; align-items:center; gap:0.45rem;">
           <i class="ri-key-2-line" style="color:#4f46e5;"></i> ប្តូរពាក្យសម្ងាត់ផ្ទាល់ខ្លួន
         </h3>
         <button type="button" class="btn-close" id="btnCloseChangePasswordModal" title="បិទ">
@@ -7033,22 +7033,35 @@
         </button>
       </div>
       <form id="changePasswordForm" class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+        <div id="cpForceNotice" class="cp-force-notice" style="display:none;">
+          <i class="ri-shield-keyhole-line" style="font-size:1.25rem; flex-shrink:0; margin-top:2px;"></i>
+          <div>
+            <strong>តម្រូវឲ្យប្ដូរពាក្យសម្ងាត់ជាបន្ទាន់!</strong><br>
+            គណនីរបស់អ្នកកំពុងប្រើពាក្យសម្ងាត់លំនាំដើម (Default Password)។ ដើម្បីការពារសុវត្ថិភាព និងជៀសវាងមានអ្នកផ្សេងចូលប្រើ សូមបង្កើតពាក្យសម្ងាត់ថ្មីជាមុនសិន។
+          </div>
+        </div>
+        <div id="cpInlineError" style="display:none; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; font-size:0.82rem; font-weight:600;"></div>
         <div class="ua-field">
           <label for="cpCurrentPassword">ពាក្យសម្ងាត់បច្ចុប្បន្ន</label>
           <input type="password" id="cpCurrentPassword" class="form-input" required autocomplete="current-password">
         </div>
         <div class="ua-field">
-          <label for="cpNewPassword">ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៤ តួអក្សរ)</label>
-          <input type="password" id="cpNewPassword" class="form-input" required autocomplete="new-password">
+          <label for="cpNewPassword">ពាក្យសម្ងាត់ថ្មី (យ៉ាងតិច ៦ តួអក្សរ និងហាមប្រើពាក្យសម្ងាត់លំនាំដើម)</label>
+          <input type="password" id="cpNewPassword" class="form-input" required autocomplete="new-password" minlength="6">
         </div>
         <div class="ua-field">
           <label for="cpConfirmPassword">បញ្ជាក់ពាក្យសម្ងាត់ថ្មីម្តងទៀត</label>
-          <input type="password" id="cpConfirmPassword" class="form-input" required autocomplete="new-password">
+          <input type="password" id="cpConfirmPassword" class="form-input" required autocomplete="new-password" minlength="6">
         </div>
-        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-          <button type="button" id="btnCancelChangePassword" class="btn btn-outline btn-sm">បោះបង់</button>
-          <button type="submit" class="btn btn-primary btn-sm"><i class="ri-check-line"></i>
-            រក្សាទុកពាក្យសម្ងាត់ថ្មី</button>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:4px;">
+          <button type="button" id="btnForceCpLogout" class="btn btn-outline btn-sm" style="display:none; color:#dc2626; border-color:#fecaca;">
+            <i class="ri-logout-box-r-line"></i> ចាកចេញ
+          </button>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-left:auto;">
+            <button type="button" id="btnCancelChangePassword" class="btn btn-outline btn-sm">បោះបង់</button>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="ri-check-line"></i>
+              រក្សាទុកពាក្យសម្ងាត់ថ្មី</button>
+          </div>
         </div>
       </form>
     </div>
