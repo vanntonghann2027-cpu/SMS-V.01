@@ -16,3 +16,8 @@ package-lock.json
 *.pyc
 *.bak
 .DS_Store
+*.db-wal
+*.db-shm
+*.json
+!package.json
+

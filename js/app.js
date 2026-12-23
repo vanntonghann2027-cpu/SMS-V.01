@@ -6841,6 +6841,9 @@ class ScoreManagementApp {
     this.examStartRoomInput = document.getElementById('examStartRoomInput');
     this.examStudentsPerRoomInput = document.getElementById('examStudentsPerRoomInput');
     this.examLateStudentsInput = document.getElementById('examLateStudentsInput');
+    this.examArrangementSearchInput = document.getElementById('examArrangementSearchInput');
+    this.btnClearExamSearch = document.getElementById('btnClearExamSearch');
+    this.examArrangementSearchCount = document.getElementById('examArrangementSearchCount');
     this.examGuestModeSelect = document.getElementById('examGuestModeSelect');
     this.btnQuickAddGuestToExam = document.getElementById('btnQuickAddGuestToExam');
     this.btnAssignExamRooms = document.getElementById('btnAssignExamRooms');
@@ -8255,6 +8258,24 @@ class ScoreManagementApp {
         this.renderExamArrangementTable(true);
       });
     }
+    if (this.examArrangementSearchInput) {
+      this.examArrangementSearchInput.addEventListener('input', () => {
+        if (this.btnClearExamSearch) {
+          this.btnClearExamSearch.style.display = this.examArrangementSearchInput.value.trim() ? 'inline-flex' : 'none';
+        }
+        this.renderExamArrangementTable(false);
+      });
+    }
+    if (this.btnClearExamSearch) {
+      this.btnClearExamSearch.addEventListener('click', () => {
+        if (this.examArrangementSearchInput) {
+          this.examArrangementSearchInput.value = '';
+          this.examArrangementSearchInput.focus();
+        }
+        this.btnClearExamSearch.style.display = 'none';
+        this.renderExamArrangementTable(false);
+      });
+    }
     if (this.examGuestModeSelect) {
       this.examGuestModeSelect.addEventListener('change', () => {
         this.saveCurrentExamGradeSettings();
@@ -9089,6 +9110,28 @@ class ScoreManagementApp {
     if (examActionModal) {
       examActionModal.addEventListener('click', (e) => {
         if (e.target === examActionModal) this.closeExamStudentActionModal();
+      });
+      const actionRadios = examActionModal.querySelectorAll('input[name="examStudentActionType"]');
+      const fixSeatInputsBox = document.getElementById('examActionFixSeatInputs');
+      const syncFixSeatVisibility = () => {
+        const checked = examActionModal.querySelector('input[name="examStudentActionType"]:checked');
+        if (fixSeatInputsBox) {
+          fixSeatInputsBox.style.display = (checked && checked.value === 'fix_seat') ? 'block' : 'none';
+        }
+      };
+      actionRadios.forEach(r => r.addEventListener('change', syncFixSeatVisibility));
+      ['examActionFixedRoomInput', 'examActionFixedDeskInput'].forEach(inputId => {
+        const el = document.getElementById(inputId);
+        if (el) {
+          el.addEventListener('click', (e) => e.stopPropagation());
+          el.addEventListener('focus', () => {
+            const fixRadio = examActionModal.querySelector('input[name="examStudentActionType"][value="fix_seat"]');
+            if (fixRadio && !fixRadio.checked) {
+              fixRadio.checked = true;
+              syncFixSeatVisibility();
+            }
+          });
+        }
       });
     }
 
@@ -34100,12 +34143,18 @@ class ScoreManagementApp {
     let lateCount = hasExplicitLate ? Math.max(0, parseInt(this.examLateStudentCounts[gradeKey], 10) || 0) : 0;
 
     const existingGradeArr = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, gradeKey));
+    const existingNonFixedArr = existingGradeArr.filter(i => !i.isFixedExamSeat);
+    const inferPool = existingNonFixedArr.length > 0 ? existingNonFixedArr : existingGradeArr;
     if (existingGradeArr.length > 0) {
-      const roomNums = existingGradeArr.map(i => parseInt(i.roomNumber, 10)).filter(n => !isNaN(n));
-      if (roomNums.length > 0) {
+      const roomNums = inferPool.map(i => parseInt(i.roomNumber, 10)).filter(n => !isNaN(n));
+      if (gradeSetting.startRoom) {
+        startRoom = parseInt(gradeSetting.startRoom, 10) || 1;
+      } else if (roomNums.length > 0) {
         startRoom = Math.min(...roomNums);
+      }
+      if (roomNums.length > 0) {
         const countsByRoom = {};
-        existingGradeArr.forEach(i => {
+        inferPool.forEach(i => {
           const rn = parseInt(i.roomNumber, 10);
           if (!isNaN(rn)) countsByRoom[rn] = (countsByRoom[rn] || 0) + 1;
         });
@@ -34308,10 +34357,12 @@ class ScoreManagementApp {
     }
 
     // MoEYS Examination Order Convention:
+    // Group 0: Manually fixed-seat candidates (កំណត់លេខបន្ទប់ & លេខតុជាក់ស្ដែង) -> keep exact roomNumber & deskNumber
     // Group 1: Original regular candidates (សិស្សធម្មតាដើម) -> Desks 1..N1, sorted alphabetically
     // Group 2: Transferred students (ទើបផ្លាស់ប្ដូរថ្នាក់) & Late-join applicants (ទើបសុំចូលក្រោយ) -> Desks N1+1..N2
     // Group 2b: Guest students (សិស្សផ្ញើ) when guestMode === 'include_bottom'
     // Group 3: Incomplete late backup placeholders (សិស្សចូលក្រោយ END-xxxx) -> Desks at the very end
+    const fixedSeatCandidates = [];
     const regularCandidates = [];
     const lateAndTransferredCandidates = [];
     const guestBottomCandidates = [];
@@ -34320,6 +34371,13 @@ class ScoreManagementApp {
 
     gradeMatched.forEach(s => {
       if (this.isIncompleteLateStudent(s)) return;
+
+      const fixedRm = parseInt(s.fixedExamRoom, 10);
+      const fixedDk = parseInt(s.fixedExamDesk, 10);
+      if (s.isFixedExamSeat && !isNaN(fixedRm) && fixedRm > 0 && !isNaN(fixedDk) && fixedDk > 0) {
+        fixedSeatCandidates.push(s);
+        return;
+      }
 
       if (this.isGuestStudent(s)) {
         if (guestMode === 'include_bottom' || s.examOrderPreference === 'bottom') {
@@ -34423,33 +34481,20 @@ class ScoreManagementApp {
       ...guestBottomCandidates,
       ...lateCandidates
     ];
-    if (candidates.length === 0) return [];
+    if (candidates.length === 0 && fixedSeatCandidates.length === 0) return [];
 
     const totalStudents = candidates.length;
     const remainder = studentsPerRoom > 0 ? (totalStudents % studentsPerRoom) : 0;
     const isLessFirst = (sortOrder === 'lessFirst' && remainder > 0);
     const firstRoomCount = isLessFirst ? remainder : studentsPerRoom;
 
-    return candidates.map((stu, idx) => {
-      let roomIndex = 0;
+    const reservedFixedDesks = new Set(
+      fixedSeatCandidates
+        .map(s => parseInt(s.fixedExamDesk, 10))
+        .filter(n => !isNaN(n) && n > 0)
+    );
 
-      if (isLessFirst) {
-        if (idx < firstRoomCount) {
-          roomIndex = 0;
-        } else {
-          const adjustedIdx = idx - firstRoomCount;
-          roomIndex = 1 + Math.floor(adjustedIdx / studentsPerRoom);
-        }
-      } else {
-        roomIndex = Math.floor(idx / studentsPerRoom);
-      }
-
-      const deskIndex = idx + 1;
-      // Room sharing plan (រៀបចំចំនួនសិស្សតាមបន្ទប់) overrides sequential rooms when active for this grade
-      const plannedRoom = (typeof this.resolvePlannedExamRoomNumber === 'function')
-        ? this.resolvePlannedExamRoomNumber(selectedGrade, idx)
-        : null;
-      const roomNum = plannedRoom !== null ? plannedRoom : (startRoom + roomIndex);
+    const buildRecord = (stu, roomNum, deskNum, isFixed = false) => {
       const existing = (this.examArrangements || []).find(e => e.studentId === stu.id);
       const isIncompleteLate = this.isIncompleteLateStudent(stu);
       const isGuest = !isIncompleteLate && this.isGuestStudent(stu);
@@ -34470,7 +34515,7 @@ class ScoreManagementApp {
         statusDisplay = stu.status;
       }
 
-      return {
+      const rec = {
         studentId: stu.id,
         khmerName: (stu && stu.khmerName) ? (this.cleanStudentName(stu.khmerName) || stu.khmerName) : '',
         latinName: (stu && stu.latinName) || '',
@@ -34486,11 +34531,60 @@ class ScoreManagementApp {
         isLateEntry: Boolean(stu.isLateEntry) || String(stu.id || '').startsWith('END-'),
         gradeLevel: stu.gradeLevel || selectedGrade,
         roomNumber: String(roomNum).padStart(2, '0'),
-        deskNumber: String(deskIndex).padStart(2, '0'),
+        deskNumber: String(deskNum).padStart(2, '0'),
         secretCode: existing ? existing.secretCode : '',
         examPeriod: examConfig.period,
         examDate: examConfig.date
       };
+      if (isFixed) {
+        rec.isFixedExamSeat = true;
+        rec.fixedExamRoom = roomNum;
+        rec.fixedExamDesk = deskNum;
+      }
+      return rec;
+    };
+
+    let nextSequentialDesk = 1;
+    const autoResults = candidates.map((stu, idx) => {
+      let roomIndex = 0;
+
+      if (isLessFirst) {
+        if (idx < firstRoomCount) {
+          roomIndex = 0;
+        } else {
+          const adjustedIdx = idx - firstRoomCount;
+          roomIndex = 1 + Math.floor(adjustedIdx / studentsPerRoom);
+        }
+      } else {
+        roomIndex = Math.floor(idx / studentsPerRoom);
+      }
+
+      while (reservedFixedDesks.has(nextSequentialDesk)) {
+        nextSequentialDesk++;
+      }
+      const deskIndex = nextSequentialDesk++;
+
+      // Room sharing plan (រៀបចំចំនួនសិស្សតាមបន្ទប់) overrides sequential rooms when active for this grade
+      const plannedRoom = (typeof this.resolvePlannedExamRoomNumber === 'function')
+        ? this.resolvePlannedExamRoomNumber(selectedGrade, idx)
+        : null;
+      const roomNum = plannedRoom !== null ? plannedRoom : (startRoom + roomIndex);
+      return buildRecord(stu, roomNum, deskIndex, false);
+    });
+
+    const fixedResults = fixedSeatCandidates.map(stu => {
+      const fixedRm = parseInt(stu.fixedExamRoom, 10);
+      const fixedDk = parseInt(stu.fixedExamDesk, 10);
+      return buildRecord(stu, fixedRm, fixedDk, true);
+    });
+
+    if (fixedResults.length === 0) return autoResults;
+
+    return [...autoResults, ...fixedResults].sort((a, b) => {
+      const da = parseInt(a.deskNumber, 10) || 0;
+      const db = parseInt(b.deskNumber, 10) || 0;
+      if (da !== db) return da - db;
+      return (parseInt(a.roomNumber, 10) || 0) - (parseInt(b.roomNumber, 10) || 0);
     });
   }
 
@@ -34732,16 +34826,73 @@ class ScoreManagementApp {
     const cls = (arrItem && (arrItem.grade || arrItem.class)) || (stu && (stu.class || stu.grade)) || '-';
     const desk = arrItem ? parseInt(arrItem.deskNumber, 10) : '-';
     const room = arrItem ? parseInt(arrItem.roomNumber, 10) : '-';
+    const isCurrentlyFixed = Boolean((stu && stu.isFixedExamSeat) || (arrItem && arrItem.isFixedExamSeat));
 
     if (nameEl) nameEl.textContent = name;
     if (idEl) idEl.textContent = studentId;
     if (genderEl) genderEl.textContent = gender;
     if (classEl) classEl.textContent = cls;
-    if (deskEl) deskEl.textContent = `បន្ទប់ ${room}, តុ ${desk}`;
+    if (deskEl) deskEl.textContent = isCurrentlyFixed ? `📌 បន្ទប់ ${room}, តុ ${desk} (Fix)` : `បន្ទប់ ${room}, តុ ${desk}`;
 
-    // Default to resort_alpha
-    const radio1 = modal.querySelector('input[name="examStudentActionType"][value="resort_alpha"]');
-    if (radio1) radio1.checked = true;
+    // Populate Fix Room & Desk inputs and compute smart suggestion (first room + last desk)
+    const selectedGrade = this.examGradeSelect ? this.examGradeSelect.value : 'grade_7';
+    const gradeArr = (this.examArrangements || []).filter(item => this.studentMatchesGrade(item, selectedGrade));
+    const roomCounts = {};
+    let maxDeskInGrade = 0;
+    gradeArr.forEach(item => {
+      const rn = parseInt(item.roomNumber, 10);
+      const dn = parseInt(item.deskNumber, 10);
+      if (!isNaN(rn) && rn > 0) roomCounts[rn] = (roomCounts[rn] || 0) + 1;
+      if (!isNaN(dn) && dn > maxDeskInGrade) maxDeskInGrade = dn;
+    });
+    const sortedRooms = Object.keys(roomCounts).map(Number).sort((a, b) => a - b);
+    const firstRoomNum = sortedRooms.length > 0 ? sortedRooms[0] : (parseInt(this.examStartRoomInput?.value, 10) || 1);
+    const firstRoomCount = roomCounts[firstRoomNum] || 0;
+    const suggestedLastDesk = (arrItem && parseInt(arrItem.deskNumber, 10) === maxDeskInGrade)
+      ? maxDeskInGrade
+      : (maxDeskInGrade > 0 ? maxDeskInGrade + 1 : 1);
+
+    const fixedRoomInput = document.getElementById('examActionFixedRoomInput');
+    const fixedDeskInput = document.getElementById('examActionFixedDeskInput');
+    const fixSeatInputsBox = document.getElementById('examActionFixSeatInputs');
+    const fixSeatHint = document.getElementById('examActionFixSeatHint');
+
+    const defaultRoomVal = isCurrentlyFixed
+      ? (parseInt((stu && stu.fixedExamRoom) || (arrItem && arrItem.fixedExamRoom) || room, 10) || firstRoomNum)
+      : (Number.isInteger(room) ? room : firstRoomNum);
+    const defaultDeskVal = isCurrentlyFixed
+      ? (parseInt((stu && stu.fixedExamDesk) || (arrItem && arrItem.fixedExamDesk) || desk, 10) || suggestedLastDesk)
+      : (Number.isInteger(desk) ? desk : suggestedLastDesk);
+
+    if (fixedRoomInput) fixedRoomInput.value = defaultRoomVal;
+    if (fixedDeskInput) fixedDeskInput.value = defaultDeskVal;
+
+    if (fixSeatHint) {
+      fixSeatHint.innerHTML = `
+        <button type="button" id="btnQuickFillFirstRoomLastDesk"
+          style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 1px solid #0d9488; background: #ffffff; color: #0f766e; font-size: 0.76rem; font-weight: 700; cursor: pointer;">
+          ⚡ បំពេញរហ័ស៖ បន្ទប់មុនគេ (បន្ទប់ ${firstRoomNum} · មាន ${firstRoomCount} នាក់) + តុក្រោយគេ (តុ ${suggestedLastDesk})
+        </button>
+      `;
+      const quickBtn = document.getElementById('btnQuickFillFirstRoomLastDesk');
+      if (quickBtn) {
+        quickBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (fixedRoomInput) fixedRoomInput.value = firstRoomNum;
+          if (fixedDeskInput) fixedDeskInput.value = suggestedLastDesk;
+          const fixRadio = modal.querySelector('input[name="examStudentActionType"][value="fix_seat"]');
+          if (fixRadio) fixRadio.checked = true;
+          if (fixSeatInputsBox) fixSeatInputsBox.style.display = 'block';
+        });
+      }
+    }
+
+    // Auto-select fix_seat if already fixed, otherwise default to resort_alpha
+    const targetRadioVal = isCurrentlyFixed ? 'fix_seat' : 'resort_alpha';
+    const targetRadio = modal.querySelector(`input[name="examStudentActionType"][value="${targetRadioVal}"]`);
+    if (targetRadio) targetRadio.checked = true;
+    if (fixSeatInputsBox) fixSeatInputsBox.style.display = isCurrentlyFixed ? 'block' : 'none';
 
     modal.classList.add('open');
   }
@@ -34776,6 +34927,9 @@ class ScoreManagementApp {
         stu.isTransferred = false;
         stu.isLateEntry = false;
         stu.excludedFromExam = false;
+        stu.isFixedExamSeat = false;
+        delete stu.fixedExamRoom;
+        delete stu.fixedExamDesk;
         stu.status = isGuestTarget ? 'សិស្សផ្ញើ' : 'ធម្មតា';
         if (stu.oldClass) delete stu.oldClass;
         if (stu.oldGradeLevel) delete stu.oldGradeLevel;
@@ -34787,6 +34941,9 @@ class ScoreManagementApp {
         arrItem.examOrderPreference = 'regular';
         arrItem.isClassTransferred = false;
         arrItem.isLateEntry = false;
+        arrItem.isFixedExamSeat = false;
+        delete arrItem.fixedExamRoom;
+        delete arrItem.fixedExamDesk;
         arrItem.status = isGuestTarget ? 'សិស្សផ្ញើ' : 'ធម្មតា';
         if (isGuestTarget) arrItem.isGuestStudent = true;
         if (arrItem.oldClass) delete arrItem.oldClass;
@@ -34807,6 +34964,9 @@ class ScoreManagementApp {
         stu.examOrderPreference = 'bottom';
         stu.isClassTransferred = !isGuestTarget;
         stu.excludedFromExam = false;
+        stu.isFixedExamSeat = false;
+        delete stu.fixedExamRoom;
+        delete stu.fixedExamDesk;
         if (isGuestTarget) {
           stu.status = 'សិស្សផ្ញើ';
         } else if (!stu.status || stu.status === 'ធម្មតា') {
@@ -34823,6 +34983,9 @@ class ScoreManagementApp {
         arrItem.forceRegularExam = false;
         arrItem.examOrderPreference = 'bottom';
         arrItem.isClassTransferred = !isGuestTarget;
+        arrItem.isFixedExamSeat = false;
+        delete arrItem.fixedExamRoom;
+        delete arrItem.fixedExamDesk;
         if (isGuestTarget) {
           arrItem.isGuestStudent = true;
           arrItem.status = 'សិស្សផ្ញើ';
@@ -34837,10 +35000,46 @@ class ScoreManagementApp {
       this.saveState();
       this.showToast(`បានរុញសិស្ស «${studentName}» ទៅកាន់លេខតុចុងក្រោយគេជោគជ័យ!`, 'success');
 
+    } else if (actionType === 'fix_seat') {
+      // 3. Fix exact Room Number & Desk Number manually
+      const fixedRoomInput = document.getElementById('examActionFixedRoomInput');
+      const fixedDeskInput = document.getElementById('examActionFixedDeskInput');
+      const fixedRoom = parseInt(fixedRoomInput ? fixedRoomInput.value : '', 10);
+      const fixedDesk = parseInt(fixedDeskInput ? fixedDeskInput.value : '', 10);
+
+      if (isNaN(fixedRoom) || fixedRoom < 1 || isNaN(fixedDesk) || fixedDesk < 1) {
+        this.showToast('សូមបញ្ចូលលេខបន្ទប់ និងលេខតុជាក់ស្ដែងឱ្យបានត្រឹមត្រូវ (លេខធំជាង ០)!', 'error');
+        return;
+      }
+
+      if (stu) {
+        stu.excludedFromExam = false;
+        stu.isFixedExamSeat = true;
+        stu.fixedExamRoom = fixedRoom;
+        stu.fixedExamDesk = fixedDesk;
+      }
+      if (arrItem) {
+        arrItem.isFixedExamSeat = true;
+        arrItem.fixedExamRoom = fixedRoom;
+        arrItem.fixedExamDesk = fixedDesk;
+        arrItem.roomNumber = String(fixedRoom).padStart(2, '0');
+        arrItem.deskNumber = String(fixedDesk).padStart(2, '0');
+      }
+
+      this.reassignExamArrangementsForGrade(selectedGrade);
+      if (otherGrade && otherGrade !== selectedGrade) {
+        this.reassignExamArrangementsForGrade(otherGrade);
+      }
+      this.saveState();
+      this.showToast(`បានកំណត់សិស្ស «${studentName}» នៅ បន្ទប់ ${fixedRoom}, លេខតុ ${fixedDesk} (Fix) ជោគជ័យ!`, 'success');
+
     } else if (actionType === 'exclude_exam') {
-      // 3. Exclude from this exam only (Record stays intact in this.students!)
+      // 4. Exclude from this exam only (Record stays intact in this.students!)
       if (stu) {
         stu.excludedFromExam = true;
+        stu.isFixedExamSeat = false;
+        delete stu.fixedExamRoom;
+        delete stu.fixedExamDesk;
       }
       // Remove from exam arrangements
       this.examArrangements = (this.examArrangements || []).filter(e => e.studentId !== studentId && e.id !== studentId);
@@ -34886,16 +35085,39 @@ class ScoreManagementApp {
     gradeList[idx] = gradeList[targetIdx];
     gradeList[targetIdx] = temp;
 
-    // Re-assign desk numbers sequentially 1..N
+    // If either swapped item was fixed, release its fixed flag so manual arrow reorder works naturally
+    [gradeList[idx], gradeList[targetIdx]].forEach(movedItem => {
+      if (movedItem && movedItem.isFixedExamSeat) {
+        movedItem.isFixedExamSeat = false;
+        delete movedItem.fixedExamRoom;
+        delete movedItem.fixedExamDesk;
+        const mStu = this.students.find(s => s.id === movedItem.studentId);
+        if (mStu) {
+          mStu.isFixedExamSeat = false;
+          delete mStu.fixedExamRoom;
+          delete mStu.fixedExamDesk;
+        }
+      }
+    });
+
+    // Re-assign desk numbers sequentially 1..N for non-fixed students, preserving other fixed seats
     const studentsPerRoom = parseInt(this.examStudentsPerRoomInput ? this.examStudentsPerRoomInput.value : 25, 10) || 25;
     const startRoom = parseInt(this.examStartRoomInput ? this.examStartRoomInput.value : 1, 10) || 1;
     const sortOrder = this.examSortOrderSelect ? this.examSortOrderSelect.value : 'normal';
-    const totalStudents = gradeList.length;
+    const nonFixedItems = gradeList.filter(i => !i.isFixedExamSeat);
+    const totalStudents = nonFixedItems.length;
     const remainder = studentsPerRoom > 0 ? (totalStudents % studentsPerRoom) : 0;
     const isLessFirst = (sortOrder === 'lessFirst' && remainder > 0);
     const firstRoomCount = isLessFirst ? remainder : studentsPerRoom;
+    const reservedDesks = new Set(
+      gradeList
+        .filter(i => i.isFixedExamSeat)
+        .map(i => parseInt(i.fixedExamDesk || i.deskNumber, 10))
+        .filter(n => !isNaN(n) && n > 0)
+    );
 
-    gradeList.forEach((item, i) => {
+    let nextDesk = 1;
+    nonFixedItems.forEach((item, i) => {
       let roomIndex = 0;
       if (isLessFirst) {
         if (i < firstRoomCount) {
@@ -34906,7 +35128,8 @@ class ScoreManagementApp {
       } else {
         roomIndex = Math.floor(i / studentsPerRoom);
       }
-      item.deskNumber = String(i + 1).padStart(2, '0');
+      while (reservedDesks.has(nextDesk)) nextDesk++;
+      item.deskNumber = String(nextDesk++).padStart(2, '0');
       const plannedRoom = (typeof this.resolvePlannedExamRoomNumber === 'function')
         ? this.resolvePlannedExamRoomNumber(selectedGrade, i)
         : null;
@@ -34979,7 +35202,54 @@ class ScoreManagementApp {
 
     if (this.examEmptyNotice) this.examEmptyNotice.style.display = 'none';
 
-    list.forEach(item => {
+    const rawSearch = (this.examArrangementSearchInput ? this.examArrangementSearchInput.value : '').trim();
+    const searchQuery = rawSearch.toLowerCase();
+    let displayList = list;
+    if (searchQuery) {
+      displayList = list.filter(item => {
+        const rmInt = String(parseInt(item.roomNumber, 10) || item.roomNumber || '');
+        const dkInt = String(parseInt(item.deskNumber, 10) || item.deskNumber || '');
+        const haystack = [
+          item.studentId,
+          item.khmerName,
+          item.latinName,
+          item.grade,
+          item.class,
+          item.status,
+          item.roomNumber,
+          rmInt,
+          `បន្ទប់ ${rmInt}`,
+          item.deskNumber,
+          dkInt,
+          `តុ ${dkInt}`,
+          item.isFixedExamSeat ? 'fix' : ''
+        ].filter(Boolean).join(' ').toLowerCase();
+        return haystack.includes(searchQuery);
+      });
+    }
+
+    if (this.examArrangementSearchCount) {
+      if (searchQuery) {
+        this.examArrangementSearchCount.textContent = `រកឃើញ ${displayList.length} / ${list.length} នាក់`;
+        this.examArrangementSearchCount.style.display = 'inline-flex';
+      } else {
+        this.examArrangementSearchCount.style.display = 'none';
+      }
+    }
+
+    if (displayList.length === 0 && searchQuery) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = `
+        <td colspan="9" style="text-align: center; padding: 1.6rem; color: #64748b;">
+          <i class="ri-search-line" style="font-size: 1.5rem; display: block; margin-bottom: 0.35rem; color: #94a3b8;"></i>
+          មិនមានសិស្សត្រូវនឹងពាក្យស្វែងរក <strong>«${rawSearch}»</strong> ឡើយ
+        </td>
+      `;
+      this.examArrangementTableBody.appendChild(emptyTr);
+      return;
+    }
+
+    displayList.forEach(item => {
       const tr = document.createElement('tr');
       const isIncompleteLate = this.isIncompleteLateStudent(item);
       const genderBadgeClass = item.gender === 'ស្រី' ? 'gender-female' : 'gender-male';
@@ -35011,15 +35281,19 @@ class ScoreManagementApp {
         statusHtml = `<span style="color: #16a34a; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:#16a34a;"></span>${item.status || 'ធម្មតា'}</span>`;
       }
 
+      const fixedSeatTag = item.isFixedExamSeat
+        ? ` <span title="កំណត់លេខបន្ទប់ និងលេខតុជាក់ស្ដែង" style="display:inline-flex; align-items:center; gap:2px; margin-left:4px; padding:1px 6px; border-radius:999px; background:#ccfbf1; color:#0f766e; border:1px solid #5eead4; font-size:0.72rem; font-weight:700;">📌 Fix</span>`
+        : '';
+
       tr.innerHTML = `
         <td style="font-weight: 700; color: var(--primary);">${item.studentId}</td>
         <td style="font-weight: 600;">${item.khmerName || ''}</td>
         <td>${genderCellHtml}</td>
         <td>${item.dob ? dobStr : ''}</td>
         <td>${item.grade || ''}</td>
-        <td>${statusHtml}</td>
-        <td><span class="badge-exam-room-circle">${roomNumDisplay}</span></td>
-        <td><span class="badge-exam-desk-circle">${deskNumDisplay}</span></td>
+        <td>${statusHtml}${fixedSeatTag}</td>
+        <td><span class="badge-exam-room-circle"${item.isFixedExamSeat ? ' style="border-color:#0d9488; background:#f0fdfa; color:#0f766e;" title="បន្ទប់កំណត់ជាក់ស្ដែង"' : ''}>${roomNumDisplay}</span></td>
+        <td><span class="badge-exam-desk-circle"${item.isFixedExamSeat ? ' style="border-color:#0d9488; background:#f0fdfa; color:#0f766e;" title="លេខតុកំណត់ជាក់ស្ដែង"' : ''}>${deskNumDisplay}</span></td>
         <td style="text-align: center; white-space: nowrap;">
           <button class="btn-table-action" style="color: #475569; padding: 2px 4px;" title="រំកិលឡើងលើ" onclick="app.moveExamArrangement('${item.studentId}', 'up')">
             <i class="ri-arrow-up-s-line" style="font-size: 1.15rem;"></i>

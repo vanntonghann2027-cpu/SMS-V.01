@@ -38,7 +38,7 @@
   <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=20261222_5">
+  <link rel="stylesheet" href="css/style.css?v=20261223_01">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261222_5">
   <!-- Performance layer (must stay LAST) -->
@@ -1763,61 +1763,79 @@
                 <h3 class="exam-card-title">ការរៀបចំបញ្ជីឈ្មោះ:</h3>
               </div>
               <div class="exam-card-body">
-                <!-- Controls Row exactly matching uploaded image -->
-                <div class="exam-controls-row">
-                  <div class="exam-control-item">
-                    <label class="exam-label" for="examGradeSelect">សូមជ្រើសកម្រិតថ្នាក់</label>
-                    <select id="examGradeSelect" class="exam-input-orange">
-                      <option value="grade_7" selected>ថ្នាក់ទី៧</option>
-                      <option value="grade_8">ថ្នាក់ទី៨</option>
-                      <option value="grade_9">ថ្នាក់ទី៩</option>
-                      <option value="grade_10">ថ្នាក់ទី១០</option>
-                      <option value="grade_11_sci">ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ (11SC)</option>
-                      <option value="grade_11_soc">ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម (11SS)</option>
-                      <option value="grade_12_sci">ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ (12SC)</option>
-                      <option value="grade_12_soc">ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)</option>
-                    </select>
+                <!-- Organized 2-Row Controls: Row 1 = Settings Grid, Row 2 = Search + Action Buttons -->
+                <div class="exam-controls-wrapper">
+                  <div class="exam-controls-fields">
+                    <div class="exam-control-field">
+                      <label class="exam-label" for="examGradeSelect">សូមជ្រើសកម្រិតថ្នាក់</label>
+                      <select id="examGradeSelect" class="exam-input-orange">
+                        <option value="grade_7" selected>ថ្នាក់ទី៧</option>
+                        <option value="grade_8">ថ្នាក់ទី៨</option>
+                        <option value="grade_9">ថ្នាក់ទី៩</option>
+                        <option value="grade_10">ថ្នាក់ទី១០</option>
+                        <option value="grade_11_sci">ថ្នាក់ទី១១ វិទ្យាសាស្ត្រ (11SC)</option>
+                        <option value="grade_11_soc">ថ្នាក់ទី១១ វិទ្យាសាស្ត្រសង្គម (11SS)</option>
+                        <option value="grade_12_sci">ថ្នាក់ទី១២ វិទ្យាសាស្ត្រ (12SC)</option>
+                        <option value="grade_12_soc">ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)</option>
+                      </select>
+                    </div>
+
+                    <div class="exam-control-field">
+                      <label class="exam-label" for="examSortOrderSelect">របៀបរៀប</label>
+                      <select id="examSortOrderSelect" class="exam-input-orange">
+                        <option value="normal" selected>រៀបធម្មតា</option>
+                        <option value="lessFirst">សិស្សតិចបន្ទប់ដំបូង</option>
+                      </select>
+                    </div>
+
+                    <div class="exam-control-field">
+                      <label class="exam-label" for="examStartRoomInput">បន្ទប់ចាប់ផ្ដើម</label>
+                      <input type="number" id="examStartRoomInput" class="exam-input-orange exam-num-input" value="1"
+                        min="1">
+                    </div>
+
+                    <div class="exam-control-field">
+                      <label class="exam-label" for="examStudentsPerRoomInput">សិស្សក្នុង១បន្ទប់</label>
+                      <input type="number" id="examStudentsPerRoomInput" class="exam-input-orange exam-num-input"
+                        value="25" min="1">
+                    </div>
+
+                    <div class="exam-control-field">
+                      <label class="exam-label" for="examLateStudentsInput">ចំនួនសិស្សចូលក្រោយ</label>
+                      <input type="number" id="examLateStudentsInput" class="exam-input-orange exam-num-input" value="0"
+                        min="0">
+                    </div>
                   </div>
 
-                  <div class="exam-control-item">
-                    <label class="exam-label" for="examSortOrderSelect">របៀបរៀប</label>
-                    <select id="examSortOrderSelect" class="exam-input-orange">
-                      <option value="normal" selected>រៀបធម្មតា</option>
-                      <option value="lessFirst">សិស្សតិចបន្ទប់ដំបូង</option>
-                    </select>
-                  </div>
+                  <div class="exam-controls-toolbar">
+                    <div class="exam-search-wrap">
+                      <div class="exam-search-box">
+                        <i class="ri-search-line exam-search-icon" aria-hidden="true"></i>
+                        <input type="text" id="examArrangementSearchInput" class="exam-search-input"
+                          placeholder="ស្វែងរកសិស្ស (ឈ្មោះ, អត្តលេខ, ថ្នាក់, បន្ទប់ ឬ លេខតុ)..."
+                          autocomplete="off">
+                        <button type="button" id="btnClearExamSearch" class="exam-search-clear" title="សម្អាតការស្វែងរក"
+                          style="display: none;">
+                          <i class="ri-close-circle-fill"></i>
+                        </button>
+                      </div>
+                      <span id="examArrangementSearchCount" class="exam-search-count" style="display: none;"></span>
+                    </div>
 
-                  <div class="exam-control-item">
-                    <label class="exam-label" for="examStartRoomInput">បន្ទប់ចាប់ផ្ដើង</label>
-                    <input type="number" id="examStartRoomInput" class="exam-input-orange exam-num-input" value="1"
-                      min="1">
-                  </div>
-
-                  <div class="exam-control-item">
-                    <label class="exam-label" for="examStudentsPerRoomInput">សិស្សក្នុង១បន្ទប់</label>
-                    <input type="number" id="examStudentsPerRoomInput" class="exam-input-orange exam-num-input"
-                      value="25" min="1">
-                  </div>
-
-                  <div class="exam-control-item">
-                    <label class="exam-label" for="examLateStudentsInput">ចំនួនសិស្សចូលក្រោយ</label>
-                    <input type="number" id="examLateStudentsInput" class="exam-input-orange exam-num-input" value="0"
-                      min="0">
-                  </div>
-
-                  <div class="exam-control-actions">
-                    <button type="button" class="btn-exam-green btn-exam-icon-only" id="btnAssignExamRooms"
-                      data-tooltip="បញ្ចូលក្នុងប្រព័ន្ធប្រឡង" title="បញ្ចូលក្នុងប្រព័ន្ធប្រឡង">
-                      <i class="ri-play-list-add-line"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline btn-sm btn-exam-icon-only" id="btnExportExamListCSV"
-                      data-tooltip="នាំចេញ Excel" title="នាំចេញ Excel">
-                      <i class="ri-file-excel-line"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline btn-sm btn-exam-icon-only" id="btnResetExamArrangement"
-                      data-tooltip="កំណត់ឡើងវិញ" title="កំណត់ឡើងវិញ">
-                      <i class="ri-refresh-line"></i>
-                    </button>
+                    <div class="exam-control-actions">
+                      <button type="button" class="btn-exam-green btn-exam-icon-only" id="btnAssignExamRooms"
+                        data-tooltip="បញ្ចូលក្នុងប្រព័ន្ធប្រឡង" title="បញ្ចូលក្នុងប្រព័ន្ធប្រឡង">
+                        <i class="ri-play-list-add-line"></i>
+                      </button>
+                      <button type="button" class="btn btn-outline btn-sm btn-exam-icon-only" id="btnExportExamListCSV"
+                        data-tooltip="នាំចេញ Excel" title="នាំចេញ Excel">
+                        <i class="ri-file-excel-line"></i>
+                      </button>
+                      <button type="button" class="btn btn-outline btn-sm btn-exam-icon-only" id="btnResetExamArrangement"
+                        data-tooltip="កំណត់ឡើងវិញ" title="កំណត់ឡើងវិញ">
+                        <i class="ri-refresh-line"></i>
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -6524,7 +6542,48 @@
             </div>
           </label>
 
-          <!-- Option 3: Exclude from Exam only -->
+          <!-- Option 3: Fix Exact Room & Desk Number -->
+          <label
+            style="display: flex; align-items: flex-start; gap: 10px; padding: 0.75rem 0.9rem; border: 1.5px solid #cbd5e1; border-radius: 8px; cursor: pointer; transition: all 0.15s ease;"
+            class="exam-action-option-card" id="examActionFixSeatCard">
+            <input type="radio" name="examStudentActionType" value="fix_seat" style="margin-top: 3px;" />
+            <div style="width: 100%;">
+              <strong style="color: #0f766e; display: block; font-size: 0.92rem;">📌 កំណត់លេខបន្ទប់ និងលេខតុជាក់ស្ដែង
+                (Fix បន្ទប់ &amp; តុ)</strong>
+              <span style="font-size: 0.82rem; color: #64748b; line-height: 1.35; display: block; margin-top: 2px;">
+                កំណត់លេខបន្ទប់ និងលេខតុផ្ទាល់តាមតម្រូវការ (ឧ. ដាក់សិស្សថ្មី ឬសុំចូលរៀនវិញ នៅបន្ទប់មុនដែលសល់កៅអី
+                តែប្រើលេខតុចុងក្រោយ) ដោយមិនរំខានលេខតុសិស្សផ្សេងឡើយ។
+              </span>
+              <div id="examActionFixSeatInputs"
+                style="display: none; margin-top: 0.7rem; padding: 0.65rem 0.75rem; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 6px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div>
+                    <label for="examActionFixedRoomInput"
+                      style="display: block; font-size: 0.8rem; font-weight: 700; color: #0f766e; margin-bottom: 4px;">
+                      លេខបន្ទប់ជាក់ស្ដែង
+                    </label>
+                    <input type="number" id="examActionFixedRoomInput" min="1" step="1"
+                      style="width: 100%; padding: 6px 10px; border: 1.5px solid #5eead4; border-radius: 6px; font-weight: 700; font-size: 0.95rem; color: #0f172a; background: #fff;"
+                      placeholder="ឧ. 9" />
+                  </div>
+                  <div>
+                    <label for="examActionFixedDeskInput"
+                      style="display: block; font-size: 0.8rem; font-weight: 700; color: #0f766e; margin-bottom: 4px;">
+                      លេខតុជាក់ស្ដែង
+                    </label>
+                    <input type="number" id="examActionFixedDeskInput" min="1" step="1"
+                      style="width: 100%; padding: 6px 10px; border: 1.5px solid #5eead4; border-radius: 6px; font-weight: 700; font-size: 0.95rem; color: #0f172a; background: #fff;"
+                      placeholder="ឧ. 281" />
+                  </div>
+                </div>
+                <div id="examActionFixSeatHint"
+                  style="font-size: 0.78rem; color: #0f766e; margin-top: 0.5rem; line-height: 1.35;">
+                </div>
+              </div>
+            </div>
+          </label>
+
+          <!-- Option 4: Exclude from Exam only -->
           <label
             style="display: flex; align-items: flex-start; gap: 10px; padding: 0.75rem 0.9rem; border: 1.5px solid #cbd5e1; border-radius: 8px; cursor: pointer; transition: all 0.15s ease;"
             class="exam-action-option-card">
@@ -7110,7 +7169,7 @@
 
   <!-- Main Application Script -->
   <script src="js/perf_governor.js?v=20261222_1"></script>
-  <script src="js/app.js?v=20261222_13"></script>
+  <script src="js/app.js?v=20261223_02"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
