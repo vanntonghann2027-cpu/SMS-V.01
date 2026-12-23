@@ -2116,7 +2116,7 @@
 
       <div class="secret-search-row">
         <input type="text" id="inputSecretCode" class="secret-input" placeholder="ឧ. MO10A, M12SCa..."
-          autocomplete="off" />
+          autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" />
         <div class="secret-actions">
           <button type="button" class="btn-primary" id="btnFetchRoom">
             <i class="ri-search-2-line"></i> ទាញយក
@@ -2375,6 +2375,31 @@
         voiceEngine: mobileCfg.voiceEngine || 'hybrid',
         geminiKey: (mobileCfg.geminiKey || '').trim()
       };
+    }
+
+    function getMobileActorName() {
+      if (typeof sisState !== 'undefined' && sisState.user) {
+        const directName = String(sisState.user.name || sisState.user.displayName || '').trim();
+        if (directName && !['teacher', 'teacher_mobile', 'teacher_desktop'].includes(directName.toLowerCase())) {
+          return directName;
+        }
+        const tid = String(sisState.user.teacherId || sisState.user.username || '').trim();
+        const teachers = (sisState.teacherManagement && Array.isArray(sisState.teacherManagement.teachers))
+          ? sisState.teacherManagement.teachers
+          : [];
+        const tObj = tid ? teachers.find(t => String(t.id || '').trim().toLowerCase() === tid.toLowerCase()) : null;
+        if (tObj && (tObj.khmerName || tObj.fullName || tObj.name)) {
+          return String(tObj.khmerName || tObj.fullName || tObj.name).trim();
+        }
+        const uname = String(sisState.user.username || '').trim();
+        if (uname) return uname;
+      }
+      const cfg = getConfig();
+      const cfgName = String(cfg.teacherName || '').trim();
+      if (cfgName && !['teacher', 'teacher_mobile', 'teacher_desktop'].includes(cfgName.toLowerCase())) {
+        return cfgName;
+      }
+      return cfgName || 'គ្រូបង្រៀន';
     }
 
     function showToast(msg, bg = '#1e293b') {
@@ -2808,6 +2833,70 @@
       }, 50);
     }
 
+    function focusSecretCodeInput(selectExisting = false) {
+      const inp = document.getElementById('inputSecretCode');
+      if (!inp) return;
+      try {
+        inp.focus({ preventScroll: false });
+        if (selectExisting && inp.value) {
+          inp.select();
+        }
+      } catch (_) {
+        try { inp.focus(); } catch (__) { }
+      }
+    }
+
+    function resetSecretEntryAfterSync() {
+      if (roomFetchAbortController) {
+        try { roomFetchAbortController.abort(); } catch (_) { }
+        roomFetchAbortController = null;
+      }
+
+      if (state.listening) {
+        state.listening = false;
+        if (recognition) { try { recognition.stop(); } catch (_) { } }
+        const btnMic = document.getElementById('btnToggleMic');
+        const micLabel = document.getElementById('btnMicLabel');
+        if (btnMic) btnMic.classList.remove('listening');
+        if (micLabel) micLabel.textContent = 'និយាយពិន្ទុ (AI)';
+      }
+
+      state.currentBundle = null;
+      state.activeRowIndex = 0;
+      state._numpadBuffer = '';
+
+      const secretInp = document.getElementById('inputSecretCode');
+      if (secretInp) secretInp.value = '';
+
+      const metaGrid = document.getElementById('roomMetaGrid');
+      if (metaGrid) metaGrid.style.display = 'none';
+
+      const errBanner = document.getElementById('errorBanner');
+      if (errBanner) errBanner.style.display = 'none';
+
+      const filledBanner = document.getElementById('roomFilledBanner');
+      if (filledBanner) filledBanner.style.display = 'none';
+
+      const listEl = document.getElementById('studentListContainer');
+      if (listEl) {
+        listEl.innerHTML = `
+          <div class="card empty-state-card" style="text-align: center; padding: 2.2rem 1rem; color: #64748b;">
+            <i class="ri-key-2-line" style="font-size: 2.2rem; color: #8b5cf6; display: block; margin-bottom: 0.4rem;"></i>
+            <div style="font-weight: 700; color: #334155;">សូមវាយអក្សរសម្ងាត់ រួចចុច «ទាញយក»</div>
+            <div style="font-size: 0.82rem; margin-top: 0.25rem;">ប្រព័ន្ធនឹងផ្ទៀងផ្ទាត់អក្សរសម្ងាត់តាមកម្រិតថ្នាក់ក្នុងខែ Active រួចបង្ហាញបញ្ជីបញ្ចូលពិន្ទុភ្លាមៗ។</div>
+          </div>`;
+      }
+
+      const voiceStatus = document.getElementById('voiceStatusText');
+      if (voiceStatus) {
+        voiceStatus.innerHTML = '🎙️ ចុចប៊ូតុងសម្លេង ឬចុចលេខខាងក្រោម (និយាយ "A" ឬ "សូន្យ" = 0)';
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      focusSecretCodeInput(false);
+      setTimeout(() => focusSecretCodeInput(false), 120);
+    }
+
     let roomFetchAbortController = null;
 
     function updateRoomFilledBanner(speakOnFull = false) {
@@ -2854,6 +2943,7 @@
 
       if (!rawCode) {
         showToast('សូមបញ្ចូលអក្សរសម្ងាត់ជាមុនសិន!', '#d97706');
+        focusSecretCodeInput(false);
         return;
       }
 
@@ -2868,6 +2958,7 @@
         listEl.innerHTML = '';
         playKhmerTts('គ្មានអក្សរសម្ងាត់ហ្នឹងទេ');
         showToast('⚠️ គ្មានអក្សរសម្ងាត់ហ្នឹងទេ!', '#dc2626');
+        focusSecretCodeInput(true);
         return;
       }
 
@@ -2893,6 +2984,7 @@
           listEl.innerHTML = '';
           playKhmerTts('គ្មានសិទ្ធិបញ្ចូលពិន្ទុកម្រិតថ្នាក់នេះទេ');
           showToast(`🚫 គ្មានសិទ្ធិ! អាចបញ្ចូលបានតែ ${allowedText} ប៉ុណ្ណោះ`, '#dc2626');
+          focusSecretCodeInput(true);
           return;
         }
       }
@@ -3324,39 +3416,58 @@
     async function syncScoresToSupabase() {
       if (!state.currentBundle) {
         showToast('សូមទាញយកអក្សរសម្ងាត់បន្ទប់ជាមុនសិន!', '#d97706');
+        focusSecretCodeInput(true);
         return;
       }
+      // Flush any uncommitted score currently typed in the active score box (e.g. single-digit numpad entry)
+      const activeInputs = document.querySelectorAll('.score-box');
+      const activeInp = activeInputs[state.activeRowIndex];
+      if (activeInp && activeInp.value.trim() !== '') {
+        commitScoreAtActiveRow(activeInp.value.trim(), false);
+      }
       const cfg = getConfig();
+      const teacherName = getMobileActorName();
       const { studentsInRoom, activePeriodKey, foundSubCode, subDef } = state.currentBundle;
       const nowIso = new Date().toISOString();
       const rowsToUpsert = [];
       const localScoresList = [];
+      const histEntries = [];
 
       studentsInRoom.forEach(stu => {
         const sId = String(stu.studentId || stu.id);
         const val = state.scores[sId]?.[activePeriodKey]?.[subDef.fullKey];
         if (val !== undefined && val !== null && val !== '') {
+          const numVal = Number(val);
           rowsToUpsert.push({
             student_id: sId,
             period_key: activePeriodKey,
             subject_code: subDef.fullKey,
-            score: Number(val),
-            updated_by: cfg.teacherName,
+            score: numVal,
+            updated_by: teacherName,
             updated_at: nowIso
           });
           rowsToUpsert.push({
             student_id: sId,
             period_key: activePeriodKey,
             subject_code: foundSubCode,
-            score: Number(val),
-            updated_by: cfg.teacherName,
+            score: numVal,
+            updated_by: teacherName,
             updated_at: nowIso
           });
           localScoresList.push({
             student_id: sId,
             period_key: activePeriodKey,
             subject_code: subDef.fullKey,
-            score: Number(val)
+            score: numVal
+          });
+          histEntries.push({
+            studentId: sId,
+            periodKey: activePeriodKey,
+            subCode: subDef.fullKey || foundSubCode,
+            at: nowIso,
+            by: teacherName,
+            source: 'កម្មវិធីទូរស័ព្ទ : អក្សរសម្ងាត់',
+            after: numVal
           });
         }
       });
@@ -3414,15 +3525,12 @@
       }
 
       if (syncedCloud || syncedLocal) {
-        showToast(`✅ រក្សាទុកពិន្ទុជោគជ័យ! (${localScoresList.length} នាក់)`, '#16a34a');
-        playKhmerTts('ការបញ្ចូលជោគជ័យ');
-
-        const filledBanner = document.getElementById('roomFilledBanner');
-        if (filledBanner) {
-          filledBanner.style.display = 'flex';
-          filledBanner.className = 'room-already-filled-banner full';
-          filledBanner.innerHTML = `<span class="banner-icon">🎉</span><div class="banner-text"><strong>បន្ទប់នេះបានរក្សាទុកពិន្ទុ (${localScoresList.length}/${studentsInRoom.length} នាក់) រួចរាល់!</strong></div>`;
+        if (histEntries.length) {
+          appendMobileScoreHistory(histEntries);
         }
+        showToast(`✅ រក្សាទុក និង Sync ពិន្ទុជោគជ័យ! (${localScoresList.length} នាក់)`, '#16a34a');
+        playKhmerTts('ការបញ្ចូលជោគជ័យ');
+        resetSecretEntryAfterSync();
       } else {
         showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត រួចសាកល្បងម្តងទៀត', '#dc2626');
       }
@@ -3505,6 +3613,7 @@
       recognition.continuous = true;
       recognition.interimResults = false;
       recognition.onresult = (event) => {
+        if (!state.currentBundle) return;
         for (let i = event.resultIndex; i < event.results.length; i++) {
           if (event.results[i].isFinal) {
             const text = event.results[i][0].transcript.trim();
@@ -3696,16 +3805,32 @@
       }
     }
 
+    function isMobileSecretScoreEntryAllowed() {
+      const u = sisState.user;
+      if (u && u.role === 'admin') return true;
+      if (sisState.scoreLockSchedule && sisState.scoreLockSchedule.secretScoreEntryEnabled === false) {
+        return false;
+      }
+      return true;
+    }
+
     function showSisView(viewName) {
       const loginEl = document.getElementById('sisLoginView');
       const homeEl = document.getElementById('sisHomeView');
       const subEl = document.getElementById('sisSubView');
 
       if (viewName === 'score') {
+        if (!isMobileSecretScoreEntryAllowed()) {
+          showToast('🔒 Admin បានបិទការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ហើយ!', '#dc2626');
+          return;
+        }
         document.body.classList.remove('sis-mode');
         loginEl.style.display = 'none';
         homeEl.style.display = 'none';
         subEl.style.display = 'none';
+        if (!state.currentBundle) {
+          setTimeout(() => focusSecretCodeInput(false), 60);
+        }
         return;
       }
 
@@ -3994,14 +4119,19 @@
       const grades = Array.from(new Set(allPairs.map(p => p.gradeKey)));
       const classes = Array.from(new Set(allPairs.map(p => p.className)));
 
+      const allowSecretEntry = isMobileSecretScoreEntryAllowed();
       subBody.innerHTML = `
         <div class="sis-mode-tabs">
           <button type="button" class="sis-mode-tab active" id="tabScoreTeaching">
             <i class="ri-book-open-line"></i> ១. មុខវិជ្ជាបង្រៀន
           </button>
+          ${allowSecretEntry ? `
           <button type="button" class="sis-mode-tab" id="tabScoreStandardTest">
             <i class="ri-key-2-line"></i> ២. តេស្ដស្តង់ដារ
-          </button>
+          </button>` : `
+          <button type="button" class="sis-mode-tab" id="tabScoreStandardTest" style="opacity:0.55; color:#94a3b8;">
+            <i class="ri-lock-2-fill"></i> ២. អក្សរសម្ងាត់ (បានបិទ)
+          </button>`}
         </div>
         <div class="sis-filter-row">
           <select id="sisScoreGradeFilter" class="sis-pill-select">
@@ -4024,11 +4154,16 @@
         const filtered = allPairs.filter(p => (gVal === 'ALL' || p.gradeKey === gVal) && (cVal === 'ALL' || p.className === cVal));
         const listEl = document.getElementById('sisScoreClassList');
         if (!filtered.length) {
-          listEl.innerHTML = `
+          listEl.innerHTML = allowSecretEntry ? `
             <div class="card" style="text-align:center; padding:1.8rem 1rem; color:#64748b;">
               <div style="font-weight:700; color:#334155; margin-bottom:0.4rem;">មិនមានថ្នាក់បង្រៀនដែលត្រូវបង្ហាញទេ</div>
               <div style="font-size:0.82rem; margin-bottom:0.8rem;">អ្នកអាចប្រើការបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ជំនួសវិញបាន។</div>
               <button type="button" class="btn-primary" id="btnFallbackSecret" style="padding:0 1.2rem;">🔑 បញ្ចូលតាមអក្សរសម្ងាត់</button>
+            </div>
+          ` : `
+            <div class="card" style="text-align:center; padding:1.8rem 1rem; color:#64748b;">
+              <div style="font-weight:700; color:#334155; margin-bottom:0.4rem;">មិនមានថ្នាក់បង្រៀនដែលត្រូវបង្ហាញទេ</div>
+              <div style="font-size:0.82rem; color:#dc2626;">🔒 ការបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ត្រូវបានបិទដោយ Admin</div>
             </div>
           `;
           const fb = document.getElementById('btnFallbackSecret');
@@ -4361,13 +4496,26 @@
         }
         entries.forEach(e => {
           const p = (e.periodKey === 'year_start_test') ? 'test_early' : String(e.periodKey || '');
-          const sc = String(e.subCode || '').toLowerCase();
-          const canon = sc === 'hist' || sc === 'h' ? 'his' : (sc === 'earth' || sc === 'es' ? 'geo_env' : (sc === 'civics' || sc === 'mo' ? 'moral' : (sc === 'he' ? 'home_ec' : sc)));
+          const sc = String(e.subCode || '').trim().toLowerCase();
+          const subMap = {
+            hist: 'his', h: 'his',
+            earth: 'geo_env', es: 'geo_env',
+            civics: 'moral', mo: 'moral',
+            he: 'home_ec',
+            k: 'kh', m: 'math', p: 'phy', c: 'chem', b: 'bio', g: 'geo', e: 'eng'
+          };
+          const canon = subMap[sc] || sc;
           const k = `${e.studentId}|${p}|${canon}`;
           if (!Array.isArray(map[k])) map[k] = [];
           const prevEntry = map[k][map[k].length - 1];
           const beforeVal = e.before !== undefined ? e.before : (prevEntry ? prevEntry.after : 'Empty');
-          if (String(beforeVal) === String(e.after)) return;
+          if (String(beforeVal) === String(e.after)) {
+            if (prevEntry && ['teacher', 'teacher_mobile', 'teacher_desktop'].includes(String(prevEntry.by || '').toLowerCase()) && e.by) {
+              prevEntry.by = e.by;
+              if (e.source) prevEntry.source = e.source;
+            }
+            return;
+          }
           map[k].push({ at: e.at, by: e.by, source: e.source, before: beforeVal, after: e.after });
           if (map[k].length > 15) map[k] = map[k].slice(-15);
         });
@@ -4385,7 +4533,7 @@
       if (!s || s.lockInfo.isLocked) return;
       const cfg = getConfig();
       const nowIso = new Date().toISOString();
-      const teacherName = (sisState.user && sisState.user.name) || cfg.teacherName || 'teacher_mobile';
+      const teacherName = getMobileActorName();
 
       const rows = [];
       const histEntries = [];
@@ -5095,6 +5243,14 @@
         const savedSession = JSON.parse(localStorage.getItem(SIS_SESSION_KEY) || 'null');
         if (savedSession && savedSession.username) {
           sisState.user = savedSession;
+          // Keep mobile config teacherName synced with restored SIS session
+          try {
+            const mCfg = JSON.parse(localStorage.getItem('sms_mobile_ai_config') || '{}');
+            if (savedSession.name) {
+              mCfg.teacherName = savedSession.name;
+              localStorage.setItem('sms_mobile_ai_config', JSON.stringify(mCfg));
+            }
+          } catch (_) { }
           if (savedSession.mustChangePassword) {
             showSisView('login');
             openSisChangePasswordModal({ forced: true });

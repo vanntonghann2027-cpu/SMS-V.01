@@ -100,13 +100,22 @@
           Object.entries(remote).forEach(([k, arr]) => {
             if (!Array.isArray(arr) || !arr.length) return;
             const localArr = Array.isArray(historyMap[k]) ? historyMap[k] : [];
-            const seen = new Set(localArr.map(x => `${x.at}|${x.after}`));
-            const merged = [...localArr];
+            const seenIdx = new Map();
+            const merged = localArr.map((x, idx) => {
+              seenIdx.set(`${x.at}|${x.after}`, idx);
+              return x;
+            });
             arr.forEach(item => {
               const sig = `${item.at}|${item.after}`;
-              if (!seen.has(sig)) {
-                seen.add(sig);
+              if (!seenIdx.has(sig)) {
+                seenIdx.set(sig, merged.length);
                 merged.push(item);
+              } else {
+                const existing = merged[seenIdx.get(sig)];
+                if (existing && ['teacher', 'teacher_mobile', 'teacher_desktop'].includes(String(existing.by || '').toLowerCase()) && item.by) {
+                  existing.by = item.by;
+                  if (item.source) existing.source = item.source;
+                }
               }
             });
             merged.sort((a, b) => Date.parse(a.at || 0) - Date.parse(b.at || 0));

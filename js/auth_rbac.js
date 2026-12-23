@@ -603,11 +603,21 @@
     return [...new Set(grades)];
   };
 
+  AppProto.isSecretScoreEntryAllowedForCurrentUser = function () {
+    const u = this.getCurrentUserAccount();
+    if (!u || u.role === 'admin') return true;
+    if (window.SMSScoreLockSchedule && typeof window.SMSScoreLockSchedule.isSecretScoreEntryEnabled === 'function') {
+      return window.SMSScoreLockSchedule.isSecretScoreEntryEnabled();
+    }
+    return true;
+  };
+
   AppProto.isPeriodAllowedForCurrentUser = function (periodKey) {
     const u = this.getCurrentUserAccount();
     const pk = String(periodKey || '');
     if (pk === 'user_accounts') return this.isPrimaryAdminUser();
     if (!u || u.role === 'admin') return true;
+    if (pk === 'exam_score_entry' && !this.isSecretScoreEntryAllowedForCurrentUser()) return false;
     if (pk === 'report_homeroom' && !this.hasHomeroomAssignment()) return false;
     return HOMEROOM_ALLOWED_PERIODS.has(pk);
   };
@@ -1095,11 +1105,14 @@
     };
 
     // 1. All sidebar nav items with data-period
+    const secretEntryAllowed = this.isSecretScoreEntryAllowedForCurrentUser();
     document.querySelectorAll('.app-sidebar .nav-item[data-period]').forEach(btn => {
       const p = btn.getAttribute('data-period');
       const allowed = p === 'user_accounts'
         ? isPrimaryAdmin
-        : (isAdmin || (HOMEROOM_ALLOWED_PERIODS.has(p) && (p !== 'report_homeroom' || hasHr)));
+        : (p === 'exam_score_entry'
+          ? (isAdmin || secretEntryAllowed)
+          : (isAdmin || (HOMEROOM_ALLOWED_PERIODS.has(p) && (p !== 'report_homeroom' || hasHr))));
       const li = btn.closest('li');
       setDisplay(li || btn, allowed);
     });
@@ -1116,15 +1129,29 @@
       setDisplay(currBtn.closest('.nav-section') || currBtn, isAdmin);
     }
 
-    // 4. Exam Preparation section -> keep section & Secret Score Entry visible for teachers; hide Admin config items
+    // 4. Exam Preparation section -> show Secret Score Entry for teachers ONLY when Admin has enabled it
     const examDateBtn = document.getElementById('navExamDateConfigBtn');
     const examPrepBtn = document.getElementById('navExamPrepBtn');
     const examScoreBtn = document.getElementById('navExamScoreEntryBtn');
     if (examDateBtn) setDisplay(examDateBtn.closest('li') || examDateBtn, isAdmin);
     if (examPrepBtn) setDisplay(examPrepBtn.closest('li') || examPrepBtn, isAdmin);
     if (examScoreBtn) {
-      setDisplay(examScoreBtn.closest('li') || examScoreBtn, true);
-      setDisplay(examScoreBtn.closest('.nav-section'), true);
+      const showSecretItem = isAdmin || secretEntryAllowed;
+      setDisplay(examScoreBtn.closest('li') || examScoreBtn, showSecretItem);
+      setDisplay(examScoreBtn.closest('.nav-section'), isAdmin || showSecretItem);
+    }
+    const quickSecretToggle = document.getElementById('btnToggleSecretScoreEntryQuick');
+    if (quickSecretToggle) {
+      quickSecretToggle.style.display = isAdmin ? 'inline-flex' : 'none';
+      if (window.SMSScoreLockSchedule && typeof window.SMSScoreLockSchedule.updateSecretScoreToggleUI === 'function') {
+        window.SMSScoreLockSchedule.updateSecretScoreToggleUI();
+      }
+    }
+    // If teacher is currently viewing exam_score_entry when Admin disabled it, redirect them immediately
+    if (!isAdmin && !secretEntryAllowed && this.currentPeriod === 'exam_score_entry') {
+      const fallbackPeriod = hasHr ? 'student_info' : (this.activeScorePeriod || 'm12');
+      this.switchPeriod(fallbackPeriod);
+      this.showToast('Admin បានបិទការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ជាបណ្ដោះអាសន្ន!', 'warning');
     }
     // Inside Exam Score Entry: restrict admin-only subtabs & student-info reveal checkboxes
     ['subtabAuditSecretBtn', 'subtabSubjectScoreBtn', 'subtabSemesterAvgBtn', 'btnLockUnlockSystem'].forEach(id => {

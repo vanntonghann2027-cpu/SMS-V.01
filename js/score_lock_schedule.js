@@ -31,14 +31,84 @@
     }
   };
 
-  let scheduleData = { byClass: {}, updatedAt: '' };
+  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, updatedAt: '' };
   let activeSemester = 'sem1';
+
+  function isSecretScoreEntryEnabled() {
+    return scheduleData.secretScoreEntryEnabled !== false;
+  }
+
+  function updateSecretScoreToggleUI() {
+    const enabled = isSecretScoreEntryEnabled();
+
+    // 1. Modal toggle bar
+    const bar = document.getElementById('slsSecretEntryToggleBar');
+    const icon = document.getElementById('slsSecretEntryIcon');
+    const desc = document.getElementById('slsSecretEntryStatusDesc');
+    const modalBtn = document.getElementById('btnToggleSecretScoreEntryModal');
+    if (bar) {
+      bar.style.background = enabled ? '#f0fdf4' : '#fef2f2';
+      bar.style.borderColor = enabled ? '#86efac' : '#fca5a5';
+    }
+    if (icon) {
+      icon.style.background = enabled ? '#dcfce7' : '#fee2e2';
+      icon.style.color = enabled ? '#15803d' : '#dc2626';
+      icon.innerHTML = enabled ? '<i class="ri-key-2-line"></i>' : '<i class="ri-lock-2-fill"></i>';
+    }
+    if (desc) {
+      desc.style.color = enabled ? '#15803d' : '#b91c1c';
+      desc.textContent = enabled
+        ? '● កំពុងបើក — លោកគ្រូ អ្នកគ្រូអាចបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់បាន'
+        : '● បានបិទ — បិទមិនឲ្យគ្រូបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់ (មានតែ Admin)';
+    }
+    if (modalBtn) {
+      modalBtn.style.background = enabled ? '#dc2626' : '#16a34a';
+      modalBtn.style.color = '#fff';
+      modalBtn.innerHTML = enabled
+        ? '<i class="ri-lock-2-fill"></i> <span>បិទការបញ្ចូលតាមអក្សរសម្ងាត់</span>'
+        : '<i class="ri-lock-unlock-line"></i> <span>បើកការបញ្ចូលតាមអក្សរសម្ងាត់</span>';
+    }
+
+    // 2. Quick toggle button inside Secret Code Score Entry view (Admin only)
+    const quickBtn = document.getElementById('btnToggleSecretScoreEntryQuick');
+    if (quickBtn) {
+      quickBtn.style.background = enabled ? '#f0fdf4' : '#fef2f2';
+      quickBtn.style.color = enabled ? '#15803d' : '#dc2626';
+      quickBtn.style.border = enabled ? '1.5px solid #86efac' : '1.5px solid #fca5a5';
+      quickBtn.innerHTML = enabled
+        ? '<i class="ri-lock-unlock-line"></i> <span>អក្សរសម្ងាត់៖ កំពុងបើក (ចុចដើម្បីបិទ)</span>'
+        : '<i class="ri-lock-2-fill"></i> <span>អក្សរសម្ងាត់៖ បានបិទ (ចុចដើម្បីបើក)</span>';
+    }
+  }
+
+  async function setSecretScoreEntryEnabled(enabled) {
+    const app = window.app;
+    if (app && typeof app.isAdminUser === 'function' && !app.isAdminUser()) {
+      app.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចបិទ ឬ បើកការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់បាន!', 'error');
+      return false;
+    }
+    scheduleData.secretScoreEntryEnabled = Boolean(enabled);
+    saveLocalSchedule();
+    updateSecretScoreToggleUI();
+    if (app && typeof app.applySidebarPermissions === 'function' && typeof app.getCurrentUserAccount === 'function') {
+      const u = app.getCurrentUserAccount();
+      if (u) app.applySidebarPermissions(u);
+    }
+    const ok = await pushScheduleToCloud();
+    if (app && typeof app.showToast === 'function') {
+      const msg = scheduleData.secretScoreEntryEnabled
+        ? 'បានបើកការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ (Desktop & Mobile) ជោគជ័យ!'
+        : 'បានបិទការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ (Desktop & Mobile) ជោគជ័យ!';
+      app.showToast(ok ? msg : `${msg} (រក្សាទុកក្នុងម៉ាស៊ីន)`, scheduleData.secretScoreEntryEnabled ? 'success' : 'warning');
+    }
+    return true;
+  }
 
   function loadLocalSchedule() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object' && raw.byClass) {
-        scheduleData = raw;
+        scheduleData = { secretScoreEntryEnabled: true, ...raw };
       }
     } catch (_) {}
     return scheduleData;
@@ -64,8 +134,13 @@
       if (res && res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows[0] && rows[0].value && rows[0].value.byClass) {
-          scheduleData = rows[0].value;
+          scheduleData = { secretScoreEntryEnabled: true, ...rows[0].value };
           saveLocalSchedule();
+          updateSecretScoreToggleUI();
+          if (window.app && typeof window.app.applySidebarPermissions === 'function' && typeof window.app.getCurrentUserAccount === 'function') {
+            const u = window.app.getCurrentUserAccount();
+            if (u) window.app.applySidebarPermissions(u);
+          }
         }
       }
     } catch (e) {
@@ -390,8 +465,12 @@
     loadLocalSchedule();
     window.SMSScoreLockSchedule = {
       getSubjectLockStatus,
-      pullScheduleFromCloud
+      pullScheduleFromCloud,
+      isSecretScoreEntryEnabled,
+      setSecretScoreEntryEnabled,
+      updateSecretScoreToggleUI
     };
+    updateSecretScoreToggleUI();
     // Sync latest schedule from cloud automatically after boot so Desktop rules match Mobile
     setTimeout(() => { pullScheduleFromCloud(); }, 900);
 
@@ -405,14 +484,29 @@
     const btnUnlockAll = document.getElementById('btnSlsUnlockAll');
     const btnLockAll = document.getElementById('btnSlsLockAll');
     const btnSave = document.getElementById('btnSaveScoreLockSchedule');
+    const btnToggleSecretModal = document.getElementById('btnToggleSecretScoreEntryModal');
+    const btnToggleSecretQuick = document.getElementById('btnToggleSecretScoreEntryQuick');
+
+    if (btnToggleSecretModal) {
+      btnToggleSecretModal.addEventListener('click', () => {
+        setSecretScoreEntryEnabled(!isSecretScoreEntryEnabled());
+      });
+    }
+    if (btnToggleSecretQuick) {
+      btnToggleSecretQuick.addEventListener('click', () => {
+        setSecretScoreEntryEnabled(!isSecretScoreEntryEnabled());
+      });
+    }
 
     if (!modal || !btnOpen) return;
 
     btnOpen.addEventListener('click', async () => {
       modal.style.display = 'flex';
       modal.classList.add('active');
+      updateSecretScoreToggleUI();
       populateClassDropdown();
       await pullScheduleFromCloud();
+      updateSecretScoreToggleUI();
       renderMatrixTable();
     });
 

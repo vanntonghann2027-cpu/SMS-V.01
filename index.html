@@ -2259,8 +2259,15 @@
 
             <!-- Sub-view 1: បញ្ចូលតាមអក្សរសម្ងាត់ (Image 2) -->
             <div class="score-subview-panel" id="scoreSubViewSecret">
-              <h3 style="margin-top: 0; margin-bottom: 0.75rem; font-size: 1.15rem; color: #1e3a8a;">
-                ការបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់</h3>
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+                <h3 style="margin: 0; font-size: 1.15rem; color: #1e3a8a;">
+                  ការបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់</h3>
+                <button type="button" id="btnToggleSecretScoreEntryQuick" class="btn btn-sm"
+                  style="display:none; align-items:center; gap:0.35rem; font-weight:700; border-radius:8px; padding:0.4rem 0.8rem;"
+                  title="បិទ ឬ បើកសិទ្ធិគ្រូក្នុងការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ (Desktop & Mobile)">
+                  <i class="ri-lock-unlock-line"></i> <span>បើកការបញ្ចូលតាមអក្សរសម្ងាត់</span>
+                </button>
+              </div>
 
               <div class="secret-score-search-box" style="flex-wrap: wrap; gap: 0.75rem; align-items: center;">
                 <div class="exam-control-item">
@@ -7096,6 +7103,29 @@
           style="background: rgba(255,255,255,0.2); border: none; color: #fff; width: 34px; height: 34px; border-radius: 8px; font-size: 1.25rem; cursor: pointer;">&times;</button>
       </div>
       <div style="padding: 1rem 1.25rem; overflow-y: auto; flex: 1;">
+        <!-- Global Toggle for Secret Code Score Entry (Desktop & Mobile) -->
+        <div id="slsSecretEntryToggleBar"
+          style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem; margin-bottom:0.95rem; padding:0.75rem 1rem; border-radius:12px; background:#f0fdf4; border:1.5px solid #86efac;">
+          <div style="display:flex; align-items:center; gap:0.65rem;">
+            <span id="slsSecretEntryIcon"
+              style="width:38px; height:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; background:#dcfce7; color:#15803d; font-size:1.2rem; flex-shrink:0;">
+              <i class="ri-key-2-line"></i>
+            </span>
+            <div>
+              <div style="font-size:0.92rem; font-weight:800; color:#0f172a;">
+                ការបញ្ចូលពិន្ទុដោយអក្សរសម្ងាត់ (Desktop &amp; Mobile)
+              </div>
+              <div id="slsSecretEntryStatusDesc" style="font-size:0.79rem; color:#15803d; font-weight:600;">
+                ● កំពុងបើក — លោកគ្រូ អ្នកគ្រូអាចបញ្ចូលពិន្ទុតាមអក្សរសម្ងាត់បាន
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btnToggleSecretScoreEntryModal" class="btn btn-sm"
+            style="background:#dc2626; color:#fff; border:none; font-weight:700; padding:0.48rem 0.95rem; border-radius:8px; display:inline-flex; align-items:center; gap:0.35rem;">
+            <i class="ri-lock-2-fill"></i> <span>បិទការបញ្ចូលតាមអក្សរសម្ងាត់</span>
+          </button>
+        </div>
+
         <div
           style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem;">
           <div>

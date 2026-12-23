@@ -37102,9 +37102,12 @@ class ScoreManagementApp {
     const nowIso = new Date().toISOString();
     const cfg = this.getSupabaseConfig();
     const session = this.getSupabaseAuthSession();
-    const updatedBy = (session && session.user && session.user.email)
-      ? session.user.email
-      : ((cfg && cfg.teacherName) || 'teacher_desktop');
+    const curUser = (typeof this.getCurrentUserAccount === 'function') ? this.getCurrentUserAccount() : null;
+    const updatedBy = (curUser && (curUser.displayName || curUser.username))
+      ? (curUser.displayName || curUser.username)
+      : ((session && session.user && session.user.email)
+        ? session.user.email
+        : ((cfg && cfg.teacherName) || 'Admin'));
     const roomRowsToPush = [];
 
     inputs.forEach(inp => {
@@ -45893,9 +45896,12 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     if (!cfg || !cfg.url || !cfg.key) return false;
 
     const session = this.getSupabaseAuthSession();
-    const updatedBy = (session && session.user && session.user.email)
-      ? session.user.email
-      : (cfg.teacherName || 'teacher');
+    const curUser = (typeof this.getCurrentUserAccount === 'function') ? this.getCurrentUserAccount() : null;
+    const updatedBy = (curUser && (curUser.displayName || curUser.username))
+      ? (curUser.displayName || curUser.username)
+      : ((session && session.user && session.user.email)
+        ? session.user.email
+        : (cfg.teacherName || 'Admin'));
     const nowIso = new Date().toISOString();
     const snapshot = this.getSupabaseSyncSnapshot(cfg.url);
     const snapKey = (s, p, c) => `${s}\u0001${p}\u0001${c}`;
