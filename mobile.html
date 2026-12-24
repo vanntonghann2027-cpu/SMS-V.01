@@ -3955,7 +3955,7 @@
         filledBanner.style.display = 'none';
         return { filledCount: 0, firstUnfilledIndex: 0 };
       }
-      const { studentsInRoom, activePeriodKey, foundSubCode, subDef } = state.currentBundle;
+      const { studentsInRoom, activePeriodKey, foundSubCode, subDef, foundGrade, foundRoom } = state.currentBundle;
       let filledCount = 0;
       let firstUnfilledIndex = -1;
       studentsInRoom.forEach((stu, idx) => {
@@ -4248,7 +4248,7 @@
 
     function updateBottomSyncProgress() {
       if (!state.currentBundle) return;
-      const { studentsInRoom, activePeriodKey, foundSubCode, subDef } = state.currentBundle;
+      const { studentsInRoom, activePeriodKey, foundSubCode, subDef, foundGrade, foundRoom } = state.currentBundle;
       let filled = 0;
       studentsInRoom.forEach(stu => {
         const sId = String(stu.studentId || stu.id);
@@ -4523,7 +4523,7 @@
       }
       const cfg = getConfig();
       const teacherName = getMobileActorName();
-      const { studentsInRoom, activePeriodKey, foundSubCode, subDef } = state.currentBundle;
+      const { studentsInRoom, activePeriodKey, foundSubCode, subDef, foundGrade, foundRoom } = state.currentBundle;
       const nowIso = new Date().toISOString();
       const rowsToUpsert = [];
       const localScoresList = [];

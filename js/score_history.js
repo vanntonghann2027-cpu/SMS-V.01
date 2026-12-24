@@ -578,6 +578,7 @@
     style.textContent = `
       .sms-alert-bell-btn {
         position: relative;
+        overflow: visible !important;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -597,10 +598,10 @@
         border-color: #93c5fd;
       }
       .sms-alert-bell-btn.has-unread {
-        background: #fef2f2;
-        color: #dc2626;
-        border-color: #fca5a5;
-        animation: smsBellPulse 2s infinite;
+        background: #fee2e2 !important;
+        color: #dc2626 !important;
+        border-color: #ef4444 !important;
+        animation: smsBellPulse 1.6s infinite;
       }
       @keyframes smsBellPulse {
         0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
@@ -925,30 +926,60 @@
         if (!Array.isArray(rows)) continue;
 
         if (!app.scores || typeof app.scores !== 'object') app.scores = {};
-        rows.forEach(r => {
-          if (!r || !r.student_id || r.score === null || r.score === undefined) return;
-          const sid = String(r.student_id);
-          const normSub = canonicalSub(r.subject_code);
-          // Protect Admin's currently focused cell!
-          if (activeStu && sid === activeStu && normSub === activeSub) return;
+        const touchedStudentPeriods = new Set();
+        app._isPullingFromSupabase = true;
+        try {
+          rows.forEach(r => {
+            if (!r || !r.student_id || r.score === null || r.score === undefined) return;
+            const sid = String(r.student_id);
+            const pKeyRow = String(r.period_key || pKey);
+            const rawSub = String(r.subject_code || al.subjectCode);
+            const normSub = canonicalSub(rawSub);
+            // Protect Admin's currently focused cell!
+            if (activeStu && sid === activeStu && normSub === activeSub) return;
 
-          if (!app.scores[sid]) app.scores[sid] = {};
-          if (!app.scores[sid][r.period_key]) app.scores[sid][r.period_key] = {};
-          app.scores[sid][r.period_key][r.subject_code] = Number(r.score);
-          app.scores[sid][r.period_key][normSub] = Number(r.score);
-          mergedCells++;
-
-          // Live in-place DOM update if this student & subject are currently visible in the gradebook table!
-          const curP = app.currentPeriod || app.activeScorePeriod || '';
-          const pMatch = (r.period_key === curP) || (r.period_key === 'test_early' && curP === 'year_start_test') || (r.period_key === 'year_start_test' && curP === 'test_early');
-          if (pMatch) {
-            const inp = document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(normSub)}"]`)
-              || document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(r.subject_code)}"]`);
-            if (inp && inp !== document.activeElement) {
-              inp.value = Number(r.score);
-              inp.classList.add('sms-cell-flash');
-              setTimeout(() => inp.classList.remove('sms-cell-flash'), 1600);
+            const numVal = Number(r.score);
+            if (!app.scores[sid]) app.scores[sid] = {};
+            if (!app.scores[sid][pKeyRow]) app.scores[sid][pKeyRow] = {};
+            if (typeof app.setSubjectScore === 'function') {
+              app.setSubjectScore(sid, pKeyRow, rawSub, numVal);
+              if (normSub && normSub !== rawSub) {
+                app.setSubjectScore(sid, pKeyRow, normSub, numVal);
+              }
+            } else {
+              app.scores[sid][pKeyRow][rawSub] = numVal;
+              app.scores[sid][pKeyRow][normSub] = numVal;
             }
+            touchedStudentPeriods.add(`${sid}|||${pKeyRow}`);
+            mergedCells++;
+
+            // Live in-place DOM update if this student & subject are currently visible in the gradebook table!
+            const curP = app.currentPeriod || app.activeScorePeriod || '';
+            const pMatch = (pKeyRow === curP) || (pKeyRow === 'test_early' && curP === 'year_start_test') || (pKeyRow === 'year_start_test' && curP === 'test_early');
+            if (pMatch) {
+              const inp = document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(normSub)}"]`)
+                || document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(rawSub)}"]`);
+              if (inp && inp !== document.activeElement) {
+                inp.value = numVal;
+                inp.classList.add('sms-cell-flash');
+                setTimeout(() => inp.classList.remove('sms-cell-flash'), 1600);
+              }
+            }
+          });
+        } finally {
+          app._isPullingFromSupabase = false;
+        }
+
+        // Sync Khmer sub-scores & Exam Scores -> Grade Sheet (exact same post-processing as pullFromSupabase!)
+        touchedStudentPeriods.forEach(pair => {
+          const [sId, pk] = pair.split('|||');
+          const stu = Array.isArray(app.students) ? app.students.find(s => String(s.id) === String(sId)) : null;
+          const stuGrade = (stu && typeof app.getStandardGradeKey === 'function') ? app.getStandardGradeKey(stu.class) : 'grade_7';
+          if (typeof app.autoCalcKhmerScore === 'function') {
+            try { app.autoCalcKhmerScore(sId, pk, stuGrade); } catch (_) { }
+          }
+          if (typeof app.syncExamScoresToGradeSheet === 'function') {
+            try { app.syncExamScoresToGradeSheet(sId, pk); } catch (_) { }
           }
         });
 
@@ -958,11 +989,35 @@
       saveAlertSets();
       updateBellBadgeUi();
 
-      // Persist merged scores safely without page refresh, and refresh table calculations if Admin isn't mid-typing
+      // Persist merged scores safely without page refresh, and refresh active view (Secret Code OR Gradebook/Reports)
       if (mergedCells > 0) {
-        if (typeof app.saveState === 'function') app.saveState();
-        if (!activeStu && typeof app.renderTable === 'function') {
-          try { app.renderTable(); } catch (_) { }
+        app._skipSupabaseAutoSync = true;
+        try {
+          if (typeof app.flushSaveState === 'function') {
+            await app.flushSaveState({ skipSupabaseAutoSync: true });
+          } else if (typeof app.saveState === 'function') {
+            app.saveState(false);
+          }
+        } finally {
+          app._skipSupabaseAutoSync = false;
+        }
+
+        const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[app.currentPeriod] : null;
+        const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
+        if (isSecretViewActive) {
+          // If a single secret-code alert was pulled and Admin isn't typing, optionally refresh the loaded secret room
+          if (app.inputSearchSecretCode && app.inputSearchSecretCode.value.trim() && typeof app.fetchSecretRoomScores === 'function') {
+            app.fetchSecretRoomScores();
+          } else if (list.length === 1 && list[0].secretCode && app.inputSearchSecretCode && typeof app.fetchSecretRoomScores === 'function') {
+            app.inputSearchSecretCode.value = list[0].secretCode;
+            app.fetchSecretRoomScores();
+          }
+        } else if (!activeStu) {
+          if (typeof app.renderCurrentView === 'function') {
+            try { app.renderCurrentView(); } catch (_) { }
+          } else if (typeof app.renderTable === 'function') {
+            try { app.renderTable(); } catch (_) { }
+          }
         }
         await pullHistoryFromCloud();
       }
@@ -1196,14 +1251,19 @@
       bellBtn.addEventListener('click', openScoreAlertsModal);
     }
 
-    // Poll every 12 seconds when tab is visible (tiny ~5KB JSON, zero impact on Admin typing)
+    // Poll every 5 seconds when tab is visible + immediately on focus/visibility so bell lights up right away
     pollScoreSubmissionAlerts({ silent: true });
+    setTimeout(() => pollScoreSubmissionAlerts({ silent: true }), 2500);
+    window.addEventListener('focus', () => pollScoreSubmissionAlerts({ silent: true }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') pollScoreSubmissionAlerts({ silent: true });
+    });
     clearInterval(alertPollTimer);
     alertPollTimer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         pollScoreSubmissionAlerts({ silent: true });
       }
-    }, 12000);
+    }, 5000);
   }
 
   document.addEventListener('DOMContentLoaded', initScoreHistory);
