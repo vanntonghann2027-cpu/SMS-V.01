@@ -46192,20 +46192,35 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         }, cfg);
       }
 
-      // Upsert user_accounts_meta into sms_app_state (Admin or whenever accounts exist)
+      // Upsert user_accounts_meta into sms_app_state (ALWAYS merge with latest remote first
+      // so Desktop sync NEVER overwrites passwords teachers already changed on Mobile!)
       if (typeof this.normalizeUserAccounts === 'function' && (!this.isHomeroomTeacherUser || !this.isHomeroomTeacherUser())) {
-        const uaPayload = this.normalizeUserAccounts(this.userAccounts);
-        const uaPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
-          method: 'PATCH',
-          headers: { 'Prefer': 'return=minimal' },
-          body: JSON.stringify({ value: uaPayload, updated_at: nowIso })
-        }, cfg);
-        if (!uaPatch.ok) {
-          await this.supabaseFetch('/rest/v1/sms_app_state', {
-            method: 'POST',
+        if (typeof this.syncUserAccountsToCloud === 'function') {
+          await this.syncUserAccountsToCloud({ cfg });
+        } else {
+          let uaPayload = this.normalizeUserAccounts(this.userAccounts);
+          try {
+            const curUaRes = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value', { method: 'GET' }, cfg);
+            if (curUaRes && curUaRes.ok && typeof this.mergeUserAccountLists === 'function') {
+              const curUaRows = await curUaRes.json();
+              if (Array.isArray(curUaRows) && curUaRows[0] && Array.isArray(curUaRows[0].value)) {
+                uaPayload = this.mergeUserAccountLists(uaPayload, curUaRows[0].value);
+                this.userAccounts = uaPayload;
+              }
+            }
+          } catch (_) { }
+          const uaPatch = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
+            method: 'PATCH',
             headers: { 'Prefer': 'return=minimal' },
-            body: JSON.stringify([{ key: 'user_accounts_meta', value: uaPayload, updated_at: nowIso }])
+            body: JSON.stringify({ value: uaPayload, updated_at: nowIso })
           }, cfg);
+          if (!uaPatch.ok) {
+            await this.supabaseFetch('/rest/v1/sms_app_state', {
+              method: 'POST',
+              headers: { 'Prefer': 'return=minimal' },
+              body: JSON.stringify([{ key: 'user_accounts_meta', value: uaPayload, updated_at: nowIso }])
+            }, cfg);
+          }
         }
       }
 

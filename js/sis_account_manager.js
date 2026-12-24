@@ -266,7 +266,12 @@
     if (typeof app.cacheUserAccountsLocally === 'function') app.cacheUserAccountsLocally();
     if (typeof app.updateSidebarUserCountBadge === 'function') app.updateSidebarUserCountBadge();
     if (typeof app.saveState === 'function') app.saveState(false, 200);
-    pushMetaToCloud('user_accounts_meta', app.userAccounts || []);
+    // Use safe merge-before-push so Admin edits never overwrite teachers' Mobile password changes
+    if (typeof app.syncUserAccountsToCloud === 'function') {
+      app.syncUserAccountsToCloud();
+    } else {
+      pushMetaToCloud('user_accounts_meta', app.userAccounts || []);
+    }
     // Also sync teacher_management_meta (teachers + phone + homeroomAssignments + subjectAssignments)
     // so Mobile SIS login-by-phone and teaching subjects work immediately!
     pushMetaToCloud('teacher_management_meta', buildSlimTeacherManagementMeta());

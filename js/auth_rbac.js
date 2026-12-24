@@ -331,24 +331,52 @@
     return false;
   };
 
-  AppProto.syncUserAccountsToCloud = async function () {
-    if (typeof this.supabaseFetch !== 'function') return;
+  AppProto.syncUserAccountsToCloud = async function (options = {}) {
+    if (typeof this.supabaseFetch !== 'function') return false;
     try {
-      const payload = this.normalizeUserAccounts(this.userAccounts);
+      const cfg = (options && options.cfg) || (typeof this.getSupabaseConfig === 'function' ? this.getSupabaseConfig() : undefined);
+      let payload = this.normalizeUserAccounts(this.userAccounts);
+
+      // CRITICAL: Always fetch & merge remote user_accounts_meta BEFORE pushing
+      // so Desktop never overwrites passwords that teachers already changed on Mobile!
+      if (!options || !options.forceOverwrite) {
+        try {
+          const getRes = await this.supabaseFetch(
+            '/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value',
+            { method: 'GET' },
+            cfg
+          );
+          if (getRes && getRes.ok) {
+            const rows = await getRes.json();
+            if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].value)) {
+              payload = this.mergeUserAccountLists(payload, rows[0].value);
+              this.userAccounts = payload;
+              this.cacheUserAccountsLocally();
+            }
+          }
+        } catch (mergeErr) {
+          console.warn('syncUserAccountsToCloud pre-merge warning:', mergeErr);
+        }
+      }
+
       const nowIso = new Date().toISOString();
       const res = await this.supabaseFetch('/rest/v1/sms_app_state?on_conflict=key', {
         method: 'POST',
         headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify([{ key: 'user_accounts_meta', value: payload, updated_at: nowIso }])
-      });
+      }, cfg);
       if (!res || !res.ok) {
-        await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
+        const patchRes = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.user_accounts_meta', {
           method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
           body: JSON.stringify({ value: payload, updated_at: nowIso })
-        });
+        }, cfg);
+        return Boolean(patchRes && patchRes.ok);
       }
+      return true;
     } catch (e) {
       console.warn('syncUserAccountsToCloud warning:', e);
+      return false;
     }
   };
 

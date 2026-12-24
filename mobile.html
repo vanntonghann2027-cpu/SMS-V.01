@@ -6675,13 +6675,30 @@
       }
 
       try {
+        const prevHash = acc.passwordHash;
+        const prevDefault = acc.isDefaultPassword;
+        const prevUpdatedAt = acc.updatedAt;
+
         acc.passwordHash = sisHashPass(acc.username, newPw);
         acc.isDefaultPassword = false;
         acc.updatedAt = new Date().toISOString();
+
+        // Sync to Cloud FIRST and verify success (retry once if transient network blip)
+        let synced = await syncSisUserAccountsToCloud(acc);
+        if (!synced) {
+          synced = await syncSisUserAccountsToCloud(acc);
+        }
+        if (!synced) {
+          // Revert local in-memory state so user can retry immediately
+          acc.passwordHash = prevHash;
+          acc.isDefaultPassword = prevDefault;
+          acc.updatedAt = prevUpdatedAt;
+          showCpErr('⚠️ មិនអាចភ្ជាប់អ៊ីនធឺណិតដើម្បីរក្សាទុកពាក្យសម្ងាត់ថ្មីលើ Cloud បានទេ! សូមពិនិត្យអ៊ីនធឺណិត រួចចុចរក្សាទុកម្តងទៀត។');
+          return;
+        }
+
         u.mustChangePassword = false;
         try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(u)); } catch (_) { }
-
-        await syncSisUserAccountsToCloud(acc);
 
         const wasForced = sisForcePasswordChange;
         closeSisChangePasswordModal(true);
