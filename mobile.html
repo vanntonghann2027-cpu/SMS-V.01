@@ -5288,11 +5288,38 @@
       return `${d}/${m}/${y}`;
     }
 
+    function getLocalTodayIso() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const MOBILE_SUB_LOCK_ALIASES = {
+      kh_dict: ['kh_dict', 'kh'],
+      kh_essay: ['kh_essay', 'kh'],
+      hist: ['hist', 'his'],
+      his: ['his', 'hist'],
+      civics: ['civics', 'moral'],
+      moral: ['moral', 'civics'],
+      lag: ['lag', 'eng'],
+      eng: ['eng', 'lag']
+    };
+
     function checkScoreLockRule(className, subCode, periodKey) {
       // Admin can always enter/review scores; Teachers require Admin to explicitly open & set valid start/end dates!
       const isAdmin = Boolean(sisState.user && sisState.user.role === 'admin');
       const byClass = (sisState.scoreLockSchedule && sisState.scoreLockSchedule.byClass) || {};
-      const rule = byClass?.[className]?.[subCode]?.[periodKey] || null;
+      const classRules = byClass[className] || byClass[String(className || '').toUpperCase()] || {};
+      const candidates = MOBILE_SUB_LOCK_ALIASES[subCode] || [subCode];
+      let rule = null;
+      for (const c of candidates) {
+        if (classRules[c] && classRules[c][periodKey]) {
+          rule = classRules[c][periodKey];
+          break;
+        }
+      }
 
       if (!rule || rule.locked) {
         return {
@@ -5310,7 +5337,7 @@
           endDate: rule.endDate || ''
         };
       }
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalTodayIso();
       if (today < rule.startDate) {
         return {
           isLocked: !isAdmin,
@@ -5576,6 +5603,25 @@
           }
         }
 
+        // Always refresh score_lock_schedule_meta quietly so Admin's latest ON/OFF toggle takes effect immediately
+        const cfgForLock = getConfig();
+        if (cfgForLock.url && cfgForLock.key) {
+          try {
+            const lockRes = await supabaseFetch(
+              cfgForLock,
+              `/rest/v1/sms_app_state?key=eq.score_lock_schedule_meta&select=value`,
+              {},
+              5000
+            );
+            if (lockRes && lockRes.ok) {
+              const lockRows = await lockRes.json();
+              if (Array.isArray(lockRows) && lockRows[0] && lockRows[0].value && typeof lockRows[0].value === 'object') {
+                sisState.scoreLockSchedule = lockRows[0].value;
+              }
+            }
+          } catch (_) { }
+        }
+
         s.fullMaxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode, s.periodKey);
         const eligible20 = isMobileScore20Eligible(s.periodKey);
         const typeRow = document.getElementById('sisScoreTypeRow');
@@ -5606,14 +5652,19 @@
           s.maxScore = s.fullMaxScore;
           s.effectivePeriodKey = s.periodKey;
         }
-        s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
-        if (eligible20 && s.scoreType === 'p20' && !isMobileScore20EntryAllowed()) {
-          s.lockInfo = {
-            isLocked: true,
-            reason: '🔒 ការបញ្ចូលពិន្ទុ ២០% ត្រូវបានបិទដោយ Admin',
-            startDate: '',
-            endDate: ''
-          };
+        if (eligible20 && s.scoreType === 'p20') {
+          if (isMobileScore20EntryAllowed()) {
+            s.lockInfo = { isLocked: false, reason: '', startDate: '', endDate: '' };
+          } else {
+            s.lockInfo = {
+              isLocked: true,
+              reason: '🔒 ការបញ្ចូលពិន្ទុ ២០% ត្រូវបានបិទដោយ Admin',
+              startDate: '',
+              endDate: ''
+            };
+          }
+        } else {
+          s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
         }
 
         const bannerEl = document.getElementById('sisValidityBanner');

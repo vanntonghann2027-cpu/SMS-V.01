@@ -385,6 +385,26 @@
     return html;
   }
 
+  function updateCalendarHoverHighlight() {
+    const pop = document.getElementById('slsDualCalendarPopover');
+    if (!pop) return;
+    const rangeA = calState.startDate;
+    const rangeB = calState.pickingEnd && calState.hoverDate ? calState.hoverDate : calState.endDate;
+    const lo = (rangeA && rangeB) ? (rangeA <= rangeB ? rangeA : rangeB) : rangeA;
+    const hi = (rangeA && rangeB) ? (rangeA <= rangeB ? rangeB : rangeA) : rangeA;
+
+    pop.querySelectorAll('.sls-cal-day').forEach(btn => {
+      if (btn.classList.contains('is-other')) return;
+      const iso = btn.dataset.iso;
+      btn.classList.remove('is-start', 'is-end', 'is-in-range');
+      if (lo && hi) {
+        if (iso === lo) btn.classList.add('is-start');
+        else if (iso === hi) btn.classList.add('is-end');
+        else if (iso > lo && iso < hi) btn.classList.add('is-in-range');
+      }
+    });
+  }
+
   function renderCalendarPopover() {
     const pop = ensureCalendarPopover();
     const y1 = calState.viewYear;
@@ -446,10 +466,14 @@
       btn.addEventListener('mouseenter', () => {
         if (calState.pickingEnd) {
           calState.hoverDate = btn.dataset.iso;
-          renderCalendarPopover();
+          updateCalendarHoverHighlight();
         }
       });
-      btn.addEventListener('click', () => {
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+      });
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const picked = btn.dataset.iso;
         if (!calState.pickingEnd) {
           calState.startDate = picked;
@@ -459,12 +483,12 @@
           renderCalendarPopover();
         } else {
           const s = picked < calState.startDate ? picked : calState.startDate;
-          const e = picked < calState.startDate ? calState.startDate : picked;
+          const eDate = picked < calState.startDate ? calState.startDate : picked;
           calState.startDate = s;
-          calState.endDate = e;
+          calState.endDate = eDate;
           calState.pickingEnd = false;
           calState.hoverDate = '';
-          if (typeof calState.onSelect === 'function') calState.onSelect(s, e);
+          if (typeof calState.onSelect === 'function') calState.onSelect(s, eDate);
           closeCalendarPopover();
         }
       });
