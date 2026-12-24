@@ -31,11 +31,641 @@
     }
   };
 
-  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, updatedAt: '' };
+  const KHMER_MONTHS = [
+    'មករា', 'កុម្ភៈ', 'មីនា', 'មេសា', 'ឧសភា', 'មិថុនា',
+    'កក្កដា', 'សីហា', 'កញ្ញា', 'តុលា', 'វិច្ឆិកា', 'ធ្នូ'
+  ];
+  const KHMER_WEEKDAYS = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'];
+
+  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, score20EntryEnabled: true, updatedAt: '' };
   let activeSemester = 'sem1';
+
+  function formatIsoDisplay(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function formatRangeText(startDate, endDate) {
+    if (startDate && endDate) return `${formatIsoDisplay(startDate)} - ${formatIsoDisplay(endDate)}`;
+    if (startDate) return formatIsoDisplay(startDate);
+    return '';
+  }
+
+  function pad2(n) {
+    return n < 10 ? `0${n}` : String(n);
+  }
+
+  function toIsoDate(year, month0, day) {
+    return `${year}-${pad2(month0 + 1)}-${pad2(day)}`;
+  }
+
+  function getIsoWeekNumber(dateObj) {
+    const d = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  }
+
+  function injectScoreLockStyles() {
+    if (document.getElementById('slsModernStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'slsModernStyles';
+    style.textContent = `
+      .sls-month-header-btn {
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+      .sls-month-header-btn:hover {
+        background: #dbeafe !important;
+        color: #1d4ed8 !important;
+      }
+      .sls-cell-wrap {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.15rem 0.2rem;
+      }
+      .sls-cell-lock-btn {
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        padding: 0.2rem;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        transition: transform 0.12s ease, background 0.12s ease;
+        flex-shrink: 0;
+      }
+      .sls-cell-lock-btn:hover {
+        background: rgba(15, 23, 42, 0.06);
+        transform: scale(1.08);
+      }
+      .sls-range-input {
+        width: 100%;
+        min-width: 155px;
+        padding: 0.42rem 0.6rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        font-size: 0.78rem;
+        font-family: inherit;
+        color: #334155;
+        background: #ffffff;
+        cursor: pointer;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .sls-range-input::placeholder {
+        color: #94a3b8;
+      }
+      .sls-range-input:hover,
+      .sls-range-input:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      }
+      .sls-cal-popover {
+        position: fixed;
+        z-index: 10050;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22);
+        padding: 0.85rem 1rem 0.75rem;
+        display: none;
+        width: 560px;
+        max-width: calc(100vw - 20px);
+        font-family: inherit;
+      }
+      .sls-cal-popover.open { display: block; }
+      .sls-cal-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.65rem;
+        padding: 0 0.25rem;
+      }
+      .sls-cal-nav-btn {
+        border: none;
+        background: transparent;
+        color: #0f172a;
+        font-size: 1.15rem;
+        font-weight: 700;
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .sls-cal-nav-btn:hover { background: #f1f5f9; }
+      .sls-cal-titles {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        text-align: center;
+        font-weight: 700;
+        font-size: 0.94rem;
+        color: #0f172a;
+      }
+      .sls-cal-months {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .sls-cal-month {
+        padding: 0.5rem 0.55rem;
+      }
+      .sls-cal-month:first-child {
+        border-right: 1px solid #e2e8f0;
+      }
+      .sls-cal-grid {
+        display: grid;
+        grid-template-columns: 28px repeat(7, 1fr);
+        row-gap: 2px;
+        align-items: center;
+        text-align: center;
+      }
+      .sls-cal-dow {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #64748b;
+        padding: 0.25rem 0;
+      }
+      .sls-cal-wk {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: #22c55e;
+        padding: 0.25rem 0;
+      }
+      .sls-cal-day {
+        border: none;
+        background: transparent;
+        height: 30px;
+        font-size: 0.82rem;
+        font-family: Inter, inherit;
+        color: #1e293b;
+        cursor: pointer;
+        border-radius: 6px;
+        transition: background 0.1s ease, color 0.1s ease;
+      }
+      .sls-cal-day:hover { background: #e0f2fe; color: #0369a1; }
+      .sls-cal-day.is-other { color: #cbd5e1; }
+      .sls-cal-day.is-in-range { background: #dbeafe; color: #1e40af; border-radius: 0; }
+      .sls-cal-day.is-start,
+      .sls-cal-day.is-end {
+        background: #1d4ed8 !important;
+        color: #ffffff !important;
+        font-weight: 700;
+        border-radius: 6px;
+      }
+      .sls-cal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 0.65rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+        font-size: 0.78rem;
+        color: #475569;
+      }
+      .sls-bulk-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.48);
+        z-index: 10020;
+        display: none;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 7vh;
+      }
+      .sls-bulk-backdrop.open { display: flex; }
+      .sls-bulk-card {
+        background: #ffffff;
+        border-radius: 12px;
+        width: 100%;
+        max-width: 560px;
+        box-shadow: 0 22px 50px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+      }
+      .sls-bulk-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .sls-bulk-header h3 {
+        margin: 0;
+        font-size: 1.05rem;
+        color: #0f172a;
+        font-weight: 700;
+      }
+      .sls-bulk-body {
+        padding: 1.1rem 1.25rem;
+        display: grid;
+        grid-template-columns: 1fr 1.35fr;
+        gap: 0.9rem 1.25rem;
+        align-items: start;
+      }
+      .sls-bulk-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.55rem;
+        padding: 0.85rem 1.25rem;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+      }
+      @media (max-width: 640px) {
+        .sls-cal-months { grid-template-columns: 1fr; }
+        .sls-cal-month:first-child { border-right: none; border-bottom: 1px solid #e2e8f0; }
+        .sls-cal-titles { grid-template-columns: 1fr; }
+        .sls-bulk-body { grid-template-columns: 1fr; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  /* ---- Dual-Month Khmer Calendar Range Picker Popover ---- */
+  const calState = {
+    viewYear: new Date().getFullYear(),
+    viewMonth0: new Date().getMonth(),
+    startDate: '',
+    endDate: '',
+    hoverDate: '',
+    pickingEnd: false,
+    anchorEl: null,
+    onSelect: null
+  };
+
+  function ensureCalendarPopover() {
+    let pop = document.getElementById('slsDualCalendarPopover');
+    if (pop) return pop;
+    pop = document.createElement('div');
+    pop.id = 'slsDualCalendarPopover';
+    pop.className = 'sls-cal-popover';
+    document.body.appendChild(pop);
+
+    document.addEventListener('mousedown', (e) => {
+      if (!pop.classList.contains('open')) return;
+      if (pop.contains(e.target)) return;
+      if (calState.anchorEl && calState.anchorEl.contains(e.target)) return;
+      closeCalendarPopover();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && pop.classList.contains('open')) closeCalendarPopover();
+    });
+    return pop;
+  }
+
+  function closeCalendarPopover() {
+    const pop = document.getElementById('slsDualCalendarPopover');
+    if (pop) pop.classList.remove('open');
+    calState.anchorEl = null;
+    calState.pickingEnd = false;
+    calState.hoverDate = '';
+  }
+
+  function buildSingleMonthHtml(year, month0) {
+    const firstDay = new Date(year, month0, 1);
+    const startDow = firstDay.getDay(); // 0=Sun..6=Sat
+    const daysInMonth = new Date(year, month0 + 1, 0).getDate();
+    const prevMonthDays = new Date(year, month0, 0).getDate();
+
+    const cells = [];
+    // Leading days from previous month
+    for (let i = startDow - 1; i >= 0; i--) {
+      const d = prevMonthDays - i;
+      const dt = new Date(year, month0 - 1, d);
+      cells.push({ iso: toIsoDate(dt.getFullYear(), dt.getMonth(), dt.getDate()), day: d, other: true, dt });
+    }
+    // Current month days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, month0, d);
+      cells.push({ iso: toIsoDate(year, month0, d), day: d, other: false, dt });
+    }
+    // Trailing days to complete 6 rows (42 cells)
+    let nextDay = 1;
+    while (cells.length < 42) {
+      const dt = new Date(year, month0 + 1, nextDay);
+      cells.push({ iso: toIsoDate(dt.getFullYear(), dt.getMonth(), dt.getDate()), day: nextDay, other: true, dt });
+      nextDay++;
+    }
+
+    const rangeA = calState.startDate;
+    const rangeB = calState.pickingEnd && calState.hoverDate ? calState.hoverDate : calState.endDate;
+    const lo = (rangeA && rangeB) ? (rangeA <= rangeB ? rangeA : rangeB) : rangeA;
+    const hi = (rangeA && rangeB) ? (rangeA <= rangeB ? rangeB : rangeA) : rangeA;
+
+    let html = '<div class="sls-cal-month"><div class="sls-cal-grid">';
+    html += '<div></div>' + KHMER_WEEKDAYS.map(w => `<div class="sls-cal-dow">${w}</div>`).join('');
+
+    for (let row = 0; row < 6; row++) {
+      const rowCells = cells.slice(row * 7, row * 7 + 7);
+      const wkNum = getIsoWeekNumber(rowCells[3].dt);
+      html += `<div class="sls-cal-wk">${wkNum}</div>`;
+      rowCells.forEach(c => {
+        const cls = ['sls-cal-day'];
+        if (c.other) cls.push('is-other');
+        if (lo && hi && !c.other) {
+          if (c.iso === lo) cls.push('is-start');
+          else if (c.iso === hi) cls.push('is-end');
+          else if (c.iso > lo && c.iso < hi) cls.push('is-in-range');
+        }
+        html += `<button type="button" class="${cls.join(' ')}" data-iso="${c.iso}">${c.day}</button>`;
+      });
+    }
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderCalendarPopover() {
+    const pop = ensureCalendarPopover();
+    const y1 = calState.viewYear;
+    const m1 = calState.viewMonth0;
+    const nextDt = new Date(y1, m1 + 1, 1);
+    const y2 = nextDt.getFullYear();
+    const m2 = nextDt.getMonth();
+
+    const preview = calState.startDate
+      ? (calState.endDate
+        ? `ជួរកាលបរិច្ឆេទ៖ <strong>${formatRangeText(calState.startDate, calState.endDate)}</strong>`
+        : `ថ្ងៃចាប់ផ្ដើម៖ <strong>${formatIsoDisplay(calState.startDate)}</strong> — សូមជ្រើសថ្ងៃផុតកំណត់`)
+      : 'សូមចុចជ្រើសថ្ងៃចាប់ផ្ដើម និងថ្ងៃផុតកំណត់';
+
+    pop.innerHTML = `
+      <div class="sls-cal-topbar">
+        <button type="button" class="sls-cal-nav-btn" id="slsCalPrev" title="ខែមុន">&#8249;</button>
+        <div class="sls-cal-titles">
+          <div>${KHMER_MONTHS[m1]} &nbsp;&nbsp; ${y1}</div>
+          <div>${KHMER_MONTHS[m2]} &nbsp;&nbsp; ${y2}</div>
+        </div>
+        <button type="button" class="sls-cal-nav-btn" id="slsCalNext" title="ខែបន្ទាប់">&#8250;</button>
+      </div>
+      <div class="sls-cal-months">
+        ${buildSingleMonthHtml(y1, m1)}
+        ${buildSingleMonthHtml(y2, m2)}
+      </div>
+      <div class="sls-cal-footer">
+        <div>${preview}</div>
+        <div style="display:flex; gap:0.4rem;">
+          <button type="button" id="slsCalClear" style="border:1px solid #cbd5e1; background:#fff; color:#475569; padding:0.25rem 0.65rem; border-radius:6px; font-size:0.76rem; font-weight:700; cursor:pointer; font-family:inherit;">សម្អាត</button>
+          <button type="button" id="slsCalClose" style="border:none; background:#1d4ed8; color:#fff; padding:0.25rem 0.7rem; border-radius:6px; font-size:0.76rem; font-weight:700; cursor:pointer; font-family:inherit;">បិទ</button>
+        </div>
+      </div>
+    `;
+
+    pop.querySelector('#slsCalPrev').addEventListener('click', () => {
+      const d = new Date(calState.viewYear, calState.viewMonth0 - 1, 1);
+      calState.viewYear = d.getFullYear();
+      calState.viewMonth0 = d.getMonth();
+      renderCalendarPopover();
+    });
+    pop.querySelector('#slsCalNext').addEventListener('click', () => {
+      const d = new Date(calState.viewYear, calState.viewMonth0 + 1, 1);
+      calState.viewYear = d.getFullYear();
+      calState.viewMonth0 = d.getMonth();
+      renderCalendarPopover();
+    });
+    pop.querySelector('#slsCalClear').addEventListener('click', () => {
+      calState.startDate = '';
+      calState.endDate = '';
+      calState.pickingEnd = false;
+      if (typeof calState.onSelect === 'function') calState.onSelect('', '');
+      closeCalendarPopover();
+    });
+    pop.querySelector('#slsCalClose').addEventListener('click', () => closeCalendarPopover());
+
+    pop.querySelectorAll('.sls-cal-day').forEach(btn => {
+      btn.addEventListener('mouseenter', () => {
+        if (calState.pickingEnd) {
+          calState.hoverDate = btn.dataset.iso;
+          renderCalendarPopover();
+        }
+      });
+      btn.addEventListener('click', () => {
+        const picked = btn.dataset.iso;
+        if (!calState.pickingEnd) {
+          calState.startDate = picked;
+          calState.endDate = '';
+          calState.hoverDate = picked;
+          calState.pickingEnd = true;
+          renderCalendarPopover();
+        } else {
+          const s = picked < calState.startDate ? picked : calState.startDate;
+          const e = picked < calState.startDate ? calState.startDate : picked;
+          calState.startDate = s;
+          calState.endDate = e;
+          calState.pickingEnd = false;
+          calState.hoverDate = '';
+          if (typeof calState.onSelect === 'function') calState.onSelect(s, e);
+          closeCalendarPopover();
+        }
+      });
+    });
+  }
+
+  function openCalendarPopover(anchorEl, initStart, initEnd, onSelect) {
+    const pop = ensureCalendarPopover();
+    calState.anchorEl = anchorEl;
+    calState.startDate = initStart || '';
+    calState.endDate = initEnd || '';
+    calState.pickingEnd = false;
+    calState.hoverDate = '';
+    calState.onSelect = onSelect;
+
+    if (initStart && /^\d{4}-\d{2}-\d{2}$/.test(initStart)) {
+      const [y, m] = initStart.split('-').map(Number);
+      calState.viewYear = y;
+      calState.viewMonth0 = m - 1;
+    } else {
+      const now = new Date();
+      calState.viewYear = now.getFullYear();
+      calState.viewMonth0 = now.getMonth();
+    }
+
+    renderCalendarPopover();
+    pop.classList.add('open');
+
+    // Smart viewport positioning below or above anchorEl
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 560;
+    const popH = pop.offsetHeight || 340;
+    let left = rect.left;
+    if (left + popW > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - popW - 12);
+    }
+    let top = rect.bottom + 6;
+    if (top + popH > window.innerHeight - 12) {
+      top = Math.max(12, rect.top - popH - 6);
+    }
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  /* ---- Bulk Month Config Modal (Click Month Header -> Apply to ALL Subjects) ---- */
+  let bulkMonthCtx = null;
+
+  function ensureBulkMonthModal() {
+    let backdrop = document.getElementById('slsBulkMonthModal');
+    if (backdrop) return backdrop;
+    backdrop = document.createElement('div');
+    backdrop.id = 'slsBulkMonthModal';
+    backdrop.className = 'sls-bulk-backdrop';
+    backdrop.innerHTML = `
+      <div class="sls-bulk-card">
+        <div class="sls-bulk-header">
+          <h3>ការកំណត់រចនាសម្ព័ន្ធចាក់សោពិន្ទុ</h3>
+          <button type="button" id="btnCloseSlsBulkModal" style="border:none; background:none; font-size:1.35rem; color:#64748b; cursor:pointer;">&times;</button>
+        </div>
+        <div class="sls-bulk-body">
+          <div style="font-size:0.9rem; color:#334155;">ឆមាស៖ <strong id="slsBulkSemNum">1</strong></div>
+          <div style="font-size:0.9rem; color:#334155;">ពិន្ទុប្រឡង៖ <strong id="slsBulkPeriodLabel">ធ្នូ</strong></div>
+
+          <label style="display:inline-flex; align-items:center; gap:0.55rem; font-size:0.9rem; color:#1e293b; cursor:pointer; padding-top:0.35rem;">
+            <span>ចាក់សោពិន្ទុបញ្ចូល</span>
+            <input type="checkbox" id="chkSlsBulkLocked" style="width:18px; height:18px; accent-color:#dc2626; cursor:pointer;" />
+          </label>
+
+          <div>
+            <div style="font-size:0.86rem; color:#334155; margin-bottom:0.35rem;">ពិន្ទុបញ្ចូលកាលបរិច្ឆេទ</div>
+            <input type="text" id="inpSlsBulkDateRange" class="sls-range-input" readonly placeholder="ពិន្ទុបញ្ចូលកាលបរិច្ឆេទជួរ" />
+          </div>
+        </div>
+        <div class="sls-bulk-footer">
+          <button type="button" id="btnCancelSlsBulkModal" class="btn btn-outline" style="padding:0.45rem 0.95rem; border-radius:7px; font-weight:700;">បោះបង់</button>
+          <button type="button" id="btnApplySlsBulkModal" class="btn btn-primary" style="padding:0.45rem 1.1rem; border-radius:7px; font-weight:700; background:#1d4ed8; border:none; color:#fff;">
+            <i class="ri-check-double-line"></i> អនុវត្តគ្រប់មុខវិជ្ជា
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+
+    const closeBulk = () => {
+      closeCalendarPopover();
+      backdrop.classList.remove('open');
+      bulkMonthCtx = null;
+    };
+
+    backdrop.querySelector('#btnCloseSlsBulkModal').addEventListener('click', closeBulk);
+    backdrop.querySelector('#btnCancelSlsBulkModal').addEventListener('click', closeBulk);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeBulk();
+    });
+
+    const rangeInp = backdrop.querySelector('#inpSlsBulkDateRange');
+    rangeInp.addEventListener('click', () => {
+      if (!bulkMonthCtx) return;
+      openCalendarPopover(rangeInp, bulkMonthCtx.startDate, bulkMonthCtx.endDate, (s, e) => {
+        bulkMonthCtx.startDate = s;
+        bulkMonthCtx.endDate = e;
+        rangeInp.value = formatRangeText(s, e);
+      });
+    });
+
+    backdrop.querySelector('#btnApplySlsBulkModal').addEventListener('click', () => {
+      if (!bulkMonthCtx) return;
+      const locked = backdrop.querySelector('#chkSlsBulkLocked').checked;
+      const { className, subjects, periodKey, periodLabel, startDate, endDate } = bulkMonthCtx;
+      subjects.forEach(sub => {
+        setRule(className, sub.code, periodKey, { locked, startDate, endDate });
+      });
+      closeBulk();
+      renderMatrixTable();
+      if (window.app && typeof window.app.showToast === 'function') {
+        const statusTxt = locked ? 'ចាក់សោ' : 'បើកបញ្ចូលពិន្ទុ';
+        const rangeTxt = startDate && endDate ? ` (${formatRangeText(startDate, endDate)})` : '';
+        window.app.showToast(`បានកំណត់ «${statusTxt}»${rangeTxt} ជូនគ្រប់មុខវិជ្ជា (${subjects.length} មុខវិជ្ជា) ក្នុងខែ${periodLabel}! សូមចុច «រក្សាទុក»។`, 'success');
+      }
+    });
+
+    return backdrop;
+  }
+
+  function openBulkMonthModal(className, subjects, periodKey, periodLabel) {
+    const backdrop = ensureBulkMonthModal();
+    const rules = subjects.map(sub => getRule(className, sub.code, periodKey));
+    const allLocked = rules.length > 0 && rules.every(r => r.locked);
+    const firstWithDates = rules.find(r => r.startDate || r.endDate);
+
+    bulkMonthCtx = {
+      className,
+      subjects,
+      periodKey,
+      periodLabel,
+      startDate: firstWithDates ? firstWithDates.startDate : '',
+      endDate: firstWithDates ? firstWithDates.endDate : ''
+    };
+
+    backdrop.querySelector('#slsBulkSemNum').textContent = activeSemester === 'sem2' ? '2' : '1';
+    backdrop.querySelector('#slsBulkPeriodLabel').textContent = periodLabel;
+    backdrop.querySelector('#chkSlsBulkLocked').checked = allLocked;
+    backdrop.querySelector('#inpSlsBulkDateRange').value = formatRangeText(bulkMonthCtx.startDate, bulkMonthCtx.endDate);
+    backdrop.classList.add('open');
+  }
 
   function isSecretScoreEntryEnabled() {
     return scheduleData.secretScoreEntryEnabled !== false;
+  }
+
+  function isScore20EntryEnabled() {
+    return scheduleData.score20EntryEnabled !== false;
+  }
+
+  function updateScore20ToggleUI() {
+    const enabled = isScore20EntryEnabled();
+    const bar = document.getElementById('slsScore20EntryToggleBar');
+    const icon = document.getElementById('slsScore20EntryIcon');
+    const desc = document.getElementById('slsScore20EntryStatusDesc');
+    const modalBtn = document.getElementById('btnToggleScore20EntryModal');
+    if (bar) {
+      bar.style.background = enabled ? '#fefce8' : '#fef2f2';
+      bar.style.borderColor = enabled ? '#fde047' : '#fca5a5';
+    }
+    if (icon) {
+      icon.style.background = enabled ? '#fef9c3' : '#fee2e2';
+      icon.style.color = enabled ? '#a16207' : '#dc2626';
+      icon.innerHTML = enabled ? '<i class="ri-percent-line"></i>' : '<i class="ri-lock-2-fill"></i>';
+    }
+    if (desc) {
+      desc.style.color = enabled ? '#a16207' : '#b91c1c';
+      desc.textContent = enabled
+        ? '● កំពុងបើក — លោកគ្រូ អ្នកគ្រូអាចបញ្ចូលពិន្ទុ ២០% បាន'
+        : '● បានបិទ — បិទមិនឲ្យគ្រូបញ្ចូលពិន្ទុ ២០% (មានតែ Admin)';
+    }
+    if (modalBtn) {
+      modalBtn.style.background = enabled ? '#dc2626' : '#16a34a';
+      modalBtn.style.color = '#fff';
+      modalBtn.innerHTML = enabled
+        ? '<i class="ri-lock-2-fill"></i> <span>បិទការបញ្ចូលពិន្ទុ ២០%</span>'
+        : '<i class="ri-lock-unlock-line"></i> <span>បើកការបញ្ចូលពិន្ទុ ២០%</span>';
+    }
+  }
+
+  async function setScore20EntryEnabled(enabled) {
+    const app = window.app;
+    if (app && typeof app.isAdminUser === 'function' && !app.isAdminUser()) {
+      app.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចបិទ ឬ បើកការបញ្ចូលពិន្ទុ ២០% បាន!', 'error');
+      return false;
+    }
+    scheduleData.score20EntryEnabled = Boolean(enabled);
+    saveLocalSchedule();
+    updateScore20ToggleUI();
+    const ok = await pushScheduleToCloud();
+    if (app && typeof app.showToast === 'function') {
+      const msg = scheduleData.score20EntryEnabled
+        ? 'បានបើកការបញ្ចូលពិន្ទុ ២០% (Desktop & Mobile) ជោគជ័យ!'
+        : 'បានបិទការបញ្ចូលពិន្ទុ ២០% (Desktop & Mobile) ជោគជ័យ!';
+      app.showToast(ok ? msg : `${msg} (រក្សាទុកក្នុងម៉ាស៊ីន)`, scheduleData.score20EntryEnabled ? 'success' : 'warning');
+    }
+    return true;
   }
 
   function updateSecretScoreToggleUI() {
@@ -108,7 +738,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object' && raw.byClass) {
-        scheduleData = { secretScoreEntryEnabled: true, ...raw };
+        scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, ...raw };
       }
     } catch (_) {}
     return scheduleData;
@@ -134,9 +764,10 @@
       if (res && res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows[0] && rows[0].value && rows[0].value.byClass) {
-          scheduleData = { secretScoreEntryEnabled: true, ...rows[0].value };
+          scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, ...rows[0].value };
           saveLocalSchedule();
           updateSecretScoreToggleUI();
+          updateScore20ToggleUI();
           if (window.app && typeof window.app.applySidebarPermissions === 'function' && typeof window.app.getCurrentUserAccount === 'function') {
             const u = window.app.getCurrentUserAccount();
             if (u) window.app.applySidebarPermissions(u);
@@ -271,6 +902,7 @@
     const sem = SEMESTERS[activeSemester] || SEMESTERS.sem1;
     const subjects = getSubjectsForGrade(gradeKey);
 
+    injectScoreLockStyles();
     headEl.innerHTML = `
       <tr>
         <th rowspan="2" style="width:48px; text-align:center;">ល.រ</th>
@@ -278,9 +910,23 @@
         <th colspan="${sem.periods.length}" style="text-align:center; background:#eff6ff; color:#1e40af;">${sem.label}</th>
       </tr>
       <tr>
-        ${sem.periods.map(p => `<th style="text-align:center; min-width:175px;">${p.label}</th>`).join('')}
+        ${sem.periods.map(p => `
+          <th class="sls-month-header-btn" data-period="${p.key}" data-label="${p.label}"
+            title="ចុចលើខែនេះដើម្បីកំណត់កាលបរិច្ឆេទ ឬ ចាក់សោគ្រប់មុខវិជ្ជាតែម្តង"
+            style="text-align:center; min-width:205px;">
+            <span>${p.label}</span>
+            <i class="ri-calendar-event-line" style="font-size:0.82rem; margin-left:4px; opacity:0.65;"></i>
+          </th>
+        `).join('')}
       </tr>
     `;
+
+    headEl.querySelectorAll('.sls-month-header-btn').forEach(th => {
+      th.addEventListener('click', () => {
+        if (!className) return;
+        openBulkMonthModal(className, subjects, th.dataset.period, th.dataset.label);
+      });
+    });
 
     if (!className) {
       bodyEl.innerHTML = `<tr><td colspan="${sem.periods.length + 2}" style="text-align:center; padding:1.5rem; color:#64748b;">មិនទាន់មានថ្នាក់រៀនក្នុងកម្រិតនេះទេ។</td></tr>`;
@@ -294,24 +940,19 @@
         ${sem.periods.map(p => {
           const rule = getRule(className, sub.code, p.key);
           const lockColor = rule.locked ? '#dc2626' : '#16a34a';
-          const lockBg = rule.locked ? '#fef2f2' : '#f0fdf4';
-          const lockIcon = rule.locked ? 'ri-lock-2-fill' : 'ri-lock-unlock-line';
+          const lockIcon = rule.locked ? 'ri-lock-2-fill' : 'ri-lock-unlock-fill';
           const lockTitle = rule.locked ? 'បានចាក់សោ (ចុចដើម្បីបើក)' : 'កំពុងបើក (ចុចដើម្បីចាក់សោ)';
+          const rangeTxt = formatRangeText(rule.startDate, rule.endDate);
           return `
-            <td style="padding:0.4rem;">
-              <div style="display:flex; flex-direction:column; gap:0.25rem; background:${lockBg}; border:1px solid ${rule.locked ? '#fca5a5' : '#bbf7d0'}; border-radius:8px; padding:0.35rem;">
-                <button type="button" class="sls-lock-toggle" data-sub="${sub.code}" data-period="${p.key}"
-                  title="${lockTitle}"
-                  style="display:inline-flex; align-items:center; justify-content:center; gap:0.3rem; border:none; background:transparent; color:${lockColor}; font-weight:700; font-size:0.76rem; cursor:pointer; font-family:inherit; padding:0.15rem 0;">
-                  <i class="${lockIcon}" style="font-size:0.95rem;"></i>
-                  <span>${rule.locked ? 'បានចាក់សោ' : 'បើកបញ្ចូលពិន្ទុ'}</span>
+            <td style="padding:0.45rem 0.5rem;">
+              <div class="sls-cell-wrap">
+                <button type="button" class="sls-cell-lock-btn sls-lock-toggle" data-sub="${sub.code}" data-period="${p.key}"
+                  title="${lockTitle}" style="color:${lockColor};">
+                  <i class="${lockIcon}"></i>
                 </button>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.2rem;">
-                  <input type="date" class="sls-date-start" data-sub="${sub.code}" data-period="${p.key}" value="${rule.startDate}" title="ថ្ងៃចាប់ផ្ដើម"
-                    style="font-size:0.68rem; padding:0.15rem 0.2rem; border:1px solid #cbd5e1; border-radius:5px; width:100%;" />
-                  <input type="date" class="sls-date-end" data-sub="${sub.code}" data-period="${p.key}" value="${rule.endDate}" title="ថ្ងៃផុតកំណត់"
-                    style="font-size:0.68rem; padding:0.15rem 0.2rem; border:1px solid #cbd5e1; border-radius:5px; width:100%;" />
-                </div>
+                <input type="text" class="sls-range-input" data-sub="${sub.code}" data-period="${p.key}"
+                  value="${rangeTxt}" readonly placeholder="ពិន្ទុបញ្ចូលកាលបរិច្ឆេទជួរ"
+                  title="${rangeTxt || 'ចុចដើម្បីជ្រើសជួរកាលបរិច្ឆេទ'}" />
               </div>
             </td>
           `;
@@ -329,15 +970,15 @@
       });
     });
 
-    bodyEl.querySelectorAll('.sls-date-start').forEach(inp => {
-      inp.addEventListener('change', () => {
-        setRule(className, inp.dataset.sub, inp.dataset.period, { startDate: inp.value });
-      });
-    });
-
-    bodyEl.querySelectorAll('.sls-date-end').forEach(inp => {
-      inp.addEventListener('change', () => {
-        setRule(className, inp.dataset.sub, inp.dataset.period, { endDate: inp.value });
+    bodyEl.querySelectorAll('.sls-range-input').forEach(inp => {
+      inp.addEventListener('click', () => {
+        const sub = inp.dataset.sub;
+        const period = inp.dataset.period;
+        const cur = getRule(className, sub, period);
+        openCalendarPopover(inp, cur.startDate, cur.endDate, (s, e) => {
+          setRule(className, sub, period, { startDate: s, endDate: e });
+          inp.value = formatRangeText(s, e);
+        });
       });
     });
   }
@@ -468,9 +1109,13 @@
       pullScheduleFromCloud,
       isSecretScoreEntryEnabled,
       setSecretScoreEntryEnabled,
-      updateSecretScoreToggleUI
+      updateSecretScoreToggleUI,
+      isScore20EntryEnabled,
+      setScore20EntryEnabled,
+      updateScore20ToggleUI
     };
     updateSecretScoreToggleUI();
+    updateScore20ToggleUI();
     // Sync latest schedule from cloud automatically after boot so Desktop rules match Mobile
     setTimeout(() => { pullScheduleFromCloud(); }, 900);
 
@@ -486,6 +1131,7 @@
     const btnSave = document.getElementById('btnSaveScoreLockSchedule');
     const btnToggleSecretModal = document.getElementById('btnToggleSecretScoreEntryModal');
     const btnToggleSecretQuick = document.getElementById('btnToggleSecretScoreEntryQuick');
+    const btnToggleScore20Modal = document.getElementById('btnToggleScore20EntryModal');
 
     if (btnToggleSecretModal) {
       btnToggleSecretModal.addEventListener('click', () => {
@@ -497,6 +1143,11 @@
         setSecretScoreEntryEnabled(!isSecretScoreEntryEnabled());
       });
     }
+    if (btnToggleScore20Modal) {
+      btnToggleScore20Modal.addEventListener('click', () => {
+        setScore20EntryEnabled(!isScore20EntryEnabled());
+      });
+    }
 
     if (!modal || !btnOpen) return;
 
@@ -504,9 +1155,11 @@
       modal.style.display = 'flex';
       modal.classList.add('active');
       updateSecretScoreToggleUI();
+      updateScore20ToggleUI();
       populateClassDropdown();
       await pullScheduleFromCloud();
       updateSecretScoreToggleUI();
+      updateScore20ToggleUI();
       renderMatrixTable();
     });
 

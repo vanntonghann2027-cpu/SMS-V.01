@@ -5456,6 +5456,12 @@
       showSisView('sub');
     }
 
+    function isMobileScore20EntryAllowed() {
+      if (sisState.user && sisState.user.role === 'admin') return true;
+      const sched = sisState.scoreLockSchedule || {};
+      return sched.score20EntryEnabled !== false;
+    }
+
     function isMobileScore20Eligible(periodKey) {
       const cfg = state.score20Config || { enabled: true, sem1Enabled: false, sem2Enabled: false };
       if (!cfg.enabled) return false;
@@ -5578,8 +5584,15 @@
         if (typeRow) typeRow.style.display = eligible20 ? 'grid' : 'none';
 
         if (eligible20) {
-          if (s.scoreType !== 'p20' && s.scoreType !== 'exam') s.scoreType = 'p20';
-          if (btnP20) btnP20.classList.toggle('active', s.scoreType === 'p20');
+          const p20Allowed = isMobileScore20EntryAllowed();
+          if (s.scoreType !== 'p20' && s.scoreType !== 'exam') s.scoreType = p20Allowed ? 'p20' : 'exam';
+          if (btnP20) {
+            btnP20.classList.toggle('active', s.scoreType === 'p20');
+            btnP20.innerHTML = p20Allowed
+              ? '<i class="ri-percent-line"></i> ពិន្ទុ ២០%'
+              : '<i class="ri-lock-2-fill"></i> ពិន្ទុ ២០% (បានបិទ)';
+            btnP20.style.opacity = p20Allowed ? '1' : '0.6';
+          }
           if (btnExam) btnExam.classList.toggle('active', s.scoreType === 'exam');
           if (s.scoreType === 'p20') {
             const ratio = (state.score20Config && Number(state.score20Config.ratio)) || 0.20;
@@ -5594,6 +5607,14 @@
           s.effectivePeriodKey = s.periodKey;
         }
         s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
+        if (eligible20 && s.scoreType === 'p20' && !isMobileScore20EntryAllowed()) {
+          s.lockInfo = {
+            isLocked: true,
+            reason: '🔒 ការបញ្ចូលពិន្ទុ ២០% ត្រូវបានបិទដោយ Admin',
+            startDate: '',
+            endDate: ''
+          };
+        }
 
         const bannerEl = document.getElementById('sisValidityBanner');
         const submitBtn = document.getElementById('btnSisSubmitClassScores');

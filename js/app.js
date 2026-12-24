@@ -42759,6 +42759,11 @@ class ScoreManagementApp {
     let savedCount = 0;
     const s20Mgr = window.Score20Manager || null;
     const tableMode = s20Mgr ? s20Mgr.subjectTableMode : 'total';
+    const isAdminNow = typeof this.isAdminUser === 'function' ? this.isAdminUser() : true;
+    if (tableMode === 'p20' && !isAdminNow && window.SMSScoreLockSchedule && typeof window.SMSScoreLockSchedule.isScore20EntryEnabled === 'function' && !window.SMSScoreLockSchedule.isScore20EntryEnabled()) {
+      this.showToast('🔒 ការបញ្ចូលពិន្ទុ ២០% ត្រូវបានបិទដោយ Admin!', 'error');
+      return;
+    }
     const effectivePeriodKey = s20Mgr ? s20Mgr.getEffectivePeriodKeyForMode(periodKey, tableMode) : periodKey;
 
     inputs.forEach(inp => {
