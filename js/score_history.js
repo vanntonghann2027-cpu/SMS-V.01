@@ -528,14 +528,682 @@
     setTimeout(() => {
       pullHistoryFromCloud();
       scheduleDecorateTable();
+      initLiveScoreAlertSystem();
     }, 1200);
 
     // Expose globally so manual sync can also refresh history
     window.SMSScoreHistory = {
       pullHistoryFromCloud,
       recordScoreHistory,
-      scheduleDecorateTable
+      scheduleDecorateTable,
+      openScoreAlertsModal,
+      pollScoreSubmissionAlerts
     };
+  }
+
+  // =========================================================================
+  // LIVE SCORE SUBMISSION ALERT BELL + PULL WITHOUT PAGE REFRESH + HISTORY UI
+  // =========================================================================
+  const ALERTS_PULLED_LS_KEY = 'sms_score_alerts_pulled_v1';
+  const ALERTS_TOASTED_LS_KEY = 'sms_score_alerts_toasted_v1';
+
+  let liveAlertsList = [];
+  let pulledAlertIds = new Set();
+  let toastedAlertIds = new Set();
+  let alertPollTimer = null;
+  let activeAlertTab = 'alerts'; // 'alerts' | 'cells'
+  let alertSearchQuery = '';
+  let isPullingAlertScores = false;
+
+  function loadAlertSets() {
+    try {
+      const p = JSON.parse(localStorage.getItem(ALERTS_PULLED_LS_KEY) || '[]');
+      if (Array.isArray(p)) pulledAlertIds = new Set(p.slice(-300));
+    } catch (_) { }
+    try {
+      const t = JSON.parse(localStorage.getItem(ALERTS_TOASTED_LS_KEY) || '[]');
+      if (Array.isArray(t)) toastedAlertIds = new Set(t.slice(-300));
+    } catch (_) { }
+  }
+
+  function saveAlertSets() {
+    try { localStorage.setItem(ALERTS_PULLED_LS_KEY, JSON.stringify(Array.from(pulledAlertIds).slice(-300))); } catch (_) { }
+    try { localStorage.setItem(ALERTS_TOASTED_LS_KEY, JSON.stringify(Array.from(toastedAlertIds).slice(-300))); } catch (_) { }
+  }
+
+  function injectAlertStyles() {
+    if (document.getElementById('smsScoreAlertStyles')) return;
+    const style = document.createElement('style');
+    style.id = 'smsScoreAlertStyles';
+    style.textContent = `
+      .sms-alert-bell-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        background: #ffffff;
+        color: #334155;
+        font-size: 1.15rem;
+        cursor: pointer;
+        transition: all 0.16s ease;
+      }
+      .sms-alert-bell-btn:hover {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-color: #93c5fd;
+      }
+      .sms-alert-bell-btn.has-unread {
+        background: #fef2f2;
+        color: #dc2626;
+        border-color: #fca5a5;
+        animation: smsBellPulse 2s infinite;
+      }
+      @keyframes smsBellPulse {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+        50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+      }
+      .sms-alert-bell-badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        min-width: 19px;
+        height: 19px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #dc2626;
+        color: #fff;
+        font-size: 0.68rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #fff;
+        line-height: 1;
+      }
+      .sms-live-alert-toast {
+        position: fixed;
+        top: 68px;
+        right: 18px;
+        z-index: 99990;
+        width: 340px;
+        max-width: calc(100vw - 24px);
+        background: #ffffff;
+        border: 1.5px solid #93c5fd;
+        border-left: 5px solid #2563eb;
+        border-radius: 14px;
+        padding: 0.78rem 0.9rem;
+        box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+        font-family: 'Kantumruy Pro', 'Inter', sans-serif;
+        animation: smsToastSlideIn 0.22s ease;
+      }
+      @keyframes smsToastSlideIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .sms-alerts-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.52);
+        z-index: 99980;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+      .sms-alerts-backdrop.open { display: flex; }
+      .sms-alerts-modal {
+        width: 780px;
+        max-width: 96vw;
+        max-height: 86vh;
+        background: #ffffff;
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+        font-family: 'Kantumruy Pro', 'Inter', sans-serif;
+      }
+      .sms-alerts-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.9rem 1.15rem;
+        background: linear-gradient(135deg, #1e3a8a, #2563eb);
+        color: #ffffff;
+      }
+      .sms-alerts-head-title {
+        font-size: 1rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .sms-alerts-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.65rem 1.1rem;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .sms-alerts-tabs {
+        display: inline-flex;
+        gap: 0.35rem;
+        background: #e2e8f0;
+        padding: 0.22rem;
+        border-radius: 10px;
+      }
+      .sms-alerts-tab {
+        border: none;
+        background: transparent;
+        color: #475569;
+        padding: 0.4rem 0.75rem;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .sms-alerts-tab.active {
+        background: #ffffff;
+        color: #1d4ed8;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      }
+      .sms-alerts-body {
+        padding: 0.9rem 1.1rem;
+        overflow-y: auto;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+      .sms-alert-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #ffffff;
+      }
+      .sms-alert-item.is-new {
+        border-color: #93c5fd;
+        background: #eff6ff;
+      }
+      .sms-alert-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        padding: 0.16rem 0.5rem;
+        border-radius: 999px;
+      }
+      .sms-alert-pill.new { background: #dbeafe; color: #1d4ed8; }
+      .sms-alert-pill.done { background: #dcfce7; color: #15803d; }
+      .sms-alert-pull-btn {
+        border: none;
+        border-radius: 9px;
+        padding: 0.48rem 0.85rem;
+        background: linear-gradient(135deg, #16a34a, #059669);
+        color: #ffffff;
+        font-family: inherit;
+        font-size: 0.8rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+      .sms-alert-pull-btn.secondary {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+      }
+      .sms-alert-pull-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+      .sms-cell-flash {
+        background: #dcfce7 !important;
+        transition: background 0.6s ease;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function updateBellBadgeUi() {
+    const btn = document.getElementById('btnScoreAlertBell');
+    const badge = document.getElementById('scoreAlertBellBadge');
+    if (!btn || !badge) return;
+    const unpulledCount = liveAlertsList.filter(a => a && a.id && !pulledAlertIds.has(a.id)).length;
+    if (unpulledCount > 0) {
+      badge.textContent = unpulledCount > 99 ? '99+' : String(unpulledCount);
+      badge.style.display = 'inline-flex';
+      btn.classList.add('has-unread');
+    } else {
+      badge.style.display = 'none';
+      btn.classList.remove('has-unread');
+    }
+  }
+
+  function showLiveAlertToast(alertItem) {
+    const existing = document.getElementById('smsLiveAlertToast');
+    if (existing) existing.remove();
+    const el = document.createElement('div');
+    el.id = 'smsLiveAlertToast';
+    el.className = 'sms-live-alert-toast';
+    const targetDesc = alertItem.className
+      ? `ថ្នាក់ ${alertItem.className}`
+      : (alertItem.secretCode ? `កូដ ${alertItem.secretCode}${alertItem.room ? ' (' + alertItem.room + ')' : ''}` : (alertItem.room || ''));
+    el.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+        <div style="font-weight:800; font-size:0.86rem; color:#1e3a8a;">🔔 មានពិន្ទុថ្មីពី ${esc(alertItem.by || 'គ្រូបង្រៀន')}</div>
+        <button type="button" id="btnCloseLiveAlertToast" style="background:none; border:none; font-size:1.15rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div style="font-size:0.78rem; color:#334155; margin:0.25rem 0 0.55rem;">
+        ${esc(alertItem.subjectName || alertItem.subjectCode)} • ${esc(targetDesc)} • <strong>${alertItem.count || 0} នាក់</strong> (${esc(alertItem.periodLabel || alertItem.periodKey)})
+      </div>
+      <div style="display:flex; gap:0.45rem;">
+        <button type="button" id="btnToastPullNow" class="sms-alert-pull-btn" style="flex:1; justify-content:center; padding:0.42rem 0.6rem;">
+          <i class="ri-download-cloud-2-line"></i> ទាញពិន្ទុឥឡូវ (មិនបាច់ Refresh)
+        </button>
+        <button type="button" id="btnToastOpenHistory" class="sms-alert-pull-btn secondary" style="padding:0.42rem 0.65rem;">
+          ប្រវត្តិ
+        </button>
+      </div>
+    `;
+    document.body.appendChild(el);
+    const closeTimer = setTimeout(() => { if (el.parentNode) el.remove(); }, 10000);
+    el.querySelector('#btnCloseLiveAlertToast').addEventListener('click', () => { clearTimeout(closeTimer); el.remove(); });
+    el.querySelector('#btnToastPullNow').addEventListener('click', async () => {
+      clearTimeout(closeTimer);
+      await pullScoresForAlertsWithoutRefresh([alertItem]);
+      if (el.parentNode) el.remove();
+    });
+    el.querySelector('#btnToastOpenHistory').addEventListener('click', () => {
+      clearTimeout(closeTimer);
+      el.remove();
+      openScoreAlertsModal();
+    });
+  }
+
+  async function pollScoreSubmissionAlerts({ silent = true } = {}) {
+    const app = window.app;
+    if (!app || typeof app.supabaseFetch !== 'function') return;
+    const cfg = app.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key) return;
+
+    try {
+      const res = await app.supabaseFetch(
+        '/rest/v1/sms_app_state?key=eq.score_submission_alerts&select=value',
+        { method: 'GET' },
+        cfg
+      );
+      if (!res || !res.ok) return;
+      const rows = await res.json();
+      const arr = (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].value)) ? rows[0].value : [];
+
+      const isFirstLoad = liveAlertsList.length === 0 && toastedAlertIds.size === 0;
+      liveAlertsList = arr;
+
+      // On first boot, mark existing older alerts as already toasted so we don't spam old popups,
+      // while still showing un-pulled ones in the bell badge!
+      if (isFirstLoad) {
+        arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
+        saveAlertSets();
+      } else {
+        const brandNew = arr.find(a => a && a.id && !toastedAlertIds.has(a.id) && !pulledAlertIds.has(a.id));
+        if (brandNew) {
+          arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
+          saveAlertSets();
+          showLiveAlertToast(brandNew);
+        }
+      }
+
+      updateBellBadgeUi();
+      const modal = document.getElementById('smsScoreAlertsModal');
+      if (modal && modal.classList.contains('open')) {
+        renderScoreAlertsModalBody();
+      }
+      if (!silent && typeof app.showToast === 'function') {
+        app.showToast('🔄 ពិនិត្យការបញ្ចូលពិន្ទុថ្មីរួចរាល់!', 'info');
+      }
+    } catch (_) { }
+  }
+
+  async function pullScoresForAlertsWithoutRefresh(alertsToPull) {
+    if (isPullingAlertScores) return;
+    const app = window.app;
+    if (!app || typeof app.supabaseFetch !== 'function') return;
+    const cfg = app.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key) {
+      if (typeof app.showToast === 'function') app.showToast('⚠️ មិនទាន់ភ្ជាប់ Supabase Cloud ទេ!', 'warning');
+      return;
+    }
+    const list = (alertsToPull || []).filter(Boolean);
+    if (!list.length) return;
+
+    isPullingAlertScores = true;
+    renderScoreAlertsModalBody();
+
+    let mergedCells = 0;
+    try {
+      // Detect if Admin is actively typing in a specific score cell so we NEVER overwrite their active keystroke
+      const activeEl = document.activeElement;
+      const activeStu = activeEl && activeEl.classList && activeEl.classList.contains('score-input') ? String(activeEl.dataset.student || '') : '';
+      const activeSub = activeEl && activeEl.classList && activeEl.classList.contains('score-input') ? canonicalSub(activeEl.dataset.subject || '') : '';
+
+      const aliasReverse = {
+        kh: ['kh', 'K'], math: ['math', 'M'], phy: ['phy', 'P'], chem: ['chem', 'C'], bio: ['bio', 'B'],
+        his: ['his', 'H', 'hist'], geo: ['geo', 'G'], geo_env: ['geo_env', 'ES', 'earth'],
+        moral: ['moral', 'MO', 'civics'], eng: ['eng', 'E'], ict: ['ict', 'IT'], home_ec: ['home_ec', 'HE'], sport: ['sport', 'SP']
+      };
+
+      for (const al of list) {
+        const pKey = String(al.periodKey || '').trim();
+        const subKey = canonicalSub(al.subjectCode || '');
+        if (!pKey) continue;
+
+        const subCandidates = aliasReverse[subKey] || [al.subjectCode];
+        const sIds = Array.isArray(al.studentIds) ? al.studentIds.filter(Boolean) : [];
+        let query = `/rest/v1/sms_scores?period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score&limit=1000`;
+        if (sIds.length > 0 && sIds.length <= 120) {
+          const idClause = sIds.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+          query = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idClause)})&period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score&limit=1000`;
+        }
+
+        const res = await app.supabaseFetch(query, { method: 'GET' }, cfg);
+        if (!res || !res.ok) continue;
+        const rows = await res.json();
+        if (!Array.isArray(rows)) continue;
+
+        if (!app.scores || typeof app.scores !== 'object') app.scores = {};
+        rows.forEach(r => {
+          if (!r || !r.student_id || r.score === null || r.score === undefined) return;
+          const sid = String(r.student_id);
+          const normSub = canonicalSub(r.subject_code);
+          // Protect Admin's currently focused cell!
+          if (activeStu && sid === activeStu && normSub === activeSub) return;
+
+          if (!app.scores[sid]) app.scores[sid] = {};
+          if (!app.scores[sid][r.period_key]) app.scores[sid][r.period_key] = {};
+          app.scores[sid][r.period_key][r.subject_code] = Number(r.score);
+          app.scores[sid][r.period_key][normSub] = Number(r.score);
+          mergedCells++;
+
+          // Live in-place DOM update if this student & subject are currently visible in the gradebook table!
+          const curP = app.currentPeriod || app.activeScorePeriod || '';
+          const pMatch = (r.period_key === curP) || (r.period_key === 'test_early' && curP === 'year_start_test') || (r.period_key === 'year_start_test' && curP === 'test_early');
+          if (pMatch) {
+            const inp = document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(normSub)}"]`)
+              || document.querySelector(`#gradeTableBody input.score-input[data-student="${CSS.escape(sid)}"][data-subject="${CSS.escape(r.subject_code)}"]`);
+            if (inp && inp !== document.activeElement) {
+              inp.value = Number(r.score);
+              inp.classList.add('sms-cell-flash');
+              setTimeout(() => inp.classList.remove('sms-cell-flash'), 1600);
+            }
+          }
+        });
+
+        if (al.id) pulledAlertIds.add(al.id);
+      }
+
+      saveAlertSets();
+      updateBellBadgeUi();
+
+      // Persist merged scores safely without page refresh, and refresh table calculations if Admin isn't mid-typing
+      if (mergedCells > 0) {
+        if (typeof app.saveState === 'function') app.saveState();
+        if (!activeStu && typeof app.renderTable === 'function') {
+          try { app.renderTable(); } catch (_) { }
+        }
+        await pullHistoryFromCloud();
+      }
+
+      if (typeof app.showToast === 'function') {
+        app.showToast(`✅ ទាញពិន្ទុថ្មីចូលប្រព័ន្ធជោគជ័យ (${mergedCells} ខ្ទង់) ដោយមិនបាច់ Refresh ទំព័រ!`, 'success');
+      }
+    } catch (e) {
+      console.warn('pullScoresForAlertsWithoutRefresh warning:', e);
+      if (typeof app.showToast === 'function') {
+        app.showToast('⚠️ ទាញពិន្ទុមិនទាន់ជោគជ័យ សូមសាកល្បងម្ដងទៀត!', 'error');
+      }
+    } finally {
+      isPullingAlertScores = false;
+      renderScoreAlertsModalBody();
+    }
+  }
+
+  function ensureScoreAlertsModalDom() {
+    if (document.getElementById('smsScoreAlertsModal')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'smsScoreAlertsModal';
+    wrap.className = 'sms-alerts-backdrop';
+    wrap.innerHTML = `
+      <div class="sms-alerts-modal" role="dialog" aria-modal="true">
+        <div class="sms-alerts-head">
+          <div class="sms-alerts-head-title">
+            <i class="ri-notification-3-fill"></i>
+            <span>ជូនដំណឹង & ប្រវត្តិនៃការបញ្ចូលពិន្ទុ (ទាញដោយមិនបាច់ Refresh)</span>
+          </div>
+          <button type="button" id="btnCloseScoreAlertsModal" style="background:rgba(255,255,255,0.2); border:none; color:#fff; width:32px; height:32px; border-radius:999px; font-size:1.25rem; cursor:pointer;">&times;</button>
+        </div>
+        <div class="sms-alerts-toolbar">
+          <div class="sms-alerts-tabs">
+            <button type="button" class="sms-alerts-tab active" data-tab="alerts">📥 ការបញ្ចូលពិន្ទុពីគ្រូ</button>
+            <button type="button" class="sms-alerts-tab" data-tab="cells">📜 ប្រវត្តិកែពិន្ទុលម្អិត</button>
+          </div>
+          <div style="display:flex; gap:0.4rem; align-items:center;">
+            <button type="button" id="btnRefreshScoreAlerts" class="sms-alert-pull-btn secondary">
+              <i class="ri-refresh-line"></i> ពិនិត្យថ្មី
+            </button>
+            <button type="button" id="btnPullAllNewScores" class="sms-alert-pull-btn">
+              <i class="ri-download-cloud-2-line"></i> ទាញពិន្ទុថ្មីទាំងអស់
+            </button>
+          </div>
+        </div>
+        <div class="sms-alerts-body" id="smsScoreAlertsBody"></div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) closeScoreAlertsModal(); });
+    wrap.querySelector('#btnCloseScoreAlertsModal').addEventListener('click', closeScoreAlertsModal);
+    wrap.querySelectorAll('.sms-alerts-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeAlertTab = btn.dataset.tab;
+        wrap.querySelectorAll('.sms-alerts-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeAlertTab));
+        renderScoreAlertsModalBody();
+      });
+    });
+    wrap.querySelector('#btnRefreshScoreAlerts').addEventListener('click', async () => {
+      await Promise.all([pollScoreSubmissionAlerts({ silent: false }), pullHistoryFromCloud()]);
+      renderScoreAlertsModalBody();
+    });
+    wrap.querySelector('#btnPullAllNewScores').addEventListener('click', () => {
+      const unpulled = liveAlertsList.filter(a => a && a.id && !pulledAlertIds.has(a.id));
+      if (!unpulled.length) {
+        if (window.app && typeof window.app.showToast === 'function') {
+          window.app.showToast('✅ ពិន្ទុថ្មីទាំងអស់ត្រូវបានទាញរួចរាល់ហើយ!', 'info');
+        }
+        return;
+      }
+      pullScoresForAlertsWithoutRefresh(unpulled);
+    });
+  }
+
+  function openScoreAlertsModal() {
+    ensureScoreAlertsModalDom();
+    document.getElementById('smsScoreAlertsModal').classList.add('open');
+    renderScoreAlertsModalBody();
+    pollScoreSubmissionAlerts({ silent: true });
+    pullHistoryFromCloud().then(() => renderScoreAlertsModalBody());
+  }
+
+  function closeScoreAlertsModal() {
+    const el = document.getElementById('smsScoreAlertsModal');
+    if (el) el.classList.remove('open');
+  }
+
+  function renderScoreAlertsModalBody() {
+    const body = document.getElementById('smsScoreAlertsBody');
+    if (!body) return;
+
+    if (activeAlertTab === 'alerts') {
+      if (!liveAlertsList.length) {
+        body.innerHTML = `
+          <div style="text-align:center; padding:2.5rem 1rem; color:#64748b;">
+            <i class="ri-notification-off-line" style="font-size:2.4rem; color:#94a3b8; display:block; margin-bottom:0.4rem;"></i>
+            <div style="font-weight:700; color:#334155;">មិនទាន់មានការជូនដំណឹងបញ្ចូលពិន្ទុថ្មីពីគ្រូទេ</div>
+            <div style="font-size:0.8rem; margin-top:0.25rem;">ពេលគ្រូបញ្ចូល និង Sync ពិន្ទុពីទូរស័ព្ទ វានឹងលោតជូនដំណឹងនៅទីនេះដោយស្វ័យប្រវត្តិ!</div>
+          </div>
+        `;
+        return;
+      }
+
+      body.innerHTML = liveAlertsList.map(al => {
+        const isPulled = pulledAlertIds.has(al.id);
+        const modeTag = al.mode === 'class_subject'
+          ? `📘 ថ្នាក់ ${esc(al.className || '-')}`
+          : `🔑 កូដ ${esc(al.secretCode || '-')}${al.room ? ' • ' + esc(al.room) : ''}`;
+        return `
+          <div class="sms-alert-item ${isPulled ? '' : 'is-new'}">
+            <div style="min-width:0; flex:1;">
+              <div style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.22rem;">
+                <strong style="font-size:0.9rem; color:#0f172a;">👤 ${esc(al.by || 'គ្រូបង្រៀន')}</strong>
+                <span class="sms-alert-pill ${isPulled ? 'done' : 'new'}">${isPulled ? '✅ ទាញរួចហើយ' : '🆕 មិនទាន់ទាញ'}</span>
+                <span style="font-size:0.74rem; color:#64748b;">🕒 ${esc(formatTimeKh(al.at))}</span>
+              </div>
+              <div style="font-size:0.82rem; color:#334155;">
+                ${modeTag} • <strong>${esc(al.subjectName || SUB_LABELS[canonicalSub(al.subjectCode)] || al.subjectCode)}</strong>
+                • ${esc(al.periodLabel || PERIOD_LABELS[al.periodKey] || al.periodKey)}
+                • <strong style="color:#1d4ed8;">${al.count || 0} នាក់</strong>
+              </div>
+            </div>
+            <button type="button" class="sms-alert-pull-btn ${isPulled ? 'secondary' : ''} js-pull-one-alert" data-id="${esc(al.id)}" ${isPullingAlertScores ? 'disabled' : ''}>
+              <i class="ri-download-cloud-2-line"></i> ${isPulled ? 'ទាញម្ដងទៀត' : 'ទាញពិន្ទុ'}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      body.querySelectorAll('.js-pull-one-alert').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = liveAlertsList.find(x => x && x.id === btn.dataset.id);
+          if (item) pullScoresForAlertsWithoutRefresh([item]);
+        });
+      });
+      return;
+    }
+
+    // Tab 2: Detailed Cell-level Score Edit History
+    const app = window.app;
+    const stuById = new Map();
+    if (app && Array.isArray(app.students)) {
+      app.students.forEach(s => { if (s && s.id) stuById.set(String(s.id), s); });
+    }
+
+    const flat = [];
+    Object.entries(historyMap || {}).forEach(([k, arr]) => {
+      if (!Array.isArray(arr)) return;
+      const [sid, pKey, subKey] = k.split('|');
+      const stu = stuById.get(sid);
+      const stuName = (stu && (stu.khmerName || stu.name)) || sid;
+      const clsName = (stu && (stu.class || stu.newClass)) || '';
+      arr.forEach(ev => {
+        flat.push({
+          at: ev.at || '',
+          by: ev.by || 'គ្រូបង្រៀន',
+          source: ev.source || '',
+          stuName,
+          clsName,
+          periodLabel: PERIOD_LABELS[pKey] || pKey,
+          subLabel: SUB_LABELS[subKey] || subKey,
+          before: ev.before,
+          after: ev.after
+        });
+      });
+    });
+
+    flat.sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0));
+    const q = alertSearchQuery.trim().toLowerCase();
+    const filtered = (q
+      ? flat.filter(x => `${x.by} ${x.stuName} ${x.clsName} ${x.subLabel} ${x.periodLabel}`.toLowerCase().includes(q))
+      : flat).slice(0, 120);
+
+    body.innerHTML = `
+      <div style="margin-bottom:0.4rem;">
+        <input type="text" id="smsAlertHistorySearch" value="${esc(alertSearchQuery)}"
+          placeholder="🔍 ស្វែងរកតាមឈ្មោះគ្រូ, សិស្ស, ថ្នាក់, ឬមុខវិជ្ជា..."
+          style="width:100%; padding:0.5rem 0.75rem; border:1px solid #cbd5e1; border-radius:10px; font-family:inherit; font-size:0.84rem;" />
+      </div>
+      ${filtered.length === 0 ? `<div style="text-align:center; padding:2rem; color:#64748b;">មិនទាន់មានប្រវត្តិកែពិន្ទុទេ។</div>` : `
+        <div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">
+          <table style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+            <thead>
+              <tr style="background:#f1f5f9; color:#334155; text-align:left;">
+                <th style="padding:0.48rem 0.55rem;">ម៉ោង</th>
+                <th style="padding:0.48rem 0.55rem;">អ្នកបញ្ចូល</th>
+                <th style="padding:0.48rem 0.55rem;">សិស្ស (ថ្នាក់)</th>
+                <th style="padding:0.48rem 0.55rem;">មុខវិជ្ជា / ខែ</th>
+                <th style="padding:0.48rem 0.55rem; text-align:center;">ពិន្ទុ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered.map(ev => `
+                <tr style="border-top:1px solid #f1f5f9;">
+                  <td style="padding:0.42rem 0.55rem; white-space:nowrap; color:#64748b;">${esc(formatTimeKh(ev.at))}</td>
+                  <td style="padding:0.42rem 0.55rem; font-weight:700; color:#0f172a;">${esc(ev.by)}</td>
+                  <td style="padding:0.42rem 0.55rem;">${esc(ev.stuName)} ${ev.clsName ? `<span style="color:#64748b;">(${esc(ev.clsName)})</span>` : ''}</td>
+                  <td style="padding:0.42rem 0.55rem;">${esc(ev.subLabel)} • <span style="color:#64748b;">${esc(ev.periodLabel)}</span></td>
+                  <td style="padding:0.42rem 0.55rem; text-align:center; white-space:nowrap;">
+                    <span style="color:#94a3b8;">${esc(ev.before === undefined ? 'Empty' : ev.before)}</span>
+                    → <strong style="color:#16a34a;">${esc(ev.after)}</strong>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    `;
+
+    const searchInp = document.getElementById('smsAlertHistorySearch');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        alertSearchQuery = searchInp.value;
+        const pos = searchInp.selectionStart;
+        renderScoreAlertsModalBody();
+        const nextInp = document.getElementById('smsAlertHistorySearch');
+        if (nextInp) { nextInp.focus(); nextInp.setSelectionRange(pos, pos); }
+      });
+    }
+  }
+
+  function initLiveScoreAlertSystem() {
+    injectAlertStyles();
+    loadAlertSets();
+
+    const bellBtn = document.getElementById('btnScoreAlertBell');
+    if (bellBtn) {
+      bellBtn.addEventListener('click', openScoreAlertsModal);
+    }
+
+    // Poll every 12 seconds when tab is visible (tiny ~5KB JSON, zero impact on Admin typing)
+    pollScoreSubmissionAlerts({ silent: true });
+    clearInterval(alertPollTimer);
+    alertPollTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        pollScoreSubmissionAlerts({ silent: true });
+      }
+    }, 12000);
   }
 
   document.addEventListener('DOMContentLoaded', initScoreHistory);

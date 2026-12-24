@@ -1874,6 +1874,62 @@
       flex-shrink: 0;
     }
 
+    /* Bottom Sync Card at end of Secret-Code Student List */
+    .bottom-sync-card {
+      margin-top: 0.65rem;
+      margin-bottom: 1rem;
+      background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+      border: 1.5px solid #86efac;
+      border-radius: 14px;
+      padding: 0.85rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      box-shadow: 0 4px 14px rgba(22, 163, 74, 0.12);
+    }
+
+    .bottom-sync-card.all-done {
+      border-color: #16a34a;
+      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.24);
+    }
+
+    .bottom-sync-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #166534;
+    }
+
+    .btn-sync-bottom {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 0.82rem 1rem;
+      background: linear-gradient(135deg, #16a34a, #059669);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.28);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-sync-bottom:active {
+      transform: scale(0.98);
+    }
+
+    .btn-sync-bottom:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
     /* =====================================================================
        MOBILE TEACHER PLAN & HOMEROOM CLASS PLAN (គ.ក.អ.ច / GEIP)
        ===================================================================== */
@@ -4169,16 +4225,61 @@
 
         listEl.appendChild(row);
       });
+
+      // Append Bottom Sync Card right after the last student row so teachers can Sync without scrolling up
+      const bottomCard = document.createElement('div');
+      bottomCard.className = 'bottom-sync-card';
+      bottomCard.id = 'bottomSyncCard';
+      bottomCard.innerHTML = `
+        <div class="bottom-sync-meta">
+          <span id="bottomSyncProgressText">✓ បញ្ចូលរួច 0 / ${studentsInRoom.length} នាក់</span>
+          <span style="font-size:0.75rem; color:#15803d;">ចុច Sync ពេលបញ្ចូលចប់</span>
+        </div>
+        <button type="button" class="btn-sync-bottom" id="btnSaveAndSyncBottom">
+          <i class="ri-cloud-upload-line" style="font-size:1.15rem;"></i>
+          <span>Sync ពិន្ទុឥឡូវនេះ</span>
+        </button>
+      `;
+      listEl.appendChild(bottomCard);
+      const bottomBtn = bottomCard.querySelector('#btnSaveAndSyncBottom');
+      if (bottomBtn) bottomBtn.addEventListener('click', syncScoresToSupabase);
+      updateBottomSyncProgress();
+    }
+
+    function updateBottomSyncProgress() {
+      if (!state.currentBundle) return;
+      const { studentsInRoom, activePeriodKey, foundSubCode, subDef } = state.currentBundle;
+      let filled = 0;
+      studentsInRoom.forEach(stu => {
+        const sId = String(stu.studentId || stu.id);
+        const v = state.scores[sId]?.[activePeriodKey]?.[subDef.fullKey] ?? state.scores[sId]?.[activePeriodKey]?.[foundSubCode];
+        if (v !== undefined && v !== null && v !== '') filled++;
+      });
+      const txtEl = document.getElementById('bottomSyncProgressText');
+      const cardEl = document.getElementById('bottomSyncCard');
+      if (txtEl) {
+        txtEl.textContent = filled >= studentsInRoom.length && studentsInRoom.length > 0
+          ? `🎉 បញ្ចូលគ្រប់ទាំង ${filled} / ${studentsInRoom.length} នាក់ហើយ!`
+          : `✓ បញ្ចូលរួច ${filled} / ${studentsInRoom.length} នាក់`;
+      }
+      if (cardEl) {
+        cardEl.classList.toggle('all-done', filled >= studentsInRoom.length && studentsInRoom.length > 0);
+      }
     }
 
     function setActiveRow(idx, clearBuffer = true) {
       const rows = document.querySelectorAll('.student-row');
       if (!rows.length) return;
       if (idx >= rows.length) {
-        // Completed all students in bundle!
+        // Completed all students in bundle -> scroll bottom Sync button into view!
+        updateBottomSyncProgress();
         playKhmerTts('ការបញ្ចូលជោគជ័យ');
-        showToast('🎉 ការបញ្ចូលជោគជ័យ! សូមចុច «Sync ពិន្ទុ»', '#16a34a');
-        document.getElementById('voiceStatusText').innerHTML = '🎉 <strong style="color:#16a34a;">ការបញ្ចូលជោគជ័យ!</strong> បានបញ្ចូលគ្រប់សិស្សទាំងអស់។';
+        showToast('🎉 ការបញ្ចូលជោគជ័យ! សូមចុច «Sync ពិន្ទុ» ខាងក្រោម', '#16a34a');
+        document.getElementById('voiceStatusText').innerHTML = '🎉 <strong style="color:#16a34a;">ការបញ្ចូលជោគជ័យ!</strong> សូមចុចប៊ូតុង «Sync ពិន្ទុ» ខាងក្រោម។';
+        const bCard = document.getElementById('bottomSyncCard');
+        if (bCard) {
+          bCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
         return;
       }
       state.activeRowIndex = Math.max(0, idx);
@@ -4232,6 +4333,7 @@
         inp.classList.remove('invalid-val');
         inp.classList.add('has-val');
       }
+      updateBottomSyncProgress();
       if (autoAdvance) {
         const nextIdx = state.activeRowIndex + 1;
         setActiveRow(nextIdx);
@@ -4477,9 +4579,15 @@
       } catch (_) { }
 
       const btnSync = document.getElementById('btnSaveAndSync');
+      const btnSyncBottom = document.getElementById('btnSaveAndSyncBottom');
       const prevBtnHtml = btnSync.innerHTML;
+      const prevBottomHtml = btnSyncBottom ? btnSyncBottom.innerHTML : '';
       btnSync.disabled = true;
       btnSync.innerHTML = '<i class="ri-loader-4-line spin-icon"></i> កំពុង Sync...';
+      if (btnSyncBottom) {
+        btnSyncBottom.disabled = true;
+        btnSyncBottom.innerHTML = '<i class="ri-loader-4-line spin-icon"></i> កំពុង Sync ពិន្ទុ...';
+      }
 
       let syncedCloud = false;
       let syncedLocal = false;
@@ -4516,12 +4624,28 @@
       } finally {
         btnSync.disabled = false;
         btnSync.innerHTML = prevBtnHtml;
+        if (btnSyncBottom) {
+          btnSyncBottom.disabled = false;
+          btnSyncBottom.innerHTML = prevBottomHtml;
+        }
       }
 
       if (syncedCloud || syncedLocal) {
         if (histEntries.length) {
           appendMobileScoreHistory(histEntries);
         }
+        const secretCodeVal = (document.getElementById('inputSecretCode') && document.getElementById('inputSecretCode').value || '').trim().toUpperCase();
+        appendMobileScoreSubmissionAlert({
+          mode: 'secret_code',
+          secretCode: secretCodeVal,
+          gradeKey: foundGrade || '',
+          room: foundRoom ? `បន្ទប់ ${foundRoom}` : '',
+          periodKey: activePeriodKey,
+          subjectCode: subDef.fullKey,
+          subjectName: subDef.name || subDef.fullKey,
+          count: localScoresList.length,
+          studentIds: localScoresList.map(x => String(x.student_id))
+        });
         showToast(`✅ រក្សាទុក និង Sync ពិន្ទុជោគជ័យ! (${localScoresList.length} នាក់)`, '#16a34a');
         playKhmerTts('ការបញ្ចូលជោគជ័យ');
         resetSecretEntryAfterSync();
@@ -5536,6 +5660,48 @@
       } catch (_) { }
     }
 
+    // Background live submission alert logger (notifies Desktop Admin in real-time without page refresh)
+    async function appendMobileScoreSubmissionAlert(info) {
+      try {
+        const cfg = getConfig();
+        if (!cfg || !cfg.url || !cfg.key) return;
+        const nowIso = new Date().toISOString();
+        const actorName = getMobileActorName();
+        const alertItem = {
+          id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          at: nowIso,
+          by: actorName,
+          teacherId: (sisState.user && sisState.user.teacherId) || '',
+          mode: info.mode || 'secret_code',
+          secretCode: info.secretCode || '',
+          className: info.className || '',
+          gradeKey: info.gradeKey || '',
+          room: info.room || '',
+          periodKey: info.periodKey || '',
+          periodLabel: PERIOD_TITLES[info.periodKey] || info.periodKey || '',
+          subjectCode: info.subjectCode || '',
+          subjectName: info.subjectName || info.subjectCode || '',
+          count: Number(info.count) || 0,
+          studentIds: Array.isArray(info.studentIds) ? info.studentIds.slice(0, 120) : []
+        };
+        let list = [];
+        const getRes = await supabaseFetch(cfg, `/rest/v1/sms_app_state?key=eq.score_submission_alerts&select=value`, {}, 8000);
+        if (getRes && getRes.ok) {
+          const rows = await getRes.json();
+          if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].value)) {
+            list = rows[0].value;
+          }
+        }
+        list.unshift(alertItem);
+        if (list.length > 100) list = list.slice(0, 100);
+        await supabaseFetch(cfg, `/rest/v1/sms_app_state?on_conflict=key`, {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([{ key: 'score_submission_alerts', value: list, updated_at: nowIso }])
+        }, 10000);
+      } catch (_) { }
+    }
+
     async function submitSisClassScores() {
       const s = sisState.sisScoreSession;
       if (!s || s.lockInfo.isLocked) return;
@@ -5585,6 +5751,16 @@
         if (res && res.ok) {
           showToast(`✅ ការបញ្ចូលពិន្ទុ រក្សាទុកជោគជ័យ! (${rows.length} នាក់)`, '#16a34a');
           appendMobileScoreHistory(histEntries);
+          appendMobileScoreSubmissionAlert({
+            mode: 'class_subject',
+            className: s.className || '',
+            gradeKey: s.gradeKey || '',
+            periodKey: s.periodKey,
+            subjectCode: s.subCode,
+            subjectName: s.subName || s.subCode,
+            count: rows.length,
+            studentIds: rows.map(r => String(r.student_id))
+          });
         } else {
           showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', '#dc2626');
         }
