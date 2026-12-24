@@ -7158,6 +7158,29 @@
           </button>
         </div>
 
+        <!-- Global Toggle for Non-Core Subjects Score Entry (Desktop & Mobile) -->
+        <div id="slsNonCoreEntryToggleBar"
+          style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem; margin-bottom:0.95rem; padding:0.75rem 1rem; border-radius:12px; background:#fef2f2; border:1.5px solid #fca5a5;">
+          <div style="display:flex; align-items:center; gap:0.65rem;">
+            <span id="slsNonCoreEntryIcon"
+              style="width:38px; height:38px; border-radius:10px; display:inline-flex; align-items:center; justify-content:center; background:#fee2e2; color:#dc2626; font-size:1.2rem; flex-shrink:0;">
+              <i class="ri-book-2-line"></i>
+            </span>
+            <div>
+              <div style="font-size:0.92rem; font-weight:800; color:#0f172a;">
+                ការបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅពីមុខវិជ្ជាគោល (Desktop &amp; Mobile)
+              </div>
+              <div id="slsNonCoreEntryStatusDesc" style="font-size:0.79rem; color:#b91c1c; font-weight:600;">
+                ● បានបិទ — បិទមុខវិជ្ជាក្រៅគោល (ICT, គេហវិទ្យា, អប់រំកាយ, បំណិនជីវិត, សេដ្ឋកិច្ច, សិល្បៈ, កសិកម្ម...)
+              </div>
+            </div>
+          </div>
+          <button type="button" id="btnToggleNonCoreEntryModal" class="btn btn-sm"
+            style="background:#16a34a; color:#fff; border:none; font-weight:700; padding:0.48rem 0.95rem; border-radius:8px; display:inline-flex; align-items:center; gap:0.35rem;">
+            <i class="ri-lock-unlock-line"></i> <span>បើកមុខវិជ្ជាក្រៅគោល</span>
+          </button>
+        </div>
+
         <div
           style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; margin-bottom: 0.85rem;">
           <div>
@@ -7270,7 +7293,7 @@
   <script src="js/auth_rbac.js?v=20261222_3"></script>
 
   <!-- Admin Score Lock & Validity Date Schedule (SIS Style) -->
-  <script src="js/score_lock_schedule.js?v=20261224_4"></script>
+  <script src="js/score_lock_schedule.js?v=20261224_6"></script>
 
   <!-- SIS-Style Account & Role Group Management Module -->
   <script src="js/sis_account_manager.js?v=20261222_6"></script>

@@ -37,7 +37,21 @@
   ];
   const KHMER_WEEKDAYS = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'ស'];
 
-  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, score20EntryEnabled: true, updatedAt: '' };
+  // 10 Core subjects: ភាសាខ្មែរ, គណិត, រូប, គីមី, ជីវ, ផែនដី, ភូមិ, ប្រវត្តិ, សីលធម៌-ពលរដ្ឋ, ភាសាបរទេស
+  const CORE_SUBJECT_CODES = new Set([
+    'kh', 'kh_dict', 'kh_essay',
+    'math', 'phy', 'chem', 'bio',
+    'geo_env', 'earth',
+    'geo', 'his', 'hist',
+    'moral', 'civics',
+    'eng', 'lag', 'fr'
+  ]);
+
+  function isCoreSubjectCode(subCode) {
+    return CORE_SUBJECT_CODES.has(String(subCode || '').trim().toLowerCase());
+  }
+
+  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, updatedAt: '' };
   let activeSemester = 'sem1';
 
   function formatIsoDisplay(iso) {
@@ -643,6 +657,60 @@
     return scheduleData.score20EntryEnabled !== false;
   }
 
+  function isNonCoreEntryEnabled() {
+    return Boolean(scheduleData.nonCoreEntryEnabled);
+  }
+
+  function updateNonCoreToggleUI() {
+    const enabled = isNonCoreEntryEnabled();
+    const bar = document.getElementById('slsNonCoreEntryToggleBar');
+    const icon = document.getElementById('slsNonCoreEntryIcon');
+    const desc = document.getElementById('slsNonCoreEntryStatusDesc');
+    const modalBtn = document.getElementById('btnToggleNonCoreEntryModal');
+    if (bar) {
+      bar.style.background = enabled ? '#f0fdf4' : '#fef2f2';
+      bar.style.borderColor = enabled ? '#86efac' : '#fca5a5';
+    }
+    if (icon) {
+      icon.style.background = enabled ? '#dcfce7' : '#fee2e2';
+      icon.style.color = enabled ? '#15803d' : '#dc2626';
+      icon.innerHTML = enabled ? '<i class="ri-book-open-line"></i>' : '<i class="ri-lock-2-fill"></i>';
+    }
+    if (desc) {
+      desc.style.color = enabled ? '#15803d' : '#b91c1c';
+      desc.textContent = enabled
+        ? '● កំពុងបើក — គ្រូអាចបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅគោល (ICT, គេហវិទ្យា, អប់រំកាយ, បំណិនជីវិត, សេដ្ឋកិច្ច, សិល្បៈ, កសិកម្ម...) បានភ្លាមៗ'
+        : '● បានបិទ — បិទមុខវិជ្ជាក្រៅគោល (មិនប៉ះពាល់មុខវិជ្ជាគោល ១០ មុខវិជ្ជាទេ)';
+    }
+    if (modalBtn) {
+      modalBtn.style.background = enabled ? '#dc2626' : '#16a34a';
+      modalBtn.style.color = '#fff';
+      modalBtn.innerHTML = enabled
+        ? '<i class="ri-lock-2-fill"></i> <span>បិទមុខវិជ្ជាក្រៅគោល</span>'
+        : '<i class="ri-lock-unlock-line"></i> <span>បើកមុខវិជ្ជាក្រៅគោល</span>';
+    }
+  }
+
+  async function setNonCoreEntryEnabled(enabled) {
+    const app = window.app;
+    if (app && typeof app.isAdminUser === 'function' && !app.isAdminUser()) {
+      app.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចបិទ ឬ បើកមុខវិជ្ជាក្រៅគោលបាន!', 'error');
+      return false;
+    }
+    scheduleData.nonCoreEntryEnabled = Boolean(enabled);
+    saveLocalSchedule();
+    updateNonCoreToggleUI();
+    renderMatrixTable();
+    const ok = await pushScheduleToCloud();
+    if (app && typeof app.showToast === 'function') {
+      const msg = scheduleData.nonCoreEntryEnabled
+        ? 'បានបើកការបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅគោល (Desktop & Mobile) ជោគជ័យ!'
+        : 'បានបិទការបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅគោល (Desktop & Mobile) ជោគជ័យ!';
+      app.showToast(ok ? msg : `${msg} (រក្សាទុកក្នុងម៉ាស៊ីន)`, scheduleData.nonCoreEntryEnabled ? 'success' : 'warning');
+    }
+    return true;
+  }
+
   function updateScore20ToggleUI() {
     const enabled = isScore20EntryEnabled();
     const bar = document.getElementById('slsScore20EntryToggleBar');
@@ -762,7 +830,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object' && raw.byClass) {
-        scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, ...raw };
+        scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, ...raw };
       }
     } catch (_) {}
     return scheduleData;
@@ -788,10 +856,11 @@
       if (res && res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows[0] && rows[0].value && rows[0].value.byClass) {
-          scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, ...rows[0].value };
+          scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, ...rows[0].value };
           saveLocalSchedule();
           updateSecretScoreToggleUI();
           updateScore20ToggleUI();
+          updateNonCoreToggleUI();
           if (window.app && typeof window.app.applySidebarPermissions === 'function' && typeof window.app.getCurrentUserAccount === 'function') {
             const u = window.app.getCurrentUserAccount();
             if (u) window.app.applySidebarPermissions(u);
@@ -1079,6 +1148,18 @@
 
   function getSubjectLockStatus(className, subCode, periodKey, isAdmin = false) {
     if (isAdmin) return { isLocked: false, reason: '', startDate: '', endDate: '' };
+    // Non-core subjects (outside the 9 core subjects) follow the dedicated Non-Core toggle
+    if (!isCoreSubjectCode(subCode)) {
+      if (isNonCoreEntryEnabled()) {
+        return { isLocked: false, reason: '', startDate: '', endDate: '' };
+      }
+      return {
+        isLocked: true,
+        reason: '🔒 ការបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅពីមុខវិជ្ជាគោល ត្រូវបានបិទដោយ Admin',
+        startDate: '',
+        endDate: ''
+      };
+    }
     const cls = String(className || '').trim();
     const byClass = (scheduleData && scheduleData.byClass) || {};
     const classRules = byClass[cls] || byClass[cls.toUpperCase()] || {};
@@ -1136,10 +1217,15 @@
       updateSecretScoreToggleUI,
       isScore20EntryEnabled,
       setScore20EntryEnabled,
-      updateScore20ToggleUI
+      updateScore20ToggleUI,
+      isNonCoreEntryEnabled,
+      setNonCoreEntryEnabled,
+      updateNonCoreToggleUI,
+      isCoreSubjectCode
     };
     updateSecretScoreToggleUI();
     updateScore20ToggleUI();
+    updateNonCoreToggleUI();
     // Sync latest schedule from cloud automatically after boot so Desktop rules match Mobile
     setTimeout(() => { pullScheduleFromCloud(); }, 900);
 
@@ -1156,6 +1242,7 @@
     const btnToggleSecretModal = document.getElementById('btnToggleSecretScoreEntryModal');
     const btnToggleSecretQuick = document.getElementById('btnToggleSecretScoreEntryQuick');
     const btnToggleScore20Modal = document.getElementById('btnToggleScore20EntryModal');
+    const btnToggleNonCoreModal = document.getElementById('btnToggleNonCoreEntryModal');
 
     if (btnToggleSecretModal) {
       btnToggleSecretModal.addEventListener('click', () => {
@@ -1172,6 +1259,11 @@
         setScore20EntryEnabled(!isScore20EntryEnabled());
       });
     }
+    if (btnToggleNonCoreModal) {
+      btnToggleNonCoreModal.addEventListener('click', () => {
+        setNonCoreEntryEnabled(!isNonCoreEntryEnabled());
+      });
+    }
 
     if (!modal || !btnOpen) return;
 
@@ -1180,10 +1272,12 @@
       modal.classList.add('active');
       updateSecretScoreToggleUI();
       updateScore20ToggleUI();
+      updateNonCoreToggleUI();
       populateClassDropdown();
       await pullScheduleFromCloud();
       updateSecretScoreToggleUI();
       updateScore20ToggleUI();
+      updateNonCoreToggleUI();
       renderMatrixTable();
     });
 

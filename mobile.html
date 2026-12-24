@@ -5307,9 +5307,36 @@
       eng: ['eng', 'lag']
     };
 
+    // 10 Core subjects: ភាសាខ្មែរ, គណិត, រូប, គីមី, ជីវ, ផែនដី, ភូមិ, ប្រវត្តិ, សីលធម៌-ពលរដ្ឋ, ភាសាបរទេស
+    const MOBILE_CORE_SUBJECT_CODES = new Set([
+      'kh', 'kh_dict', 'kh_essay',
+      'math', 'phy', 'chem', 'bio',
+      'geo_env', 'earth',
+      'geo', 'his', 'hist',
+      'moral', 'civics',
+      'eng', 'lag', 'fr'
+    ]);
+
+    function isMobileCoreSubject(subCode) {
+      return MOBILE_CORE_SUBJECT_CODES.has(String(subCode || '').trim().toLowerCase());
+    }
+
     function checkScoreLockRule(className, subCode, periodKey) {
       // Admin can always enter/review scores; Teachers require Admin to explicitly open & set valid start/end dates!
       const isAdmin = Boolean(sisState.user && sisState.user.role === 'admin');
+      // Non-core subjects (outside the 9 core subjects) follow Admin's Non-Core Entry toggle
+      if (!isMobileCoreSubject(subCode)) {
+        const nonCoreEnabled = Boolean(sisState.scoreLockSchedule && sisState.scoreLockSchedule.nonCoreEntryEnabled);
+        if (nonCoreEnabled || isAdmin) {
+          return { isLocked: false, reason: '', startDate: '', endDate: '' };
+        }
+        return {
+          isLocked: true,
+          reason: '🔒 ការបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅពីមុខវិជ្ជាគោល ត្រូវបានបិទដោយ Admin',
+          startDate: '',
+          endDate: ''
+        };
+      }
       const byClass = (sisState.scoreLockSchedule && sisState.scoreLockSchedule.byClass) || {};
       const classRules = byClass[className] || byClass[String(className || '').toUpperCase()] || {};
       const candidates = MOBILE_SUB_LOCK_ALIASES[subCode] || [subCode];
