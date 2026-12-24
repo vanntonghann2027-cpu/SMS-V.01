@@ -6264,6 +6264,10 @@
         supabaseFetch,
         fetchStudentsForClass,
         getMaxScoreForGradeSubject,
+        hasCurriculumConfig: (gk) => Boolean(state.curriculumConfigs && Array.isArray(state.curriculumConfigs[gk]) && state.curriculumConfigs[gk].length > 0),
+        applyCurriculumConfigs: (cfgs) => {
+          if (cfgs && typeof cfgs === 'object') state.curriculumConfigs = cfgs;
+        },
         inferGradeKeyFromClassName,
         showToast,
         showSisView,

@@ -484,10 +484,54 @@
 
   function getSubjectAliasesForLookup(code) {
     const c = String(code || '').trim();
-    if (c === 'his' || c === 'hist') return ['his', 'hist'];
-    if (c === 'geo_env' || c === 'earth') return ['geo_env', 'earth'];
-    if (c === 'moral' || c === 'civics') return ['moral', 'civics'];
-    return [c];
+    const map = {
+      kh: ['kh', 'K'],
+      math: ['math', 'M'],
+      phy: ['phy', 'P'],
+      chem: ['chem', 'C'],
+      bio: ['bio', 'B'],
+      his: ['his', 'H', 'hist'],
+      hist: ['his', 'H', 'hist'],
+      geo: ['geo', 'G'],
+      geo_env: ['geo_env', 'ES', 'earth'],
+      earth: ['geo_env', 'ES', 'earth'],
+      moral: ['moral', 'MO', 'civics'],
+      civics: ['moral', 'MO', 'civics'],
+      eng: ['eng', 'E'],
+      ict: ['ict', 'IT'],
+      home_ec: ['home_ec', 'HE'],
+      sport: ['sport', 'SP']
+    };
+    return map[c] || [c];
+  }
+
+  // Exact Desktop GRADE_PRESETS fallback max scores (used only if curriculumConfigs not yet loaded)
+  const FALLBACK_MAX_SCORES = {
+    grade_7: { kh: 100, math: 100, phy: 50, chem: 50, bio: 50, his: 50, geo_env: 50, geo: 50, moral: 50, eng: 50 },
+    grade_8: { kh: 100, math: 100, phy: 50, chem: 50, bio: 50, his: 50, geo_env: 50, geo: 50, moral: 50, eng: 50 },
+    grade_9: { kh: 100, math: 100, phy: 35, chem: 25, bio: 35, his: 33, geo_env: 25, geo: 32, moral: 35, eng: 50 },
+    grade_10: { kh: 150, math: 150, phy: 50, chem: 37, bio: 38, his: 37, geo_env: 25, geo: 38, moral: 38, eng: 50 },
+    grade_11_sci: { kh: 75, math: 125, phy: 75, chem: 75, bio: 75, his: 50, geo_env: 50, geo: 50, moral: 50, eng: 50 },
+    grade_11_soc: { kh: 125, math: 75, phy: 50, chem: 50, bio: 50, his: 75, geo_env: 50, geo: 75, moral: 75, eng: 50 },
+    grade_12_sci: { kh: 75, math: 125, phy: 75, chem: 75, bio: 75, his: 50, geo_env: 50, geo: 50, moral: 50, eng: 50 },
+    grade_12_soc: { kh: 125, math: 75, phy: 50, chem: 50, bio: 50, his: 75, geo_env: 50, geo: 75, moral: 75, eng: 50 }
+  };
+
+  const LEAVE_STATUS_SET = new Set(['ឈប់រៀន', 'ផ្ទេរចេញ', 'បោះបង់', 'ទៅសាលាផ្សេង', 'មរណភាព']);
+
+  function isActualActivePlanStudent(s) {
+    if (!s || typeof s !== 'object') return false;
+    if (s.isDeleted === true || s.isDeleted === 'true') return false;
+    const nameStr = String(s.khmerName || s.full_name || s.name || '').trim();
+    const idStr = String(s.id || s.studentId || '').trim();
+    const isLate = s.isLateEntry === true || s.isLateEntry === 'true' || idStr.startsWith('END-') || idStr.startsWith('END ');
+    if (isLate && !nameStr) return false;
+    if (!nameStr) return false;
+    const cond = String(s.condition || '').trim();
+    const st = String(s.studentStatus || s.status || '').trim();
+    if (cond === 'សិស្សផ្ញើ' || st === 'សិស្សផ្ញើ' || s.isGuestStudent === true || s.isGuestStudent === 'true') return false;
+    if (LEAVE_STATUS_SET.has(st)) return false;
+    return true;
   }
 
   // -------------------------------------------------------------------------
@@ -495,6 +539,9 @@
   // -------------------------------------------------------------------------
   let host = null;
   const classScoresCache = new Map(); // className -> { studentId: { periodKey: { subCode: num } } }
+  const classStudentsPlanCache = new Map(); // className -> filtered active students matching Desktop
+  let localServerDataCache = null; // When running on localhost/LAN, matches Desktop /api/data 100%
+  let localServerDataTried = false;
   let plansStore = {}; // { '2026-2027': { blockKey: { teacherId, className, subjectCode, months, mode, updatedAt, ... } } }
   let dirtyBlockKeys = new Set();
   let deletedBlockKeys = new Set();
@@ -929,35 +976,156 @@
   }
 
   // -------------------------------------------------------------------------
-  // Fetch Actual Scores for a Class (Supabase sms_scores -> cached in memory)
+  // Fetch Actual Students & Scores for a Class (100% Parity with Desktop)
+  // - On localhost/LAN: reads /api/data directly if available (same source as Desktop)
+  // - On GitHub Pages / Cloud: fetches filtered sms_students + PAGINATED sms_scores
+  //   (avoids Supabase PostgREST 1,000-row silent truncation!)
   // -------------------------------------------------------------------------
+  async function tryLoadLocalServerData() {
+    if (localServerDataTried) return localServerDataCache;
+    localServerDataTried = true;
+    const h = (typeof window !== 'undefined' && window.location && window.location.hostname) || '';
+    const isLocalHost = h === 'localhost' || h === '127.0.0.1' || /^192\.168\./.test(h) || /^10\./.test(h);
+    if (!isLocalHost) return null;
+    try {
+      const controller = new AbortController();
+      const tid = setTimeout(() => controller.abort(), 3000);
+      const res = await fetch('/api/data', { cache: 'no-store', signal: controller.signal });
+      clearTimeout(tid);
+      if (res && res.ok) {
+        const json = await res.json();
+        if (json && Array.isArray(json.students)) {
+          localServerDataCache = json;
+          if (json.curriculumConfigs && typeof host.applyCurriculumConfigs === 'function') {
+            host.applyCurriculumConfigs(json.curriculumConfigs);
+          }
+          return localServerDataCache;
+        }
+      }
+    } catch (_) { }
+    return null;
+  }
+
+  async function fetchActivePlanStudentsForClass(className) {
+    const cls = String(className || '').trim();
+    if (!cls) return [];
+    if (classStudentsPlanCache.has(cls)) return classStudentsPlanCache.get(cls);
+
+    // 1. Localhost/LAN direct parity with Desktop /api/data
+    const localData = await tryLoadLocalServerData();
+    if (localData && Array.isArray(localData.students)) {
+      const target = cls.toUpperCase();
+      const filtered = localData.students
+        .filter(s => isActualActivePlanStudent(s))
+        .filter(s => String(s.class || s.newClass || '').trim().toUpperCase() === target)
+        .map(s => ({
+          id: s.id,
+          full_name: s.khmerName || s.name || '',
+          khmerName: s.khmerName || s.name || '',
+          gender: s.gender || '',
+          class_name: s.class || s.newClass || cls,
+          classType: s.classType || ''
+        }));
+      classStudentsPlanCache.set(cls, filtered);
+      return filtered;
+    }
+
+    // 2. Supabase Cloud: fetch student status/guest/deleted fields so filtering matches Desktop 100%
+    const cfg = host.getConfig();
+    if (cfg && cfg.url && cfg.key) {
+      try {
+        const selectFields = [
+          'id',
+          'full_name',
+          'gender',
+          'class_name',
+          'khmerName:student_json-%3E%3EkhmerName',
+          'classType:student_json-%3E%3EclassType',
+          'isDeleted:student_json-%3E%3EisDeleted',
+          'studentStatus:student_json-%3E%3EstudentStatus',
+          'status:student_json-%3E%3Estatus',
+          'condition:student_json-%3E%3Econdition',
+          'isGuestStudent:student_json-%3E%3EisGuestStudent',
+          'isLateEntry:student_json-%3E%3EisLateEntry'
+        ].join(',');
+        const res = await host.supabaseFetch(
+          cfg,
+          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=${selectFields}&order=full_name.asc&limit=1000`,
+          {},
+          12000
+        );
+        if (res && res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows)) {
+            const filtered = rows.filter(isActualActivePlanStudent);
+            classStudentsPlanCache.set(cls, filtered);
+            return filtered;
+          }
+        }
+      } catch (e) {
+        console.warn('Mobile plan students fetch warning:', e);
+      }
+    }
+
+    // Fallback to host cache
+    const fallbackRows = await host.fetchStudentsForClass(cls);
+    const filtered = (Array.isArray(fallbackRows) ? fallbackRows : []).filter(isActualActivePlanStudent);
+    classStudentsPlanCache.set(cls, filtered);
+    return filtered;
+  }
+
   async function fetchClassAllScores(className, students) {
     const cls = String(className || '').trim();
     if (!cls || !students || !students.length) return {};
     if (classScoresCache.has(cls)) return classScoresCache.get(cls);
 
+    // 1. Localhost/LAN direct parity with Desktop /api/data
+    const localData = await tryLoadLocalServerData();
+    if (localData && localData.scores && typeof localData.scores === 'object') {
+      const map = {};
+      students.forEach(st => {
+        const sid = String(st.id);
+        if (localData.scores[sid]) map[sid] = localData.scores[sid];
+      });
+      classScoresCache.set(cls, map);
+      return map;
+    }
+
+    // 2. Supabase Cloud with FULL 1,000-row pagination (PostgREST caps each response at 1,000 rows!)
     const map = {};
     const cfg = host.getConfig();
     if (cfg && cfg.url && cfg.key) {
       try {
         const ids = students.map(st => `"${String(st.id).replace(/"/g, '')}"`).join(',');
-        const res = await host.supabaseFetch(
-          cfg,
-          `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&select=student_id,period_key,subject_code,score&limit=10000`,
-          {},
-          15000
-        );
-        if (res && res.ok) {
+        const planPeriods = [
+          'test_early', 'year_start_test',
+          'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12',
+          'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
+        ].join(',');
+
+        const pageSize = 1000;
+        let offset = 0;
+        while (offset < 20000) {
+          const res = await host.supabaseFetch(
+            cfg,
+            `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=in.(${encodeURIComponent(planPeriods)})&select=student_id,period_key,subject_code,score&order=student_id.asc,period_key.asc,subject_code.asc&limit=${pageSize}&offset=${offset}`,
+            {},
+            15000
+          );
+          if (!res || !res.ok) break;
           const rows = await res.json();
-          if (Array.isArray(rows)) {
-            rows.forEach(r => {
-              if (!r || !r.student_id || !r.period_key || !r.subject_code) return;
-              const sid = String(r.student_id);
-              if (!map[sid]) map[sid] = {};
-              if (!map[sid][r.period_key]) map[sid][r.period_key] = {};
-              map[sid][r.period_key][r.subject_code] = Number(r.score);
-            });
-          }
+          if (!Array.isArray(rows) || rows.length === 0) break;
+
+          rows.forEach(r => {
+            if (!r || !r.student_id || !r.period_key || !r.subject_code) return;
+            const sid = String(r.student_id);
+            if (!map[sid]) map[sid] = {};
+            if (!map[sid][r.period_key]) map[sid][r.period_key] = {};
+            map[sid][r.period_key][r.subject_code] = Number(r.score);
+          });
+
+          if (rows.length < pageSize) break;
+          offset += pageSize;
         }
       } catch (e) {
         console.warn('Mobile teacher plan scores fetch warning:', e);
@@ -968,13 +1136,27 @@
     return map;
   }
 
+  function resolvePlanSubjectMaxScore(gradeKey, subCode, periodKey) {
+    // 1. Exact synced curriculumConfigs from host (Desktop «គ្រប់គ្រងមុខវិជ្ជា និងមេគុណ»)
+    const fromHost = host.getMaxScoreForGradeSubject(gradeKey, subCode, periodKey || '');
+    if (Number.isFinite(fromHost) && fromHost > 0) {
+      // Verify if host had curriculumConfigs loaded; otherwise check our exact grade preset table
+      const hasCfg = typeof host.hasCurriculumConfig === 'function' ? host.hasCurriculumConfig(gradeKey) : false;
+      if (hasCfg) return fromHost;
+    }
+    const normSub = normalizeSubCodeAlias(subCode);
+    const preset = FALLBACK_MAX_SCORES[gradeKey] || FALLBACK_MAX_SCORES.grade_7;
+    if (preset && preset[normSub]) return preset[normSub];
+    return (Number.isFinite(fromHost) && fromHost > 0) ? fromHost : 50;
+  }
+
   function computePeriodMentions(students, scoreMap, periodKeys, subCode, gradeKey) {
     const counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, ABC: 0, DEF: 0, 'សរុប': 0 };
     if (!students || !students.length) return { hasAnyScore: false, scoredCount: 0, counts };
 
     const isLower = ['grade_7', 'grade_8', 'grade_9'].includes(gradeKey);
     const aliases = getSubjectAliasesForLookup(subCode);
-    const maxScore = host.getMaxScoreForGradeSubject(gradeKey, subCode, periodKeys[0] || '');
+    const maxScore = resolvePlanSubjectMaxScore(gradeKey, subCode, periodKeys[0] || '');
 
     const getVal = (sid) => {
       const sObj = scoreMap[String(sid)];
@@ -984,13 +1166,16 @@
         if (!pObj) continue;
         for (const al of aliases) {
           if (pObj[al] !== undefined && pObj[al] !== null && pObj[al] !== '') {
-            return Number(pObj[al]);
+            const num = parseFloat(pObj[al]);
+            if (!isNaN(num)) return num;
           }
         }
         if (isLower && subCode === 'kh') {
-          const d = pObj.kh_dict !== undefined && pObj.kh_dict !== null ? Number(pObj.kh_dict) : null;
-          const e = pObj.kh_essay !== undefined && pObj.kh_essay !== null ? Number(pObj.kh_essay) : null;
-          if (d !== null || e !== null) return (d || 0) + (e || 0);
+          const d = (pObj.kh_dict !== undefined && pObj.kh_dict !== null && pObj.kh_dict !== '') ? parseFloat(pObj.kh_dict) : null;
+          const e = (pObj.kh_essay !== undefined && pObj.kh_essay !== null && pObj.kh_essay !== '') ? parseFloat(pObj.kh_essay) : null;
+          if ((d !== null && !isNaN(d)) || (e !== null && !isNaN(e))) {
+            return (Number.isFinite(d) ? d : 0) + (Number.isFinite(e) ? e : 0);
+          }
         }
       }
       return null;
@@ -1090,7 +1275,7 @@
     const scoreMapByClass = {};
 
     await Promise.all(distinctClasses.map(async (cls) => {
-      const stus = await host.fetchStudentsForClass(cls);
+      const stus = await fetchActivePlanStudentsForClass(cls);
       rosterMap[cls] = Array.isArray(stus) ? stus : [];
       scoreMapByClass[cls] = await fetchClassAllScores(cls, rosterMap[cls]);
     }));
@@ -2121,6 +2306,11 @@
     init,
     open,
     getUserPlanAccess,
-    clearCache: () => { classScoresCache.clear(); }
+    clearCache: () => {
+      classScoresCache.clear();
+      classStudentsPlanCache.clear();
+      localServerDataCache = null;
+      localServerDataTried = false;
+    }
   };
 })(window);
