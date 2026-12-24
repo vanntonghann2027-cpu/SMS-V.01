@@ -542,14 +542,18 @@
   }
 
   // =========================================================================
-  // LIVE SCORE SUBMISSION ALERT BELL + PULL WITHOUT PAGE REFRESH + HISTORY UI
+  // LIVE SCORE SUBMISSION ALERT BELL + AUTO-PULL WITHOUT PAGE REFRESH + HISTORY UI
   // =========================================================================
   const ALERTS_PULLED_LS_KEY = 'sms_score_alerts_pulled_v1';
   const ALERTS_TOASTED_LS_KEY = 'sms_score_alerts_toasted_v1';
+  const ALERTS_SEEN_LS_KEY = 'sms_score_alerts_seen_v1';
+  const AUTO_PULL_LS_KEY = 'sms_score_auto_pull_v1';
 
   let liveAlertsList = [];
   let pulledAlertIds = new Set();
   let toastedAlertIds = new Set();
+  let seenAlertIds = new Set();
+  let autoPullEnabled = true;
   let alertPollTimer = null;
   let activeAlertTab = 'alerts'; // 'alerts' | 'cells'
   let alertSearchQuery = '';
@@ -564,11 +568,36 @@
       const t = JSON.parse(localStorage.getItem(ALERTS_TOASTED_LS_KEY) || '[]');
       if (Array.isArray(t)) toastedAlertIds = new Set(t.slice(-300));
     } catch (_) { }
+    try {
+      const s = JSON.parse(localStorage.getItem(ALERTS_SEEN_LS_KEY) || '[]');
+      if (Array.isArray(s)) seenAlertIds = new Set(s.slice(-300));
+    } catch (_) { }
+    try {
+      const ap = localStorage.getItem(AUTO_PULL_LS_KEY);
+      autoPullEnabled = (ap === null) ? true : (ap === '1' || ap === 'true');
+    } catch (_) { autoPullEnabled = true; }
+  }
+
+  function saveAutoPullPref() {
+    try { localStorage.setItem(AUTO_PULL_LS_KEY, autoPullEnabled ? '1' : '0'); } catch (_) { }
   }
 
   function saveAlertSets() {
     try { localStorage.setItem(ALERTS_PULLED_LS_KEY, JSON.stringify(Array.from(pulledAlertIds).slice(-300))); } catch (_) { }
     try { localStorage.setItem(ALERTS_TOASTED_LS_KEY, JSON.stringify(Array.from(toastedAlertIds).slice(-300))); } catch (_) { }
+    try { localStorage.setItem(ALERTS_SEEN_LS_KEY, JSON.stringify(Array.from(seenAlertIds).slice(-300))); } catch (_) { }
+  }
+
+  function markAllAlertsSeen() {
+    let changed = false;
+    liveAlertsList.forEach(a => {
+      if (a && a.id && !seenAlertIds.has(a.id)) {
+        seenAlertIds.add(a.id);
+        changed = true;
+      }
+    });
+    if (changed) saveAlertSets();
+    updateBellBadgeUi();
   }
 
   function injectAlertStyles() {
@@ -783,9 +812,9 @@
     const btn = document.getElementById('btnScoreAlertBell');
     const badge = document.getElementById('scoreAlertBellBadge');
     if (!btn || !badge) return;
-    const unpulledCount = liveAlertsList.filter(a => a && a.id && !pulledAlertIds.has(a.id)).length;
-    if (unpulledCount > 0) {
-      badge.textContent = unpulledCount > 99 ? '99+' : String(unpulledCount);
+    const unreadCount = liveAlertsList.filter(a => a && a.id && !seenAlertIds.has(a.id) && !pulledAlertIds.has(a.id)).length;
+    if (unreadCount > 0) {
+      badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
       badge.style.display = 'inline-flex';
       btn.classList.add('has-unread');
     } else {
@@ -794,16 +823,34 @@
     }
   }
 
-  function showLiveAlertToast(alertItem) {
+  function showLiveAlertToast(alertItem, { autoPulled = false, mergedCells = 0 } = {}) {
     const existing = document.getElementById('smsLiveAlertToast');
     if (existing) existing.remove();
     const el = document.createElement('div');
     el.id = 'smsLiveAlertToast';
     el.className = 'sms-live-alert-toast';
+    if (autoPulled) {
+      el.style.borderColor = '#86efac';
+      el.style.borderLeftColor = '#16a34a';
+    }
     const targetDesc = alertItem.className
       ? `ថ្នាក់ ${alertItem.className}`
       : (alertItem.secretCode ? `កូដ ${alertItem.secretCode}${alertItem.room ? ' (' + alertItem.room + ')' : ''}` : (alertItem.room || ''));
-    el.innerHTML = `
+    el.innerHTML = autoPulled ? `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+        <div style="font-weight:800; font-size:0.86rem; color:#15803d;">⚡ បានទាញពិន្ទុស្វ័យប្រវត្តិពី ${esc(alertItem.by || 'គ្រូបង្រៀន')}</div>
+        <button type="button" id="btnCloseLiveAlertToast" style="background:none; border:none; font-size:1.15rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div style="font-size:0.78rem; color:#334155; margin:0.25rem 0 0.5rem;">
+        ${esc(alertItem.subjectName || alertItem.subjectCode)} • ${esc(targetDesc)} • <strong>${alertItem.count || 0} នាក់</strong> (${esc(alertItem.periodLabel || alertItem.periodKey)})
+        ${mergedCells > 0 ? `<span style="color:#16a34a; font-weight:700;"> • ចូលប្រព័ន្ធរួច (${mergedCells})</span>` : ''}
+      </div>
+      <div style="display:flex; gap:0.45rem;">
+        <button type="button" id="btnToastOpenHistory" class="sms-alert-pull-btn secondary" style="flex:1; justify-content:center; padding:0.38rem 0.65rem;">
+          <i class="ri-history-line"></i> មើលប្រវត្តិ
+        </button>
+      </div>
+    ` : `
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
         <div style="font-weight:800; font-size:0.86rem; color:#1e3a8a;">🔔 មានពិន្ទុថ្មីពី ${esc(alertItem.by || 'គ្រូបង្រៀន')}</div>
         <button type="button" id="btnCloseLiveAlertToast" style="background:none; border:none; font-size:1.15rem; color:#64748b; cursor:pointer; line-height:1;">&times;</button>
@@ -821,13 +868,16 @@
       </div>
     `;
     document.body.appendChild(el);
-    const closeTimer = setTimeout(() => { if (el.parentNode) el.remove(); }, 10000);
+    const closeTimer = setTimeout(() => { if (el.parentNode) el.remove(); }, autoPulled ? 6000 : 10000);
     el.querySelector('#btnCloseLiveAlertToast').addEventListener('click', () => { clearTimeout(closeTimer); el.remove(); });
-    el.querySelector('#btnToastPullNow').addEventListener('click', async () => {
-      clearTimeout(closeTimer);
-      await pullScoresForAlertsWithoutRefresh([alertItem]);
-      if (el.parentNode) el.remove();
-    });
+    const pullBtn = el.querySelector('#btnToastPullNow');
+    if (pullBtn) {
+      pullBtn.addEventListener('click', async () => {
+        clearTimeout(closeTimer);
+        await pullScoresForAlertsWithoutRefresh([alertItem]);
+        if (el.parentNode) el.remove();
+      });
+    }
     el.querySelector('#btnToastOpenHistory').addEventListener('click', () => {
       clearTimeout(closeTimer);
       el.remove();
@@ -854,24 +904,48 @@
       const isFirstLoad = liveAlertsList.length === 0 && toastedAlertIds.size === 0;
       liveAlertsList = arr;
 
-      // On first boot, mark existing older alerts as already toasted so we don't spam old popups,
-      // while still showing un-pulled ones in the bell badge!
       if (isFirstLoad) {
+        // On first boot, mark old alerts as toasted so we don't spam popups,
+        // and if auto-pull is ON, auto-pull any fresh un-pulled alerts from the last 10 minutes
         arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
         saveAlertSets();
+        if (autoPullEnabled && !isPullingAlertScores) {
+          const nowMs = Date.now();
+          const recentUnpulled = arr.filter(a => {
+            if (!a || !a.id || pulledAlertIds.has(a.id)) return false;
+            const ts = Date.parse(a.at || '');
+            return Number.isFinite(ts) && (nowMs - ts) <= 10 * 60 * 1000;
+          }).slice(0, 8);
+          if (recentUnpulled.length > 0) {
+            await pullScoresForAlertsWithoutRefresh(recentUnpulled, { auto: true });
+          }
+        }
       } else {
-        const brandNew = arr.find(a => a && a.id && !toastedAlertIds.has(a.id) && !pulledAlertIds.has(a.id));
-        if (brandNew) {
+        const unpulled = arr.filter(a => a && a.id && !pulledAlertIds.has(a.id));
+        const brandNew = unpulled.find(a => !toastedAlertIds.has(a.id));
+        if (autoPullEnabled && unpulled.length > 0 && !isPullingAlertScores) {
+          // Auto-pull immediately without requiring Admin to click anything!
+          arr.forEach(a => {
+            if (a && a.id) {
+              toastedAlertIds.add(a.id);
+              seenAlertIds.add(a.id);
+            }
+          });
+          saveAlertSets();
+          await pullScoresForAlertsWithoutRefresh(unpulled.slice(0, 10), { auto: true });
+        } else if (brandNew) {
           arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
           saveAlertSets();
           showLiveAlertToast(brandNew);
         }
       }
 
-      updateBellBadgeUi();
       const modal = document.getElementById('smsScoreAlertsModal');
       if (modal && modal.classList.contains('open')) {
+        markAllAlertsSeen();
         renderScoreAlertsModalBody();
+      } else {
+        updateBellBadgeUi();
       }
       if (!silent && typeof app.showToast === 'function') {
         app.showToast('🔄 ពិនិត្យការបញ្ចូលពិន្ទុថ្មីរួចរាល់!', 'info');
@@ -879,13 +953,13 @@
     } catch (_) { }
   }
 
-  async function pullScoresForAlertsWithoutRefresh(alertsToPull) {
+  async function pullScoresForAlertsWithoutRefresh(alertsToPull, { auto = false } = {}) {
     if (isPullingAlertScores) return;
     const app = window.app;
     if (!app || typeof app.supabaseFetch !== 'function') return;
     const cfg = app.getSupabaseConfig();
     if (!cfg || !cfg.url || !cfg.key) {
-      if (typeof app.showToast === 'function') app.showToast('⚠️ មិនទាន់ភ្ជាប់ Supabase Cloud ទេ!', 'warning');
+      if (!auto && typeof app.showToast === 'function') app.showToast('⚠️ មិនទាន់ភ្ជាប់ Supabase Cloud ទេ!', 'warning');
       return;
     }
     const list = (alertsToPull || []).filter(Boolean);
@@ -907,10 +981,11 @@
         moral: ['moral', 'MO', 'civics'], eng: ['eng', 'E'], ict: ['ict', 'IT'], home_ec: ['home_ec', 'HE'], sport: ['sport', 'SP']
       };
 
-      for (const al of list) {
+      // Fetch all alert batches in PARALLEL for instant syncing
+      const fetchResults = await Promise.all(list.map(async (al) => {
         const pKey = String(al.periodKey || '').trim();
         const subKey = canonicalSub(al.subjectCode || '');
-        if (!pKey) continue;
+        if (!pKey) return { al, rows: [] };
 
         const subCandidates = aliasReverse[subKey] || [al.subjectCode];
         const sIds = Array.isArray(al.studentIds) ? al.studentIds.filter(Boolean) : [];
@@ -919,16 +994,22 @@
           const idClause = sIds.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
           query = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idClause)})&period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score&limit=1000`;
         }
-
-        const res = await app.supabaseFetch(query, { method: 'GET' }, cfg);
-        if (!res || !res.ok) continue;
-        const rows = await res.json();
-        if (!Array.isArray(rows)) continue;
-
-        if (!app.scores || typeof app.scores !== 'object') app.scores = {};
-        const touchedStudentPeriods = new Set();
-        app._isPullingFromSupabase = true;
         try {
+          const res = await app.supabaseFetch(query, { method: 'GET' }, cfg);
+          if (!res || !res.ok) return { al, rows: [] };
+          const rows = await res.json();
+          return { al, rows: Array.isArray(rows) ? rows : [] };
+        } catch (_) {
+          return { al, rows: [] };
+        }
+      }));
+
+      if (!app.scores || typeof app.scores !== 'object') app.scores = {};
+      const touchedStudentPeriods = new Set();
+      app._isPullingFromSupabase = true;
+      try {
+        fetchResults.forEach(({ al, rows }) => {
+          const pKey = String(al.periodKey || '').trim();
           rows.forEach(r => {
             if (!r || !r.student_id || r.score === null || r.score === undefined) return;
             const sid = String(r.student_id);
@@ -966,25 +1047,27 @@
               }
             }
           });
-        } finally {
-          app._isPullingFromSupabase = false;
-        }
-
-        // Sync Khmer sub-scores & Exam Scores -> Grade Sheet (exact same post-processing as pullFromSupabase!)
-        touchedStudentPeriods.forEach(pair => {
-          const [sId, pk] = pair.split('|||');
-          const stu = Array.isArray(app.students) ? app.students.find(s => String(s.id) === String(sId)) : null;
-          const stuGrade = (stu && typeof app.getStandardGradeKey === 'function') ? app.getStandardGradeKey(stu.class) : 'grade_7';
-          if (typeof app.autoCalcKhmerScore === 'function') {
-            try { app.autoCalcKhmerScore(sId, pk, stuGrade); } catch (_) { }
-          }
-          if (typeof app.syncExamScoresToGradeSheet === 'function') {
-            try { app.syncExamScoresToGradeSheet(sId, pk); } catch (_) { }
+          if (al.id) {
+            pulledAlertIds.add(al.id);
+            seenAlertIds.add(al.id);
           }
         });
-
-        if (al.id) pulledAlertIds.add(al.id);
+      } finally {
+        app._isPullingFromSupabase = false;
       }
+
+      // Sync Khmer sub-scores & Exam Scores -> Grade Sheet (exact same post-processing as pullFromSupabase!)
+      touchedStudentPeriods.forEach(pair => {
+        const [sId, pk] = pair.split('|||');
+        const stu = Array.isArray(app.students) ? app.students.find(s => String(s.id) === String(sId)) : null;
+        const stuGrade = (stu && typeof app.getStandardGradeKey === 'function') ? app.getStandardGradeKey(stu.class) : 'grade_7';
+        if (typeof app.autoCalcKhmerScore === 'function') {
+          try { app.autoCalcKhmerScore(sId, pk, stuGrade); } catch (_) { }
+        }
+        if (typeof app.syncExamScoresToGradeSheet === 'function') {
+          try { app.syncExamScoresToGradeSheet(sId, pk); } catch (_) { }
+        }
+      });
 
       saveAlertSets();
       updateBellBadgeUi();
@@ -1005,10 +1088,9 @@
         const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[app.currentPeriod] : null;
         const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
         if (isSecretViewActive) {
-          // If a single secret-code alert was pulled and Admin isn't typing, optionally refresh the loaded secret room
           if (app.inputSearchSecretCode && app.inputSearchSecretCode.value.trim() && typeof app.fetchSecretRoomScores === 'function') {
             app.fetchSecretRoomScores();
-          } else if (list.length === 1 && list[0].secretCode && app.inputSearchSecretCode && typeof app.fetchSecretRoomScores === 'function') {
+          } else if (!auto && list.length === 1 && list[0].secretCode && app.inputSearchSecretCode && typeof app.fetchSecretRoomScores === 'function') {
             app.inputSearchSecretCode.value = list[0].secretCode;
             app.fetchSecretRoomScores();
           }
@@ -1019,15 +1101,18 @@
             try { app.renderTable(); } catch (_) { }
           }
         }
-        await pullHistoryFromCloud();
+        // Refresh cell history in background (non-blocking)
+        pullHistoryFromCloud();
       }
 
-      if (typeof app.showToast === 'function') {
+      if (auto) {
+        if (list[0]) showLiveAlertToast(list[0], { autoPulled: true, mergedCells });
+      } else if (typeof app.showToast === 'function') {
         app.showToast(`✅ ទាញពិន្ទុថ្មីចូលប្រព័ន្ធជោគជ័យ (${mergedCells} ខ្ទង់) ដោយមិនបាច់ Refresh ទំព័រ!`, 'success');
       }
     } catch (e) {
       console.warn('pullScoresForAlertsWithoutRefresh warning:', e);
-      if (typeof app.showToast === 'function') {
+      if (!auto && typeof app.showToast === 'function') {
         app.showToast('⚠️ ទាញពិន្ទុមិនទាន់ជោគជ័យ សូមសាកល្បងម្ដងទៀត!', 'error');
       }
     } finally {
@@ -1046,7 +1131,7 @@
         <div class="sms-alerts-head">
           <div class="sms-alerts-head-title">
             <i class="ri-notification-3-fill"></i>
-            <span>ជូនដំណឹង & ប្រវត្តិនៃការបញ្ចូលពិន្ទុ (ទាញដោយមិនបាច់ Refresh)</span>
+            <span>ជូនដំណឹង & ប្រវត្តិនៃការបញ្ចូលពិន្ទុ (ទាញស្វ័យប្រវត្តិដោយមិនបាច់ Refresh)</span>
           </div>
           <button type="button" id="btnCloseScoreAlertsModal" style="background:rgba(255,255,255,0.2); border:none; color:#fff; width:32px; height:32px; border-radius:999px; font-size:1.25rem; cursor:pointer;">&times;</button>
         </div>
@@ -1055,7 +1140,10 @@
             <button type="button" class="sms-alerts-tab active" data-tab="alerts">📥 ការបញ្ចូលពិន្ទុពីគ្រូ</button>
             <button type="button" class="sms-alerts-tab" data-tab="cells">📜 ប្រវត្តិកែពិន្ទុលម្អិត</button>
           </div>
-          <div style="display:flex; gap:0.4rem; align-items:center;">
+          <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+            <button type="button" id="btnToggleAutoPullScores" class="sms-alert-pull-btn" style="padding:0.45rem 0.72rem;">
+              <i class="ri-flashlight-fill"></i> ទាញស្វ័យប្រវត្តិ: បើក
+            </button>
             <button type="button" id="btnRefreshScoreAlerts" class="sms-alert-pull-btn secondary">
               <i class="ri-refresh-line"></i> ពិនិត្យថ្មី
             </button>
@@ -1078,6 +1166,35 @@
         renderScoreAlertsModalBody();
       });
     });
+    const updateAutoPullBtnUi = () => {
+      const btn = wrap.querySelector('#btnToggleAutoPullScores');
+      if (!btn) return;
+      if (autoPullEnabled) {
+        btn.classList.remove('secondary');
+        btn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)';
+        btn.innerHTML = '<i class="ri-flashlight-fill"></i> ទាញស្វ័យប្រវត្តិ: បើក';
+      } else {
+        btn.classList.add('secondary');
+        btn.style.background = '';
+        btn.innerHTML = '<i class="ri-pause-circle-line"></i> ទាញស្វ័យប្រវត្តិ: បិទ';
+      }
+    };
+    updateAutoPullBtnUi();
+    wrap.querySelector('#btnToggleAutoPullScores').addEventListener('click', () => {
+      autoPullEnabled = !autoPullEnabled;
+      saveAutoPullPref();
+      updateAutoPullBtnUi();
+      if (window.app && typeof window.app.showToast === 'function') {
+        window.app.showToast(
+          autoPullEnabled ? '⚡ បានបើកការទាញពិន្ទុស្វ័យប្រវត្តិ!' : '⏸️ បានផ្អាកការទាញពិន្ទុស្វ័យប្រវត្តិ (ទាញដោយដៃ)',
+          autoPullEnabled ? 'success' : 'info'
+        );
+      }
+      if (autoPullEnabled) {
+        const unpulled = liveAlertsList.filter(a => a && a.id && !pulledAlertIds.has(a.id));
+        if (unpulled.length) pullScoresForAlertsWithoutRefresh(unpulled.slice(0, 10), { auto: true });
+      }
+    });
     wrap.querySelector('#btnRefreshScoreAlerts').addEventListener('click', async () => {
       await Promise.all([pollScoreSubmissionAlerts({ silent: false }), pullHistoryFromCloud()]);
       renderScoreAlertsModalBody();
@@ -1097,6 +1214,8 @@
   function openScoreAlertsModal() {
     ensureScoreAlertsModalDom();
     document.getElementById('smsScoreAlertsModal').classList.add('open');
+    // Immediately return the alert bell button to its normal state when Admin clicks to view
+    markAllAlertsSeen();
     renderScoreAlertsModalBody();
     pollScoreSubmissionAlerts({ silent: true });
     pullHistoryFromCloud().then(() => renderScoreAlertsModalBody());
@@ -1251,9 +1370,9 @@
       bellBtn.addEventListener('click', openScoreAlertsModal);
     }
 
-    // Poll every 5 seconds when tab is visible + immediately on focus/visibility so bell lights up right away
+    // Poll every 3 seconds when tab is visible + immediately on focus/visibility so scores auto-pull right away
     pollScoreSubmissionAlerts({ silent: true });
-    setTimeout(() => pollScoreSubmissionAlerts({ silent: true }), 2500);
+    setTimeout(() => pollScoreSubmissionAlerts({ silent: true }), 1800);
     window.addEventListener('focus', () => pollScoreSubmissionAlerts({ silent: true }));
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') pollScoreSubmissionAlerts({ silent: true });
@@ -1263,7 +1382,7 @@
       if (document.visibilityState === 'visible') {
         pollScoreSubmissionAlerts({ silent: true });
       }
-    }, 5000);
+    }, 3000);
   }
 
   document.addEventListener('DOMContentLoaded', initScoreHistory);

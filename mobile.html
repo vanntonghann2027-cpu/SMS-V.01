@@ -613,7 +613,10 @@
       align-items: center;
       justify-content: center;
       user-select: none;
-      transition: background 0.08s ease, transform 0.08s ease;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.05s ease, transform 0.05s ease;
     }
 
     .num-btn:active {
@@ -3873,14 +3876,42 @@
       return is789 ? def.max789 : def.maxHigh;
     }
 
-    function focusScoreBox(idx) {
-      setTimeout(() => {
-        const inputs = document.querySelectorAll('.score-box');
-        if (inputs && inputs[idx]) {
-          inputs[idx].focus();
-          inputs[idx].select();
+    let _cachedScoreRows = [];
+    let _cachedScoreInputs = [];
+    let _prevActiveRowIdx = -1;
+    let _scoreCacheSaveTimer = null;
+    const _isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+    function isCustomNumpadOpen() {
+      const dock = document.getElementById('bottomDock');
+      return Boolean(dock && !dock.classList.contains('collapsed'));
+    }
+
+    function scheduleCacheScoresSave() {
+      clearTimeout(_scoreCacheSaveTimer);
+      _scoreCacheSaveTimer = setTimeout(() => {
+        try { localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores)); } catch (_) { }
+      }, 500);
+    }
+
+    function flushCacheScoresSave() {
+      clearTimeout(_scoreCacheSaveTimer);
+      try { localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores)); } catch (_) { }
+    }
+    window.addEventListener('pagehide', flushCacheScoresSave);
+
+    function focusScoreBox(idx, forceFocus = false) {
+      // On touch devices with custom on-screen numpad open, avoid popping up the native soft keyboard on every row
+      if (!forceFocus && _isTouchDevice && isCustomNumpadOpen()) return;
+      const inp = _cachedScoreInputs[idx];
+      if (inp) {
+        try {
+          inp.focus({ preventScroll: true });
+          inp.select();
+        } catch (_) {
+          try { inp.focus(); inp.select(); } catch (__) { }
         }
-      }, 50);
+      }
     }
 
     function focusSecretCodeInput(selectExisting = false) {
@@ -4135,6 +4166,12 @@
       const { studentsInRoom, activePeriodKey, foundSubCode, subDef, maxLimit } = state.currentBundle;
 
       listEl.innerHTML = '';
+      _cachedScoreRows = [];
+      _cachedScoreInputs = [];
+      _prevActiveRowIdx = -1;
+      const useCustomNumpad = _isTouchDevice && isCustomNumpadOpen();
+      const frag = document.createDocumentFragment();
+
       studentsInRoom.forEach((stu, idx) => {
         const sId = String(stu.studentId || stu.id);
         const existing = state.scores[sId]?.[activePeriodKey]?.[subDef.fullKey] ?? state.scores[sId]?.[activePeriodKey]?.[foundSubCode] ?? '';
@@ -4148,17 +4185,19 @@
             <span class="student-label-text">${showNames ? `${stu.khmerName || ''} (តុ ${stu.deskNumber || idx + 1})` : `អក្សរសម្ងាត់ ទី ${idx + 1}`}</span>
             ${hasVal ? '<span class="status-pill-ok">✓ បញ្ចូលរួច</span>' : ''}
           </div>
-          <input type="text" inputmode="decimal" class="score-box ${hasVal ? 'has-val' : ''}"
+          <input type="text" inputmode="${useCustomNumpad ? 'none' : 'decimal'}" class="score-box ${hasVal ? 'has-val' : ''}"
                  data-stuid="${sId}" data-index="${idx}"
                  value="${hasVal ? existing : ''}" placeholder="0-${maxLimit}" autocomplete="off" />
         `;
 
         const inp = row.querySelector('.score-box');
+        _cachedScoreRows.push(row);
+        _cachedScoreInputs.push(inp);
 
         // Physical Keyboard & Tablet External Keyboard handling
         inp.addEventListener('focus', () => {
           setActiveRow(idx, false);
-          inp.select();
+          if (!useCustomNumpad) inp.select();
         });
 
         inp.addEventListener('keydown', (e) => {
@@ -4171,7 +4210,7 @@
             }
             const nextIdx = idx + 1;
             setActiveRow(nextIdx);
-            focusScoreBox(nextIdx);
+            focusScoreBox(nextIdx, true);
             return;
           }
           // ArrowUp: jump to previous student
@@ -4179,7 +4218,7 @@
             e.preventDefault();
             const prevIdx = Math.max(0, idx - 1);
             setActiveRow(prevIdx);
-            focusScoreBox(prevIdx);
+            focusScoreBox(prevIdx, true);
             return;
           }
           // 'A' or 'a': student is absent -> score = 0
@@ -4189,7 +4228,7 @@
             commitScoreAtActiveRow(0, false);
             const nextIdx = idx + 1;
             setActiveRow(nextIdx);
-            focusScoreBox(nextIdx);
+            focusScoreBox(nextIdx, true);
             return;
           }
         });
@@ -4223,7 +4262,7 @@
           }
         });
 
-        listEl.appendChild(row);
+        frag.appendChild(row);
       });
 
       // Append Bottom Sync Card right after the last student row so teachers can Sync without scrolling up
@@ -4240,7 +4279,9 @@
           <span>Sync ពិន្ទុឥឡូវនេះ</span>
         </button>
       `;
-      listEl.appendChild(bottomCard);
+      frag.appendChild(bottomCard);
+      listEl.appendChild(frag);
+
       const bottomBtn = bottomCard.querySelector('#btnSaveAndSyncBottom');
       if (bottomBtn) bottomBtn.addEventListener('click', syncScoresToSupabase);
       updateBottomSyncProgress();
@@ -4268,7 +4309,7 @@
     }
 
     function setActiveRow(idx, clearBuffer = true) {
-      const rows = document.querySelectorAll('.student-row');
+      const rows = _cachedScoreRows.length ? _cachedScoreRows : Array.from(document.querySelectorAll('.student-row'));
       if (!rows.length) return;
       if (idx >= rows.length) {
         // Completed all students in bundle -> scroll bottom Sync button into view!
@@ -4278,18 +4319,32 @@
         document.getElementById('voiceStatusText').innerHTML = '🎉 <strong style="color:#16a34a;">ការបញ្ចូលជោគជ័យ!</strong> សូមចុចប៊ូតុង «Sync ពិន្ទុ» ខាងក្រោម។';
         const bCard = document.getElementById('bottomSyncCard');
         if (bCard) {
-          bCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          bCard.scrollIntoView({ behavior: 'auto', block: 'center' });
         }
         return;
       }
-      state.activeRowIndex = Math.max(0, idx);
-      rows.forEach((r, i) => r.classList.toggle('active-row', i === state.activeRowIndex));
-      const activeRow = rows[state.activeRowIndex];
+      const nextIdx = Math.max(0, idx);
+      if (_prevActiveRowIdx >= 0 && rows[_prevActiveRowIdx]) {
+        rows[_prevActiveRowIdx].classList.remove('active-row');
+      }
+      state.activeRowIndex = nextIdx;
+      _prevActiveRowIdx = nextIdx;
+      const activeRow = rows[nextIdx];
       if (activeRow) {
-        activeRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        activeRow.classList.add('active-row');
+        // Instant scroll only when row is outside comfortable viewing area above the numpad
+        const rect = activeRow.getBoundingClientRect();
+        const safeTop = 76;
+        const safeBottom = window.innerHeight - (isCustomNumpadOpen() ? 195 : 80);
+        if (rect.top < safeTop || rect.bottom > safeBottom) {
+          activeRow.scrollIntoView({ behavior: 'auto', block: 'center' });
+        }
       }
       if (clearBuffer) state._numpadBuffer = '';
-      document.getElementById('voiceStatusText').innerHTML = `🎯 កំពុងបញ្ចូលពិន្ទុ <strong>ល.រ ទី ${state.activeRowIndex + 1}</strong> (ពិន្ទុពេញ: ${state.currentBundle?.maxLimit || 100})`;
+      const statusEl = document.getElementById('voiceStatusText');
+      if (statusEl) {
+        statusEl.innerHTML = `🎯 កំពុងបញ្ចូលពិន្ទុ <strong>ល.រ ទី ${nextIdx + 1}</strong> (ពិន្ទុពេញ: ${state.currentBundle?.maxLimit || 100})`;
+      }
     }
 
     function commitScoreAtActiveRow(val, autoAdvance = true) {
@@ -4308,13 +4363,10 @@
       state.scores[sId][activePeriodKey][subDef.fullKey] = num;
       state.scores[sId][activePeriodKey][foundSubCode] = num;
 
-      // Persist to local cache so reload never loses entered scores
-      try {
-        localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores));
-      } catch (_) { }
+      // Debounced local cache persistence (non-blocking so rapid taps stay 0ms!)
+      scheduleCacheScoresSave();
 
-      const rows = document.querySelectorAll('.student-row');
-      const activeRow = rows[state.activeRowIndex];
+      const activeRow = _cachedScoreRows[state.activeRowIndex];
       if (activeRow) {
         activeRow.classList.add('score-entered');
         const meta = activeRow.querySelector('.student-meta');
@@ -4326,8 +4378,7 @@
         }
       }
 
-      const inputs = document.querySelectorAll('.score-box');
-      const inp = inputs[state.activeRowIndex];
+      const inp = _cachedScoreInputs[state.activeRowIndex];
       if (inp) {
         inp.value = num;
         inp.classList.remove('invalid-val');
@@ -4341,48 +4392,53 @@
       }
     }
 
-    // Fast Touch Numpad handler
-    document.querySelectorAll('.num-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!state.currentBundle) return;
-        const key = btn.dataset.key;
-        const maxLimit = state.currentBundle.maxLimit || 100;
-        const inputs = document.querySelectorAll('.score-box');
-        const inp = inputs[state.activeRowIndex];
-        if (!inp) return;
+    // Ultra-Fast 0ms Touch Numpad handler (pointerdown avoids 300ms click lag & dropped rapid taps)
+    function handleNumpadPress(key) {
+      if (!state.currentBundle) return;
+      const maxLimit = state.currentBundle.maxLimit || 100;
+      const inp = _cachedScoreInputs[state.activeRowIndex];
+      if (!inp) return;
+      if (navigator.vibrate) { try { navigator.vibrate(6); } catch (_) { } }
 
-        if (key === 'A') {
-          commitScoreAtActiveRow(0, true);
-          return;
+      if (key === 'A') {
+        commitScoreAtActiveRow(0, true);
+        return;
+      }
+      if (key === 'BACK') {
+        state._numpadBuffer = (state._numpadBuffer || '').slice(0, -1);
+        inp.value = state._numpadBuffer;
+        return;
+      }
+      if (key === 'NEXT') {
+        if (inp.value !== '') {
+          commitScoreAtActiveRow(Number(inp.value), true);
+        } else {
+          const nextIdx = state.activeRowIndex + 1;
+          setActiveRow(nextIdx);
+          focusScoreBox(nextIdx);
         }
-        if (key === 'BACK') {
-          state._numpadBuffer = (state._numpadBuffer || '').slice(0, -1);
-          inp.value = state._numpadBuffer;
-          return;
-        }
-        if (key === 'NEXT') {
-          if (inp.value !== '') {
-            commitScoreAtActiveRow(Number(inp.value), true);
-          } else {
-            const nextIdx = state.activeRowIndex + 1;
-            setActiveRow(nextIdx);
-            focusScoreBox(nextIdx);
-          }
-          return;
-        }
-        // Digit pressed
-        const nextBuf = (state._numpadBuffer || '') + key;
-        const num = Number(nextBuf);
-        if (num > maxLimit) {
-          showToast(`⚠️ ពិន្ទុមិនអាចលើសពី ${maxLimit} ទេ!`, '#dc2626');
-          return;
-        }
-        state._numpadBuffer = nextBuf;
-        inp.value = nextBuf;
-        // Auto-jump if 2 digits and multiplying by 10 would exceed maxLimit
-        if (nextBuf.length >= 2 && (num * 10 > maxLimit)) {
-          setTimeout(() => commitScoreAtActiveRow(num, true), 90);
-        }
+        return;
+      }
+      // Digit pressed
+      const nextBuf = (state._numpadBuffer || '') + key;
+      const num = Number(nextBuf);
+      if (num > maxLimit) {
+        showToast(`⚠️ ពិន្ទុមិនអាចលើសពី ${maxLimit} ទេ!`, '#dc2626');
+        return;
+      }
+      state._numpadBuffer = nextBuf;
+      inp.value = nextBuf;
+      // Instant 0ms auto-jump whenever no further digit could possibly stay <= maxLimit
+      // (e.g. max 50: tapping "45" OR single digit "6"-"9" jumps immediately!)
+      if (num > 0 && (num * 10 > maxLimit)) {
+        commitScoreAtActiveRow(num, true);
+      }
+    }
+
+    document.querySelectorAll('.num-btn').forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleNumpadPress(btn.dataset.key);
       });
     });
 
@@ -4542,14 +4598,16 @@
             updated_by: teacherName,
             updated_at: nowIso
           });
-          rowsToUpsert.push({
-            student_id: sId,
-            period_key: activePeriodKey,
-            subject_code: foundSubCode,
-            score: numVal,
-            updated_by: teacherName,
-            updated_at: nowIso
-          });
+          if (foundSubCode && foundSubCode !== subDef.fullKey) {
+            rowsToUpsert.push({
+              student_id: sId,
+              period_key: activePeriodKey,
+              subject_code: foundSubCode,
+              score: numVal,
+              updated_by: teacherName,
+              updated_at: nowIso
+            });
+          }
           localScoresList.push({
             student_id: sId,
             period_key: activePeriodKey,
@@ -4574,9 +4632,7 @@
       }
 
       // Persist to local cache immediately
-      try {
-        localStorage.setItem('sms_mobile_cached_scores', JSON.stringify(state.scores));
-      } catch (_) { }
+      flushCacheScoresSave();
 
       const btnSync = document.getElementById('btnSaveAndSync');
       const btnSyncBottom = document.getElementById('btnSaveAndSyncBottom');
@@ -4593,34 +4649,32 @@
       let syncedLocal = false;
 
       try {
-        // Run Local LAN sync (short timeout) and Supabase Cloud sync in PARALLEL
-        const tasks = [
-          fetchWithTimeout('/api/mobile-scores', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              periodKey: activePeriodKey,
-              subjectCode: subDef.fullKey,
-              scores: localScoresList
-            })
-          }, 2000).then(r => { if (r.ok) syncedLocal = true; }).catch(() => { })
-        ];
+        // Fire Local LAN sync in background; don't stall 2s waiting for LAN if Cloud already succeeded!
+        const localTask = fetchWithTimeout('/api/mobile-scores', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            periodKey: activePeriodKey,
+            subjectCode: subDef.fullKey,
+            scores: localScoresList
+          })
+        }, 1500).then(r => { if (r.ok) syncedLocal = true; }).catch(() => { });
 
         if (cfg.url && cfg.key) {
-          tasks.push(
-            supabaseFetch(cfg, `/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code`, {
-              method: 'POST',
-              headers: {
-                'Prefer': 'resolution=merge-duplicates,return=minimal'
-              },
-              body: JSON.stringify(rowsToUpsert)
-            }, 8000).then(r => { if (r.ok) syncedCloud = true; }).catch(e => {
-              console.warn('Supabase sync error:', e);
-            })
-          );
+          await supabaseFetch(cfg, `/rest/v1/sms_scores?on_conflict=student_id,period_key,subject_code`, {
+            method: 'POST',
+            headers: {
+              'Prefer': 'resolution=merge-duplicates,return=minimal'
+            },
+            body: JSON.stringify(rowsToUpsert)
+          }, 8000).then(r => { if (r.ok) syncedCloud = true; }).catch(e => {
+            console.warn('Supabase sync error:', e);
+          });
+          // Only wait for LAN backup if Cloud failed
+          if (!syncedCloud) await localTask;
+        } else {
+          await localTask;
         }
-
-        await Promise.allSettled(tasks);
       } finally {
         btnSync.disabled = false;
         btnSync.innerHTML = prevBtnHtml;
@@ -4631,9 +4685,7 @@
       }
 
       if (syncedCloud || syncedLocal) {
-        if (histEntries.length) {
-          appendMobileScoreHistory(histEntries);
-        }
+        // Notify Desktop FIRST so auto-pull grabs scores within ~1-3 seconds!
         const secretCodeVal = (document.getElementById('inputSecretCode') && document.getElementById('inputSecretCode').value || '').trim().toUpperCase();
         appendMobileScoreSubmissionAlert({
           mode: 'secret_code',
@@ -4646,6 +4698,9 @@
           count: localScoresList.length,
           studentIds: localScoresList.map(x => String(x.student_id))
         });
+        if (histEntries.length) {
+          appendMobileScoreHistory(histEntries);
+        }
         showToast(`✅ រក្សាទុក និង Sync ពិន្ទុជោគជ័យ! (${localScoresList.length} នាក់)`, '#16a34a');
         playKhmerTts('ការបញ្ចូលជោគជ័យ');
         resetSecretEntryAfterSync();
@@ -4659,6 +4714,8 @@
       const dock = document.getElementById('bottomDock');
       const collapsed = dock.classList.toggle('collapsed');
       document.body.classList.toggle('numpad-collapsed', collapsed);
+      const nextMode = (_isTouchDevice && !collapsed) ? 'none' : 'decimal';
+      _cachedScoreInputs.forEach(inp => inp.setAttribute('inputmode', nextMode));
     });
 
     // Wire up UI events
@@ -5552,6 +5609,26 @@
       });
     }
 
+    // Fast single-card DOM patcher (avoids rebuilding all 50 cards on every student score!)
+    function updateSingleSisScoreCard(idx) {
+      const s = sisState.sisScoreSession;
+      const container = document.getElementById('sisStudentScoreCards');
+      if (!s || !container || !s.students[idx]) return;
+      const card = container.querySelector(`.sis-stu-score-card[data-idx="${idx}"]`);
+      if (!card) return;
+      const sid = String(s.students[idx].id);
+      const hasVal = s.scoresMap[sid] !== undefined && s.scoresMap[sid] !== null && s.scoresMap[sid] !== '';
+      const isAbs = Boolean(s.absentMap[sid]);
+      const rightEl = card.querySelector('.sis-stu-score-right');
+      if (!rightEl) return;
+      rightEl.classList.toggle('has-score', hasVal);
+      rightEl.classList.toggle('is-absent', isAbs);
+      const disp = isAbs
+        ? '<span style="color:#dc2626; font-size:0.85rem;">អវត្តមាន</span>'
+        : `<span style="font-size:1.15rem; font-weight:800; color:${hasVal ? '#1a5b96' : '#64748b'}; font-family:Inter,sans-serif;">${hasVal ? s.scoresMap[sid] : '-'}/${s.maxScore}</span>`;
+      rightEl.innerHTML = `<div style="font-size:0.78rem; font-weight:700; color:#334155; margin-bottom:0.2rem;">ពិន្ទុ</div>${disp}`;
+    }
+
     // STEP 3 (Image 2): Bottom Sheet Student Score Entry
     function openSisScoreSheet(idx) {
       const s = sisState.sisScoreSession;
@@ -5576,9 +5653,13 @@
       absChk.checked = Boolean(s.absentMap[sid]);
       inp.disabled = absChk.checked;
 
-      document.getElementById('sisScoreSheetBackdrop').classList.add('open');
+      const backdrop = document.getElementById('sisScoreSheetBackdrop');
+      const wasOpen = backdrop.classList.contains('open');
+      if (!wasOpen) backdrop.classList.add('open');
       if (!absChk.checked) {
-        setTimeout(() => { inp.focus(); inp.select(); }, 80);
+        // Immediate focus keeps the mobile keyboard open seamlessly with zero bounce!
+        inp.focus();
+        inp.select();
       }
     }
 
@@ -5592,14 +5673,14 @@
       if (absChk.checked) {
         s.absentMap[sid] = true;
         s.scoresMap[sid] = 0;
-        renderSisScoreCards();
+        updateSingleSisScoreCard(s.activeIdx);
         return true;
       }
       s.absentMap[sid] = false;
       const raw = inp.value.trim();
       if (raw === '') {
         delete s.scoresMap[sid];
-        renderSisScoreCards();
+        updateSingleSisScoreCard(s.activeIdx);
         return true;
       }
       const num = Number(raw);
@@ -5608,7 +5689,7 @@
         return false;
       }
       s.scoresMap[sid] = num;
-      renderSisScoreCards();
+      updateSingleSisScoreCard(s.activeIdx);
       return true;
     }
 
@@ -5749,8 +5830,7 @@
           body: JSON.stringify(rows)
         }, 10000);
         if (res && res.ok) {
-          showToast(`✅ ការបញ្ចូលពិន្ទុ រក្សាទុកជោគជ័យ! (${rows.length} នាក់)`, '#16a34a');
-          appendMobileScoreHistory(histEntries);
+          // Notify Desktop FIRST so auto-pull grabs scores within ~1-3 seconds!
           appendMobileScoreSubmissionAlert({
             mode: 'class_subject',
             className: s.className || '',
@@ -5761,6 +5841,8 @@
             count: rows.length,
             studentIds: rows.map(r => String(r.student_id))
           });
+          appendMobileScoreHistory(histEntries);
+          showToast(`✅ ការបញ្ចូលពិន្ទុ រក្សាទុកជោគជ័យ! (${rows.length} នាក់)`, '#16a34a');
         } else {
           showToast('⚠️ រក្សាទុកមិនទាន់ជោគជ័យ! សូមពិនិត្យអ៊ីនធឺណិត', '#dc2626');
         }
@@ -5785,12 +5867,12 @@
       inp.disabled = e.target.checked;
       if (e.target.checked) inp.value = '0';
     });
-    document.getElementById('btnSisSheetPrev').addEventListener('click', () => {
+    const handleSisPrev = () => {
       if (!commitSisScoreSheetCurrent()) return;
       const s = sisState.sisScoreSession;
       if (s && s.activeIdx > 0) openSisScoreSheet(s.activeIdx - 1);
-    });
-    document.getElementById('btnSisSheetNext').addEventListener('click', () => {
+    };
+    const handleSisNext = () => {
       if (!commitSisScoreSheetCurrent()) return;
       const s = sisState.sisScoreSession;
       if (!s) return;
@@ -5800,11 +5882,20 @@
         document.getElementById('sisScoreSheetBackdrop').classList.remove('open');
         showToast('🎉 បញ្ចូលគ្រប់សិស្សហើយ! សូមចុច «ដាក់ស្នើ»', '#16a34a');
       }
+    };
+    // pointerdown + preventDefault keeps the mobile keyboard open seamlessly between students!
+    document.getElementById('btnSisSheetPrev').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleSisPrev();
+    });
+    document.getElementById('btnSisSheetNext').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      handleSisNext();
     });
     document.getElementById('sisSheetScoreInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        document.getElementById('btnSisSheetNext').click();
+        handleSisNext();
       }
     });
 
