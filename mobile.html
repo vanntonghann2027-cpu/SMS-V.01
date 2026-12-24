@@ -3397,6 +3397,7 @@
       examArrangements: [],
       examArrangementsByPeriod: {},
       curriculumConfigs: {},
+      score20Config: { enabled: true, sem1Enabled: false, sem2Enabled: false, ratio: 0.20, examThresholdRatio: 0.80 },
       students: [],
       scores: {},
       currentBundle: null, // { foundGrade, foundRoom, foundSubCode, maxLimit, subObj, studentsInRoom }
@@ -3665,7 +3666,7 @@
 
         // 1. Fast 2-step Supabase query (works reliably on Mobile 4G/5G & GitHub Pages!)
         if (cfg.url && cfg.key) {
-          const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod,curriculumConfigs:value-%3EcurriculumConfigs`;
+          const step1Url = `/rest/v1/sms_app_state?key=eq.exam_meta&select=activeScorePeriod:value-%3E%3EactiveScorePeriod,roomSubjectSecrets:value-%3EroomSubjectSecrets,roomSubjectSecretsByPeriod:value-%3EroomSubjectSecretsByPeriod,curriculumConfigs:value-%3EcurriculumConfigs,score20Config:value-%3Escore20Config`;
           for (let attempt = 1; attempt <= 2 && !loaded; attempt++) {
             try {
               // Step 1: Tiny query (~85 KB) for activeScorePeriod + saved secret codes + curriculum max scores
@@ -3681,6 +3682,15 @@
                   state.roomSubjectSecretsByPeriod = r.roomSubjectSecretsByPeriod || {};
                   if (r.curriculumConfigs && typeof r.curriculumConfigs === 'object') {
                     state.curriculumConfigs = r.curriculumConfigs;
+                  }
+                  if (r.score20Config && typeof r.score20Config === 'object') {
+                    state.score20Config = {
+                      enabled: r.score20Config.enabled !== false,
+                      sem1Enabled: Boolean(r.score20Config.sem1Enabled),
+                      sem2Enabled: Boolean(r.score20Config.sem2Enabled),
+                      ratio: Number(r.score20Config.ratio) || 0.20,
+                      examThresholdRatio: Number(r.score20Config.examThresholdRatio) || 0.80
+                    };
                   }
                   const pTitle = PERIOD_TITLES[state.activeScorePeriod] || state.activeScorePeriod;
                   document.getElementById('activePeriodBadge').textContent = pTitle;
@@ -4115,7 +4125,8 @@
         try {
           const studentIds = studentsInRoom.map(s => String(s.studentId || s.id)).filter(Boolean);
           const idListParam = studentIds.map(id => `"${id.replace(/"/g, '')}"`).join(',');
-          const path = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(activePeriodKey)}&subject_code=in.(${encodeURIComponent(subDef.fullKey)},${encodeURIComponent(foundSubCode)})&select=student_id,score`;
+          const fetchPeriodKey = isMobileScore20Eligible(activePeriodKey) ? `${activePeriodKey}__exam` : activePeriodKey;
+          const path = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(fetchPeriodKey)}&subject_code=in.(${encodeURIComponent(subDef.fullKey)},${encodeURIComponent(foundSubCode)})&select=student_id,score`;
 
           const scRes = await supabaseFetch(cfg, path, { signal }, 7000);
           if (scRes.ok) {
@@ -4584,6 +4595,10 @@
       const localScoresList = [];
       const histEntries = [];
 
+      const targetSyncPeriodKey = isMobileScore20Eligible(activePeriodKey)
+        ? `${activePeriodKey}__exam`
+        : activePeriodKey;
+
       studentsInRoom.forEach(stu => {
         const sId = String(stu.studentId || stu.id);
         const val = state.scores[sId]?.[activePeriodKey]?.[subDef.fullKey];
@@ -4591,7 +4606,7 @@
           const numVal = Number(val);
           rowsToUpsert.push({
             student_id: sId,
-            period_key: activePeriodKey,
+            period_key: targetSyncPeriodKey,
             subject_code: subDef.fullKey,
             score: numVal,
             updated_by: teacherName,
@@ -4600,7 +4615,7 @@
           if (foundSubCode && foundSubCode !== subDef.fullKey) {
             rowsToUpsert.push({
               student_id: sId,
-              period_key: activePeriodKey,
+              period_key: targetSyncPeriodKey,
               subject_code: foundSubCode,
               score: numVal,
               updated_by: teacherName,
@@ -4609,13 +4624,13 @@
           }
           localScoresList.push({
             student_id: sId,
-            period_key: activePeriodKey,
+            period_key: targetSyncPeriodKey,
             subject_code: subDef.fullKey,
             score: numVal
           });
           histEntries.push({
             studentId: sId,
-            periodKey: activePeriodKey,
+            periodKey: targetSyncPeriodKey,
             subCode: subDef.fullKey || foundSubCode,
             at: nowIso,
             by: teacherName,
@@ -4653,7 +4668,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            periodKey: activePeriodKey,
+            periodKey: targetSyncPeriodKey,
             subjectCode: subDef.fullKey,
             scores: localScoresList
           })
@@ -5417,6 +5432,16 @@
       showSisView('sub');
     }
 
+    function isMobileScore20Eligible(periodKey) {
+      const cfg = state.score20Config || { enabled: true, sem1Enabled: false, sem2Enabled: false };
+      if (!cfg.enabled) return false;
+      const base = String(periodKey || '').replace(/__(p20|exam)$/, '');
+      if (/^m(0[1-9]|1[0-2])$/.test(base)) return true;
+      if (base === 'sem1_exam') return Boolean(cfg.sem1Enabled);
+      if (base === 'sem2_exam') return Boolean(cfg.sem2Enabled);
+      return false;
+    }
+
     // STEP 2 (Image 4): SIS Student Score List for Selected Class & Subject
     async function openSisScoreStudentList(pair) {
       const subTitle = document.getElementById('sisSubTitle');
@@ -5432,12 +5457,14 @@
           { key: 'm12', label: 'ធ្នូ' },
           { key: 'm01', label: 'មករា' },
           { key: 'm02', label: 'កុម្ភៈ' },
+          { key: 'm03', label: 'មីនា' },
           { key: 'sem1_exam', label: 'ប្រឡងឆមាសទី១' }
         ],
         sem2: [
           { key: 'm04', label: 'មេសា' },
           { key: 'm05', label: 'ឧសភា' },
           { key: 'm06', label: 'មិថុនា' },
+          { key: 'm07', label: 'កក្កដា' },
           { key: 'sem2_exam', label: 'ប្រឡងឆមាសទី២' }
         ]
       };
@@ -5449,6 +5476,9 @@
         ...pair,
         semKey: defaultSem,
         periodKey: semOptions[defaultSem].some(x => x.key === defaultPeriod) ? defaultPeriod : semOptions[defaultSem][0].key,
+        scoreType: 'p20', // 'p20' | 'exam'
+        effectivePeriodKey: defaultPeriod,
+        fullMaxScore: getMaxScoreForGradeSubject(pair.gradeKey, pair.subCode),
         maxScore: getMaxScoreForGradeSubject(pair.gradeKey, pair.subCode),
         students: [],
         scoresMap: {},
@@ -5464,6 +5494,14 @@
             <option value="sem2" ${defaultSem === 'sem2' ? 'selected' : ''}>ឆមាសទី២</option>
           </select>
           <select id="sisMonthSelect" class="sis-pill-select"></select>
+        </div>
+        <div id="sisScoreTypeRow" class="sis-mode-tabs" style="margin-bottom:0.55rem;">
+          <button type="button" class="sis-mode-tab active" id="tabMobileScoreP20" data-stype="p20">
+            <i class="ri-percent-line"></i> ពិន្ទុ ២០%
+          </button>
+          <button type="button" class="sis-mode-tab" id="tabMobileScoreExam" data-stype="exam">
+            <i class="ri-file-edit-line"></i> ពិន្ទុប្រឡង
+          </button>
         </div>
         <div id="sisValidityBanner" class="sis-validity-line"></div>
         <div id="sisAutoFillBar" class="sis-autofill-bar" style="display: none;">
@@ -5508,7 +5546,29 @@
           }
         }
 
-        s.maxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode, s.periodKey);
+        s.fullMaxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode, s.periodKey);
+        const eligible20 = isMobileScore20Eligible(s.periodKey);
+        const typeRow = document.getElementById('sisScoreTypeRow');
+        const btnP20 = document.getElementById('tabMobileScoreP20');
+        const btnExam = document.getElementById('tabMobileScoreExam');
+        if (typeRow) typeRow.style.display = eligible20 ? 'flex' : 'none';
+
+        if (eligible20) {
+          if (s.scoreType !== 'p20' && s.scoreType !== 'exam') s.scoreType = 'p20';
+          if (btnP20) btnP20.classList.toggle('active', s.scoreType === 'p20');
+          if (btnExam) btnExam.classList.toggle('active', s.scoreType === 'exam');
+          if (s.scoreType === 'p20') {
+            const ratio = (state.score20Config && Number(state.score20Config.ratio)) || 0.20;
+            s.maxScore = Math.round(s.fullMaxScore * ratio * 100) / 100;
+            s.effectivePeriodKey = `${s.periodKey}__p20`;
+          } else {
+            s.maxScore = s.fullMaxScore;
+            s.effectivePeriodKey = `${s.periodKey}__exam`;
+          }
+        } else {
+          s.maxScore = s.fullMaxScore;
+          s.effectivePeriodKey = s.periodKey;
+        }
         s.lockInfo = checkScoreLockRule(s.className, s.subCode, s.periodKey);
 
         const bannerEl = document.getElementById('sisValidityBanner');
@@ -5519,6 +5579,7 @@
           autoValInp.max = s.maxScore;
           autoValInp.value = s.maxScore;
         }
+        const typeTag = eligible20 ? (s.scoreType === 'p20' ? ' [ពិន្ទុ ២០%]' : ' [ពិន្ទុប្រឡង]') : '';
         if (s.lockInfo.isLocked) {
           bannerEl.className = 'sis-validity-line is-locked';
           bannerEl.textContent = s.lockInfo.reason;
@@ -5526,17 +5587,17 @@
           if (autoBar) autoBar.style.display = 'none';
         } else if (s.lockInfo.startDate || s.lockInfo.endDate) {
           bannerEl.className = 'sis-validity-line';
-          bannerEl.textContent = `កាលបរិច្ឆេទសុពលភាពចាប់ពី ${formatIsoToKhDate(s.lockInfo.startDate) || '...'} to ${formatIsoToKhDate(s.lockInfo.endDate) || '...'}`;
+          bannerEl.textContent = `កាលបរិច្ឆេទសុពលភាពចាប់ពី ${formatIsoToKhDate(s.lockInfo.startDate) || '...'} to ${formatIsoToKhDate(s.lockInfo.endDate) || '...'}${typeTag} • ពេញ ${s.maxScore}`;
           submitBtn.disabled = false;
           if (autoBar) autoBar.style.display = 'flex';
         } else {
           bannerEl.className = 'sis-validity-line';
-          bannerEl.textContent = `🔓 កំពុងបើកបញ្ចូលពិន្ទុ (${PERIOD_TITLES[s.periodKey] || s.periodKey}) • ពិន្ទុពេញ ${s.maxScore}`;
+          bannerEl.textContent = `🔓 កំពុងបើកបញ្ចូលពិន្ទុ (${PERIOD_TITLES[s.periodKey] || s.periodKey})${typeTag} • ពិន្ទុពេញ ${s.maxScore}`;
           submitBtn.disabled = false;
           if (autoBar) autoBar.style.display = 'flex';
         }
 
-        // Fetch fresh scores from Supabase ONLY for this class + subject + period
+        // Fetch fresh scores from Supabase ONLY for this class + subject + effectivePeriodKey
         s.scoresMap = {};
         s.absentMap = {};
         const cfg = getConfig();
@@ -5545,7 +5606,7 @@
             const ids = s.students.map(st => `"${String(st.id).replace(/"/g, '')}"`).join(',');
             const res = await supabaseFetch(
               cfg,
-              `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=eq.${encodeURIComponent(s.periodKey)}&subject_code=eq.${encodeURIComponent(s.subCode)}&select=student_id,score`,
+              `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=eq.${encodeURIComponent(s.effectivePeriodKey)}&subject_code=eq.${encodeURIComponent(s.subCode)}&select=student_id,score`,
               {},
               10000
             );
@@ -5573,6 +5634,15 @@
 
       document.getElementById('sisMonthSelect').addEventListener('change', (e) => {
         sisState.sisScoreSession.periodKey = e.target.value;
+        loadClassScores();
+      });
+
+      document.getElementById('tabMobileScoreP20').addEventListener('click', () => {
+        sisState.sisScoreSession.scoreType = 'p20';
+        loadClassScores();
+      });
+      document.getElementById('tabMobileScoreExam').addEventListener('click', () => {
+        sisState.sisScoreSession.scoreType = 'exam';
         loadClassScores();
       });
 
@@ -5827,6 +5897,7 @@
       const nowIso = new Date().toISOString();
       const teacherName = getMobileActorName();
 
+      const targetPKey = String(s.effectivePeriodKey || s.periodKey);
       const rows = [];
       const histEntries = [];
       Object.entries(s.scoresMap).forEach(([sid, val]) => {
@@ -5835,7 +5906,7 @@
         if (!Number.isFinite(num)) return;
         rows.push({
           student_id: String(sid),
-          period_key: String(s.periodKey),
+          period_key: targetPKey,
           subject_code: String(s.subCode),
           score: num,
           updated_by: teacherName,
@@ -5843,11 +5914,13 @@
         });
         histEntries.push({
           studentId: String(sid),
-          periodKey: String(s.periodKey),
+          periodKey: targetPKey,
           subCode: String(s.subCode),
           at: nowIso,
           by: teacherName,
-          source: 'កម្មវិធីទូរស័ព្ទ : Gradebook',
+          source: targetPKey.endsWith('__p20')
+            ? 'កម្មវិធីទូរស័ព្ទ : ពិន្ទុ ២០%'
+            : 'កម្មវិធីទូរស័ព្ទ : ពិន្ទុប្រឡង',
           after: num
         });
       });
@@ -5872,7 +5945,7 @@
             mode: 'class_subject',
             className: s.className || '',
             gradeKey: s.gradeKey || '',
-            periodKey: s.periodKey,
+            periodKey: targetPKey,
             subjectCode: s.subCode,
             subjectName: s.subName || s.subCode,
             count: rows.length,

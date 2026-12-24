@@ -801,6 +801,7 @@ class ScoreManagementApp {
     this.examGradeSettings = {};
     this.examGradeSettingsByPeriod = {};
     this.examRoomPlansByPeriod = {};
+    this.score20Config = null;
     this.activeExamRoomRound = 'all';
     this.selectedExamPrepPeriod = null;
     this.examMetaUpdatedAt = null;
@@ -1349,6 +1350,9 @@ class ScoreManagementApp {
     });
     this.examLateStudentCounts = parsed.examLateStudentCounts || {};
     this.examGradeSettings = parsed.examGradeSettings || {};
+    if (parsed.score20Config && typeof parsed.score20Config === 'object') {
+      this.score20Config = parsed.score20Config;
+    }
     this.examLateStudentCountsByPeriod = (parsed.examLateStudentCountsByPeriod && typeof parsed.examLateStudentCountsByPeriod === 'object')
       ? JSON.parse(JSON.stringify(parsed.examLateStudentCountsByPeriod))
       : {};
@@ -1689,6 +1693,7 @@ class ScoreManagementApp {
       examGradeSettings: this.examGradeSettings || {},
       examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
       examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
+      score20Config: (window.Score20Manager ? window.Score20Manager.getConfig() : this.score20Config) || null,
       curriculumConfigs: this.curriculumConfigs || this.getDefaultCurriculumConfigs(),
       bookLending: this.bookLending || {},
       homeroomCommittees: this.homeroomCommittees || {},
@@ -37125,12 +37130,15 @@ class ScoreManagementApp {
 
       if (val !== '') {
         let numVal = parseFloat(val) || 0;
-        this.setSubjectScore(sId, periodKey, subKey, numVal);
-        if (subCode) this.setSubjectScore(sId, periodKey, subCode, numVal);
+        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isPeriodEligible(periodKey));
+        const targetPeriodKey = useScore20 ? window.Score20Manager.getExamPeriodKey(periodKey) : periodKey;
+
+        this.setSubjectScore(sId, targetPeriodKey, subKey, numVal);
+        if (subCode) this.setSubjectScore(sId, targetPeriodKey, subCode, numVal);
         if (subKey) {
           roomRowsToPush.push({
             student_id: String(sId),
-            period_key: String(periodKey),
+            period_key: String(targetPeriodKey),
             subject_code: String(subKey),
             score: numVal,
             updated_by: updatedBy,
@@ -37140,7 +37148,7 @@ class ScoreManagementApp {
         if (subCode && subCode !== subKey) {
           roomRowsToPush.push({
             student_id: String(sId),
-            period_key: String(periodKey),
+            period_key: String(targetPeriodKey),
             subject_code: String(subCode),
             score: numVal,
             updated_by: updatedBy,
@@ -37149,15 +37157,51 @@ class ScoreManagementApp {
         }
         savedCount++;
       } else {
-        this.setSubjectScore(sId, periodKey, subKey, null);
-        if (subCode) this.setSubjectScore(sId, periodKey, subCode, null);
+        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isPeriodEligible(periodKey));
+        const targetPeriodKey = useScore20 ? window.Score20Manager.getExamPeriodKey(periodKey) : periodKey;
+        this.setSubjectScore(sId, targetPeriodKey, subKey, null);
+        if (subCode) this.setSubjectScore(sId, targetPeriodKey, subCode, null);
       }
     });
 
     // Auto-calculate ភាសាខ្មែរ for grade 7/8/9 (essay + dictation)
     const _gradeForAutoCalc = this.examSecretGradeSelect ? this.examSecretGradeSelect.value : 'grade_7';
     const _stuIds = new Set([...inputs].map(i => i.getAttribute('data-stuid')));
-    _stuIds.forEach(sid => this.autoCalcKhmerScore(sid, periodKey, _gradeForAutoCalc));
+    if (window.Score20Manager && window.Score20Manager.isPeriodEligible(periodKey)) {
+      const examPKey = window.Score20Manager.getExamPeriodKey(periodKey);
+      _stuIds.forEach(sid => this.autoCalcKhmerScore(sid, examPKey, _gradeForAutoCalc));
+      window.Score20Manager.recalculatePeriod(periodKey, _secretGradeForPeriod, { skipSave: true });
+      // Also push recalculated Total scores for this room so Supabase stays in sync immediately
+      inputs.forEach(inp => {
+        const sId = inp.getAttribute('data-stuid');
+        const subKey = inp.getAttribute('data-subkey');
+        const subCode = inp.getAttribute('data-subcode');
+        const totRec = (this.scores[sId] && this.scores[sId][periodKey]) || {};
+        const totVal = this.getSubjectScore(totRec, subKey);
+        if (totVal !== undefined && totVal !== null && subKey) {
+          roomRowsToPush.push({
+            student_id: String(sId),
+            period_key: String(periodKey),
+            subject_code: String(subKey),
+            score: Number(totVal),
+            updated_by: updatedBy,
+            updated_at: nowIso
+          });
+          if (subCode && subCode !== subKey) {
+            roomRowsToPush.push({
+              student_id: String(sId),
+              period_key: String(periodKey),
+              subject_code: String(subCode),
+              score: Number(totVal),
+              updated_by: updatedBy,
+              updated_at: nowIso
+            });
+          }
+        }
+      });
+    } else {
+      _stuIds.forEach(sid => this.autoCalcKhmerScore(sid, periodKey, _gradeForAutoCalc));
+    }
 
     // Sync exam scores to grade sheet period
     _stuIds.forEach(sid => this.syncExamScoresToGradeSheet(sid, periodKey));
@@ -42590,16 +42634,33 @@ class ScoreManagementApp {
       return matchesGrade && matchesClass;
     });
 
-    // Build Table Header (Image 3)
-    let trHead = `<tr style="background-color: #214080; color: white;">
+    // Build Table Header (Image 3) + Score 20% Mode Support
+    const s20Mgr = window.Score20Manager || null;
+    const tableMode = s20Mgr ? s20Mgr.subjectTableMode : 'total';
+    const effectivePeriodKey = s20Mgr ? s20Mgr.getEffectivePeriodKeyForMode(periodKey, tableMode) : periodKey;
+    if (s20Mgr) s20Mgr.updateSubjectTableModeBanner();
+
+    const headerBg = tableMode === 'p20' ? '#a16207' : (tableMode === 'exam' ? '#0369a1' : '#214080');
+    let trHead = `<tr style="background-color: ${headerBg}; color: white;">
       <th style="width: 100px;">អត្តលេខ</th>
       <th>គោត្តនាម និងនាមខ្លួន</th>
       <th style="width: 60px; text-align: center;">ភេទ</th>
       <th style="width: 70px; text-align: center;">ថ្នាក់</th>`;
     visibleSubs.forEach(sub => {
-      const maxText = sub.maxScore ? ` (${sub.maxScore})` : '';
-      trHead += `<th style="text-align: center; min-width: 65px;" title="ពិន្ទុពេញ: ${sub.maxScore || 100}">
-        ${sub.name}<br><span style="font-size:0.75rem; font-weight:normal; opacity:0.85;">${maxText}</span>
+      const fullMax = sub.maxScore || 100;
+      let subHeaderHint = sub.maxScore ? ` (${sub.maxScore})` : '';
+      if (s20Mgr && tableMode === 'p20') {
+        subHeaderHint = ` (20%=${s20Mgr.getMax20ForSubject(fullMax)})`;
+      } else if (s20Mgr && tableMode === 'exam') {
+        subHeaderHint = ` (≤${s20Mgr.getExam80LimitForSubject(fullMax)}/${fullMax})`;
+      } else if (s20Mgr && s20Mgr.isPeriodEligible(periodKey)) {
+        const st = s20Mgr.evaluateGradeSubjectStatus(periodKey, gradeKey, sub);
+        if (st.hasAnyExam) {
+          subHeaderHint = st.hasOver80 ? ` (${fullMax} 🔒100%)` : ` (${fullMax} ✅+20%)`;
+        }
+      }
+      trHead += `<th style="text-align: center; min-width: 65px;" title="ពិន្ទុពេញ: ${fullMax}">
+        ${sub.name}<br><span style="font-size:0.72rem; font-weight:normal; opacity:0.9;">${subHeaderHint}</span>
       </th>`;
     });
     trHead += `</tr>`;
@@ -42627,11 +42688,12 @@ class ScoreManagementApp {
 
       const isGrade789 = ['grade_7', 'grade_8', 'grade_9'].includes(gradeKey) || /^grade_[789][abc]?$/.test(gradeKey);
       visibleSubs.forEach(sub => {
-        const pd = (this.scores[stu.id] && this.scores[stu.id][periodKey]) ? this.scores[stu.id][periodKey] : {};
+        const pd = (this.scores[stu.id] && this.scores[stu.id][effectivePeriodKey]) ? this.scores[stu.id][effectivePeriodKey] : {};
         let existingVal = this.getSubjectScore(pd, sub.fullKey);
         if (existingVal === undefined) existingVal = this.getSubjectScore(pd, sub.code);
         if (existingVal === undefined) existingVal = '';
-        const maxLimit = sub.maxScore || 100;
+        const fullMax = sub.maxScore || 100;
+        const maxLimit = (s20Mgr && tableMode === 'p20') ? s20Mgr.getMax20ForSubject(fullMax) : fullMax;
 
         // For ភាសាខ្មែរ in grade 7/8/9: show read-only total (= តែងសេចក្តី + សរសេរតាមអាន)
         if (isGrade789 && (sub.fullKey === 'kh' || sub.code === 'K')) {
@@ -42695,6 +42757,9 @@ class ScoreManagementApp {
     }
 
     let savedCount = 0;
+    const s20Mgr = window.Score20Manager || null;
+    const tableMode = s20Mgr ? s20Mgr.subjectTableMode : 'total';
+    const effectivePeriodKey = s20Mgr ? s20Mgr.getEffectivePeriodKeyForMode(periodKey, tableMode) : periodKey;
 
     inputs.forEach(inp => {
       const sId = inp.getAttribute('data-stuid');
@@ -42704,19 +42769,24 @@ class ScoreManagementApp {
 
       if (val !== '') {
         let numVal = parseFloat(val) || 0;
-        this.setSubjectScore(sId, periodKey, subKey, numVal);
-        if (subCode) this.setSubjectScore(sId, periodKey, subCode, numVal);
+        this.setSubjectScore(sId, effectivePeriodKey, subKey, numVal);
+        if (subCode) this.setSubjectScore(sId, effectivePeriodKey, subCode, numVal);
         savedCount++;
       } else {
-        this.setSubjectScore(sId, periodKey, subKey, null);
-        if (subCode) this.setSubjectScore(sId, periodKey, subCode, null);
+        this.setSubjectScore(sId, effectivePeriodKey, subKey, null);
+        if (subCode) this.setSubjectScore(sId, effectivePeriodKey, subCode, null);
       }
     });
 
     // Auto-calculate ភាសាខ្មែរ for grade 7/8/9 (essay + dictation → kh)
     const _subGradeKey = this.examScoreSubjectGradeSelect ? this.examScoreSubjectGradeSelect.value : 'grade_7';
     const _subStuIds = new Set([...this.examSubjectScoresBody.querySelectorAll('[data-stuid]')].map(el => el.getAttribute('data-stuid')));
-    _subStuIds.forEach(sid => this.autoCalcKhmerScore(sid, periodKey, _subGradeKey));
+    _subStuIds.forEach(sid => this.autoCalcKhmerScore(sid, effectivePeriodKey, _subGradeKey));
+
+    // If saving 20% or Exam scores, automatically recalculate Total (`periodKey`) using the 80% grade-level rule!
+    if (s20Mgr && (tableMode === 'p20' || tableMode === 'exam')) {
+      s20Mgr.recalculatePeriod(periodKey, _subGradeKey, { skipSave: true });
+    }
 
     // Sync exam scores to grade sheet period
     _subStuIds.forEach(sid => this.syncExamScoresToGradeSheet(sid, periodKey));
@@ -42756,47 +42826,11 @@ class ScoreManagementApp {
   }
 
   apply20PercentExamScore() {
-    if (!this.examSubjectScoresBody) return;
-    const gradeKeyForApply = this.examScoreSubjectGradeSelect ? this.examScoreSubjectGradeSelect.value : 'grade_7';
-    const periodKey = this.getActiveScoringPeriod(gradeKeyForApply);
-    if (!this.isPeriodActiveForScoring(periodKey)) {
-      this.showToast(`មិនអាចគណនាបានទេ! ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ។ អនុញ្ញាតតែខែ «${this.getExamPeriodTitle(this.activeScorePeriod)}» ប៉ុណ្ណោះ។`, 'error');
+    if (window.Score20Manager && typeof window.Score20Manager.openModal === 'function') {
+      window.Score20Manager.openModal('report');
       return;
     }
-
-    const inputs = this.examSubjectScoresBody.querySelectorAll('.subject-table-score-input');
-    if (inputs.length === 0) {
-      this.showToast('មិនមានទិន្នន័យក្នុងតារាងឡើយ!', 'warning');
-      return;
-    }
-
-    const periodTitle = this.getExamPeriodTitle(periodKey);
-    const semMonths = (periodKey === 'sem2_exam' || periodKey.startsWith('m07') || periodKey.startsWith('m08') || periodKey.startsWith('m09') || periodKey.startsWith('m10') || periodKey.startsWith('m11') || periodKey.startsWith('m12'))
-      ? ['m07', 'm08', 'm09', 'm10', 'm11']
-      : ['m01', 'm02', 'm03', 'm04', 'm05'];
-
-    if (confirm(`តើអ្នកចង់គណនាបញ្ចូលពិន្ទុ ២០% សម្រាប់គ្រប់សិស្សក្នុងតារាងនេះ (${periodTitle}) មែនទេ?`)) {
-      let applied = 0;
-      inputs.forEach(inp => {
-        const sId = inp.getAttribute('data-stuid');
-        const subKey = inp.getAttribute('data-subkey');
-        const stuScores = this.scores[sId] || {};
-        let sum = 0, count = 0;
-        semMonths.forEach(m => {
-          if (stuScores[m] && stuScores[m][subKey] !== undefined) {
-            sum += parseFloat(stuScores[m][subKey]) || 0;
-            count++;
-          }
-        });
-        if (count > 0) {
-          const avg = sum / count;
-          const score20 = Math.round((avg * 0.2) * 10) / 10;
-          inp.value = score20;
-          applied++;
-        }
-      });
-      this.showToast(`បានគណនាពិន្ទុ ២០% ជូនសិស្ស ${applied} នាក់! សូមចុច "រក្សាទុក"។`, 'success');
-    }
+    this.showToast('កំពុងផ្ទុកមុខងារពិន្ទុ ២០%...', 'info');
   }
 
   toggleExamScoreLock() {
@@ -46081,6 +46115,7 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             examGradeSettings: this.examGradeSettings || {},
             examGradeSettingsByPeriod: this.examGradeSettingsByPeriod || {},
             examRoomPlansByPeriod: this.examRoomPlansByPeriod || {},
+            score20Config: (window.Score20Manager ? window.Score20Manager.getConfig() : this.score20Config) || null,
             curriculumConfigs: this.curriculumConfigs || {},
             classSections: Array.isArray(this.classSections) ? this.classSections : [],
             examSubjectOrders: this.examSubjectOrders || {},
@@ -46266,6 +46301,10 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
                 }
                 if (v.examRoomPlansByPeriod && typeof v.examRoomPlansByPeriod === 'object') {
                   this.examRoomPlansByPeriod = { ...(this.examRoomPlansByPeriod || {}), ...v.examRoomPlansByPeriod };
+                }
+                if (v.score20Config && typeof v.score20Config === 'object') {
+                  this.score20Config = v.score20Config;
+                  try { localStorage.setItem('sms_score_20_config_v1', JSON.stringify(v.score20Config)); } catch (_) { }
                 }
                 if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
                   this.examArrangements = v.examArrangements;
@@ -46696,13 +46735,22 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       }
 
       // Auto-calculate Khmer score (essay + dictation for G7-9) and sync to grade sheet
+      const touched20BasePeriods = new Set();
       touchedStudentPeriods.forEach(pair => {
         const [sId, pKey] = pair.split('|||');
         const stu = (this.students || []).find(s => String(s.id) === String(sId));
         const stuGrade = stu ? this.getStandardGradeKey(stu.class) : 'grade_7';
         this.autoCalcKhmerScore(sId, pKey, stuGrade);
         this.syncExamScoresToGradeSheet(sId, pKey);
+        if (pKey.endsWith('__p20') || pKey.endsWith('__exam')) {
+          touched20BasePeriods.add(pKey.replace(/__(p20|exam)$/, ''));
+        }
       });
+      if (touched20BasePeriods.size > 0 && window.Score20Manager) {
+        touched20BasePeriods.forEach(baseP => {
+          window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
+        });
+      }
 
       // Save merged state locally without re-triggering push loop (flush immediately with skip flag!)
       this._skipSupabaseAutoSync = true;
