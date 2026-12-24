@@ -37130,7 +37130,7 @@ class ScoreManagementApp {
 
       if (val !== '') {
         let numVal = parseFloat(val) || 0;
-        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isPeriodEligible(periodKey));
+        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isSubjectEligible(periodKey, subKey || subCode));
         const targetPeriodKey = useScore20 ? window.Score20Manager.getExamPeriodKey(periodKey) : periodKey;
 
         this.setSubjectScore(sId, targetPeriodKey, subKey, numVal);
@@ -37157,7 +37157,7 @@ class ScoreManagementApp {
         }
         savedCount++;
       } else {
-        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isPeriodEligible(periodKey));
+        const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isSubjectEligible(periodKey, subKey || subCode));
         const targetPeriodKey = useScore20 ? window.Score20Manager.getExamPeriodKey(periodKey) : periodKey;
         this.setSubjectScore(sId, targetPeriodKey, subKey, null);
         if (subCode) this.setSubjectScore(sId, targetPeriodKey, subCode, null);
@@ -42648,12 +42648,13 @@ class ScoreManagementApp {
       <th style="width: 70px; text-align: center;">ថ្នាក់</th>`;
     visibleSubs.forEach(sub => {
       const fullMax = sub.maxScore || 100;
+      const subEligible20 = Boolean(s20Mgr && s20Mgr.isSubjectEligible(periodKey, sub));
       let subHeaderHint = sub.maxScore ? ` (${sub.maxScore})` : '';
       if (s20Mgr && tableMode === 'p20') {
-        subHeaderHint = ` (20%=${s20Mgr.getMax20ForSubject(fullMax)})`;
+        subHeaderHint = subEligible20 ? ` (20%=${s20Mgr.getMax20ForSubject(fullMax)})` : ` (បិទ ២០%)`;
       } else if (s20Mgr && tableMode === 'exam') {
-        subHeaderHint = ` (≤${s20Mgr.getExam80LimitForSubject(fullMax)}/${fullMax})`;
-      } else if (s20Mgr && s20Mgr.isPeriodEligible(periodKey)) {
+        subHeaderHint = subEligible20 ? ` (≤${s20Mgr.getExam80LimitForSubject(fullMax)}/${fullMax})` : ` (${fullMax})`;
+      } else if (subEligible20) {
         const st = s20Mgr.evaluateGradeSubjectStatus(periodKey, gradeKey, sub);
         if (st.hasAnyExam) {
           subHeaderHint = st.hasOver80 ? ` (${fullMax} 🔒100%)` : ` (${fullMax} ✅+20%)`;
@@ -42716,19 +42717,24 @@ class ScoreManagementApp {
             </td>
           `;
         } else {
+          const isNonCoreP20Disabled = Boolean(s20Mgr && tableMode === 'p20' && !s20Mgr.isSubjectEligible(periodKey, sub));
+          const cellDisabled = isLocked || isNonCoreP20Disabled;
+          const cellTitle = isNonCoreP20Disabled
+            ? 'មុខវិជ្ជាក្រៅគោលត្រូវបានបិទពិន្ទុ ២០%'
+            : (isLocked ? 'ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ' : `ពិន្ទុពេញ: ${maxLimit}`);
           html += `
             <td style="text-align: center; padding: 0.25rem;">
               <input type="number" 
                      min="0" max="${maxLimit}" step="0.25" 
-                     class="subject-table-score-input ${isLocked ? 'score-input-locked' : ''}" 
+                     class="subject-table-score-input ${cellDisabled ? 'score-input-locked' : ''}" 
                      data-stuid="${stu.id}" 
                      data-subkey="${sub.fullKey}" 
                      data-subcode="${sub.code}"
                      data-max="${maxLimit}"
-                     ${isLocked ? 'disabled readonly title="ខែនេះត្រូវបានបិទការបញ្ចូលពិន្ទុ"' : ''}
+                     ${cellDisabled ? 'disabled readonly' : ''}
                      value="${existingVal}" 
-                     title="ពិន្ទុពេញ: ${maxLimit}"
-                     style="width: 58px; height: 30px; text-align: center; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 600;">
+                     title="${cellTitle}"
+                     style="width: 58px; height: 30px; text-align: center; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 600;${isNonCoreP20Disabled ? ' background:#f1f5f9; color:#94a3b8; cursor:not-allowed;' : ''}">
             </td>
           `;
         }
@@ -42767,9 +42773,11 @@ class ScoreManagementApp {
     const effectivePeriodKey = s20Mgr ? s20Mgr.getEffectivePeriodKeyForMode(periodKey, tableMode) : periodKey;
 
     inputs.forEach(inp => {
+      if (inp.disabled) return;
       const sId = inp.getAttribute('data-stuid');
       const subKey = inp.getAttribute('data-subkey');
       const subCode = inp.getAttribute('data-subcode');
+      if (s20Mgr && tableMode === 'p20' && !s20Mgr.isSubjectEligible(periodKey, subKey || subCode)) return;
       const val = inp.value.trim();
 
       if (val !== '') {

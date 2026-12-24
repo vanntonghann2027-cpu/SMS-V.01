@@ -3641,17 +3641,12 @@
         const hz = localStorage.getItem(LS_AI_HORIZON_KEY);
         if (hz && AI_PLAN_HORIZONS.some(h => h.id === hz)) savedHorizon = hz;
       } catch (_) { }
-      try {
-        const co = localStorage.getItem(LS_CP_CORE_ONLY_KEY);
-        if (co === '0' || co === 'false') savedCoreOnly = false;
-      } catch (_) { }
-
       this.classTeachingPlanUiState = {
         targetYear: savedYear,
         autoFillMonthly: true,
         autoUpgradeSubjectTarget: true,
         showPlannedMonthly: true,
-        coreSubjectsOnly: savedCoreOnly,
+        coreSubjectsOnly: true,
         aiStrategy: savedStrategy,
         aiHorizon: savedHorizon,
         aiRunning: false,
@@ -3918,6 +3913,10 @@
     const subjectBlocks = [];
     candidateCodes.forEach(subCode => {
       const isCore = CORE_CLASS_PLAN_SUBJECTS.includes(subCode);
+      // Strictly show only the 10 core subjects when coreSubjectsOnly is enabled
+      if (coreSubjectsOnly && !isCore) {
+        return;
+      }
       const subMeta = resolveSubjectMeta(subCode);
       const subObj = { code: subMeta.code, name: subMeta.name, maxScore: subMeta.maxScore };
       const tInfo = resolveSubjectTeacher(subCode);
@@ -3927,22 +3926,15 @@
       });
 
       const monthlyActuals = {};
-      let hasAnyMonthlyScore = false;
-      if (autoFillMonthly || !isCore) {
+      if (autoFillMonthly) {
         QUARTER_MONTHS.forEach(q => {
           q.months.forEach(m => {
             const mRes = this.computeClassSubjectPeriodMentions(students, m.periodKeys || [m.key], subObj, gradeKey, {
               treatMissingAsFIfTested: true
             });
-            if (mRes && mRes.hasAnyScore) hasAnyMonthlyScore = true;
-            if (autoFillMonthly) monthlyActuals[m.key] = mRes;
+            monthlyActuals[m.key] = mRes;
           });
         });
-      }
-
-      // If coreSubjectsOnly is enabled, keep the 10 core subjects + any extra subject that actually has scores
-      if (coreSubjectsOnly && !isCore && !earlyRes.hasAnyScore && !hasAnyMonthlyScore) {
-        return;
       }
 
       // Per-subject target year auto-upgrade (identical rule to Subject Teacher Plan)
@@ -4661,9 +4653,9 @@
             <input type="checkbox" id="chkCpAutoUpgradeSubject" ${ui.autoUpgradeSubjectTarget ? 'checked' : ''}>
             <span>ដំឡើងគោលដៅមុខវិជ្ជាស្វ័យប្រវត្តិ (បើដើមឆ្នាំ ABC ធំជាងគោលដៅសាលា → យកឆ្នាំដែលមាន ABC ស្មើ ឬខ្ពស់ជាង)</span>
           </label>
-          <label class="report-check" style="margin:0; font-size:0.85rem;">
+          <label class="report-check" style="margin:0; font-size:0.85rem; color:#0f766e; font-weight:600;">
             <input type="checkbox" id="chkCpCoreSubjectsOnly" ${ui.coreSubjectsOnly !== false ? 'checked' : ''}>
-            <span>បង្ហាញតែមុខវិជ្ជាស្នូល ១០ មុខវិជ្ជា (និងមុខវិជ្ជាមានពិន្ទុ)</span>
+            <span>បង្ហាញតែ ១០ មុខវិជ្ជាគោលប៉ុណ្ណោះ (ខ្មែរ, គណិត, រូប, គីមី, ជីវៈ, ផែនដី, ភូមិ, ប្រវត្តិ, សីល-ពលរដ្ឋ, អង់គ្លេស)</span>
           </label>
         </div>
 

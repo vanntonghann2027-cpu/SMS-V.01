@@ -3397,7 +3397,7 @@
       examArrangements: [],
       examArrangementsByPeriod: {},
       curriculumConfigs: {},
-      score20Config: { enabled: true, sem1Enabled: false, sem2Enabled: false, ratio: 0.20, examThresholdRatio: 0.80 },
+      score20Config: { enabled: true, sem1Enabled: false, sem2Enabled: false, nonCoreEnabled: false, ratio: 0.20, examThresholdRatio: 0.80 },
       students: [],
       scores: {},
       currentBundle: null, // { foundGrade, foundRoom, foundSubCode, maxLimit, subObj, studentsInRoom }
@@ -3688,6 +3688,7 @@
                       enabled: r.score20Config.enabled !== false,
                       sem1Enabled: Boolean(r.score20Config.sem1Enabled),
                       sem2Enabled: Boolean(r.score20Config.sem2Enabled),
+                      nonCoreEnabled: Boolean(r.score20Config.nonCoreEnabled),
                       ratio: Number(r.score20Config.ratio) || 0.20,
                       examThresholdRatio: Number(r.score20Config.examThresholdRatio) || 0.80
                     };
@@ -4125,7 +4126,7 @@
         try {
           const studentIds = studentsInRoom.map(s => String(s.studentId || s.id)).filter(Boolean);
           const idListParam = studentIds.map(id => `"${id.replace(/"/g, '')}"`).join(',');
-          const fetchPeriodKey = isMobileScore20Eligible(activePeriodKey) ? `${activePeriodKey}__exam` : activePeriodKey;
+          const fetchPeriodKey = isMobileScore20Eligible(activePeriodKey, subDef.fullKey || foundSubCode) ? `${activePeriodKey}__exam` : activePeriodKey;
           const path = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idListParam)})&period_key=eq.${encodeURIComponent(fetchPeriodKey)}&subject_code=in.(${encodeURIComponent(subDef.fullKey)},${encodeURIComponent(foundSubCode)})&select=student_id,score`;
 
           const scRes = await supabaseFetch(cfg, path, { signal }, 7000);
@@ -4595,7 +4596,7 @@
       const localScoresList = [];
       const histEntries = [];
 
-      const targetSyncPeriodKey = isMobileScore20Eligible(activePeriodKey)
+      const targetSyncPeriodKey = isMobileScore20Eligible(activePeriodKey, subDef.fullKey || foundSubCode)
         ? `${activePeriodKey}__exam`
         : activePeriodKey;
 
@@ -5309,12 +5310,12 @@
 
     // 10 Core subjects: ភាសាខ្មែរ, គណិត, រូប, គីមី, ជីវ, ផែនដី, ភូមិ, ប្រវត្តិ, សីលធម៌-ពលរដ្ឋ, ភាសាបរទេស
     const MOBILE_CORE_SUBJECT_CODES = new Set([
-      'kh', 'kh_dict', 'kh_essay',
-      'math', 'phy', 'chem', 'bio',
-      'geo_env', 'earth',
-      'geo', 'his', 'hist',
-      'moral', 'civics',
-      'eng', 'lag', 'fr'
+      'kh', 'kh_dict', 'kh_essay', 'dictation', 'essay', 'k', 'di', 'le',
+      'math', 'm', 'phy', 'p', 'chem', 'c', 'bio', 'b',
+      'geo_env', 'earth', 'es',
+      'geo', 'g', 'his', 'hist', 'h',
+      'moral', 'civics', 'mo',
+      'eng', 'lag', 'fr', 'e'
     ]);
 
     function isMobileCoreSubject(subCode) {
@@ -5516,14 +5517,29 @@
       return sched.score20EntryEnabled !== false;
     }
 
-    function isMobileScore20Eligible(periodKey) {
-      const cfg = state.score20Config || { enabled: true, sem1Enabled: false, sem2Enabled: false };
+    function isMobileNonCoreScore20Enabled() {
+      const sched = sisState.scoreLockSchedule;
+      if (sched && typeof sched.nonCoreScore20Enabled === 'boolean') {
+        return sched.nonCoreScore20Enabled;
+      }
+      return Boolean(state.score20Config && state.score20Config.nonCoreEnabled);
+    }
+
+    function isMobileScore20Eligible(periodKey, subCode) {
+      const cfg = state.score20Config || { enabled: true, sem1Enabled: false, sem2Enabled: false, nonCoreEnabled: false };
       if (!cfg.enabled) return false;
       const base = String(periodKey || '').replace(/__(p20|exam)$/, '');
-      if (/^m(0[1-9]|1[0-2])$/.test(base)) return true;
-      if (base === 'sem1_exam') return Boolean(cfg.sem1Enabled);
-      if (base === 'sem2_exam') return Boolean(cfg.sem2Enabled);
-      return false;
+      let periodOk = false;
+      if (/^m(0[1-9]|1[0-2])$/.test(base)) periodOk = true;
+      else if (base === 'sem1_exam') periodOk = Boolean(cfg.sem1Enabled);
+      else if (base === 'sem2_exam') periodOk = Boolean(cfg.sem2Enabled);
+      if (!periodOk) return false;
+      if (subCode !== undefined && subCode !== null && subCode !== '') {
+        if (!isMobileCoreSubject(subCode) && !isMobileNonCoreScore20Enabled()) {
+          return false;
+        }
+      }
+      return true;
     }
 
     // STEP 2 (Image 4): SIS Student Score List for Selected Class & Subject
@@ -5650,7 +5666,7 @@
         }
 
         s.fullMaxScore = getMaxScoreForGradeSubject(s.gradeKey, s.subCode, s.periodKey);
-        const eligible20 = isMobileScore20Eligible(s.periodKey);
+        const eligible20 = isMobileScore20Eligible(s.periodKey, s.subCode);
         const typeRow = document.getElementById('sisScoreTypeRow');
         const btnP20 = document.getElementById('tabMobileScoreP20');
         const btnExam = document.getElementById('tabMobileScoreExam');

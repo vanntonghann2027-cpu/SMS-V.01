@@ -803,14 +803,18 @@
     }
 
     const hasHomeroom = homeroomClasses.length > 0 || u.role === 'homeroom_teacher';
-    const hasTeaching = teachingAssignments.length > 0;
+    const hasCoreTeaching = teachingAssignments.some(a => {
+      let c = normalizeSubCodeAlias(a && (a.subCode || a.subjectCode));
+      if (c === 'kh_dict' || c === 'kh_essay' || c === 'reading_speed') c = 'kh';
+      return CORE_SUBJECT_SET.has(c);
+    });
 
     // Rule requested by user:
     // - Subject Teacher NOT holding homeroom -> sees ONLY Subject Teacher Plan (canViewSubject=true, canViewHomeroom=false)
-    // - Teacher who teaches AND holds homeroom -> sees BOTH (canViewSubject=true, canViewHomeroom=true)
-    // - Homeroom Teacher without subject assignments -> sees Homeroom Plan (and if they have homeroomClasses, canViewHomeroom=true)
+    // - Teacher who teaches core subjects AND holds homeroom -> sees BOTH (canViewSubject=true, canViewHomeroom=true)
+    // - Homeroom Teacher without core subject assignments -> sees Homeroom Plan
     const canViewHomeroom = hasHomeroom;
-    const canViewSubject = !hasHomeroom ? true : hasTeaching;
+    const canViewSubject = !hasHomeroom ? true : hasCoreTeaching;
 
     return {
       canViewSubject,
@@ -873,6 +877,8 @@
           if (hasKh) return;
           code = 'kh';
         }
+        // Only show the 10 core subjects in Subject Teacher Plan
+        if (!CORE_SUBJECT_SET.has(code)) return;
         const dk = `${cleanCls}__${code}`;
         if (seen.has(dk)) return;
         seen.add(dk);

@@ -39,7 +39,7 @@
 
   // 10 Core subjects: ភាសាខ្មែរ, គណិត, រូប, គីមី, ជីវ, ផែនដី, ភូមិ, ប្រវត្តិ, សីលធម៌-ពលរដ្ឋ, ភាសាបរទេស
   const CORE_SUBJECT_CODES = new Set([
-    'kh', 'kh_dict', 'kh_essay',
+    'kh', 'kh_dict', 'kh_essay', 'dictation', 'essay',
     'math', 'phy', 'chem', 'bio',
     'geo_env', 'earth',
     'geo', 'his', 'hist',
@@ -51,7 +51,7 @@
     return CORE_SUBJECT_CODES.has(String(subCode || '').trim().toLowerCase());
   }
 
-  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, updatedAt: '' };
+  let scheduleData = { byClass: {}, secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, nonCoreScore20Enabled: false, updatedAt: '' };
   let activeSemester = 'sem1';
 
   function formatIsoDisplay(iso) {
@@ -661,6 +661,65 @@
     return Boolean(scheduleData.nonCoreEntryEnabled);
   }
 
+  function isNonCoreScore20Enabled() {
+    return Boolean(scheduleData.nonCoreScore20Enabled);
+  }
+
+  function updateNonCoreScore20ToggleUI() {
+    const enabled = isNonCoreScore20Enabled();
+    const bar = document.getElementById('slsNonCoreScore20ToggleBar');
+    const icon = document.getElementById('slsNonCoreScore20Icon');
+    const desc = document.getElementById('slsNonCoreScore20StatusDesc');
+    const modalBtn = document.getElementById('btnToggleNonCoreScore20Modal');
+    if (bar) {
+      bar.style.background = enabled ? '#fefce8' : '#fef2f2';
+      bar.style.borderColor = enabled ? '#fde047' : '#fca5a5';
+    }
+    if (icon) {
+      icon.style.background = enabled ? '#fef9c3' : '#fee2e2';
+      icon.style.color = enabled ? '#a16207' : '#dc2626';
+      icon.innerHTML = enabled ? '<i class="ri-percent-line"></i>' : '<i class="ri-lock-2-fill"></i>';
+    }
+    if (desc) {
+      desc.style.color = enabled ? '#a16207' : '#b91c1c';
+      desc.textContent = enabled
+        ? '● កំពុងបើក — មុខវិជ្ជាក្រៅគោល (ICT, គេហវិទ្យា, អប់រំកាយ, បំណិនជីវិត...) ប្រើពិន្ទុ ២០% + ប្រឡង (៨០%)'
+        : '● បានបិទ — មុខវិជ្ជាក្រៅគោលប្រើពិន្ទុ ១០០% សុទ្ធ (មិនបូក ២០% និងមិនបង្ហាញផ្ទាំង ២០% លើទូរស័ព្ទ)';
+    }
+    if (modalBtn) {
+      modalBtn.style.background = enabled ? '#dc2626' : '#16a34a';
+      modalBtn.style.color = '#fff';
+      modalBtn.innerHTML = enabled
+        ? '<i class="ri-lock-2-fill"></i> <span>បិទ ២០% មុខវិជ្ជាក្រៅគោល</span>'
+        : '<i class="ri-lock-unlock-line"></i> <span>បើក ២០% មុខវិជ្ជាក្រៅគោល</span>';
+    }
+  }
+
+  async function setNonCoreScore20Enabled(enabled, opts = {}) {
+    const app = window.app;
+    if (!opts.silent && app && typeof app.isAdminUser === 'function' && !app.isAdminUser()) {
+      app.showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចបិទ ឬ បើកពិន្ទុ ២០% មុខវិជ្ជាក្រៅគោលបាន!', 'error');
+      return false;
+    }
+    scheduleData.nonCoreScore20Enabled = Boolean(enabled);
+    saveLocalSchedule();
+    updateNonCoreScore20ToggleUI();
+    if (!opts.skipScore20Sync && window.Score20Manager && typeof window.Score20Manager.saveConfig === 'function') {
+      window.Score20Manager.saveConfig({ nonCoreEnabled: scheduleData.nonCoreScore20Enabled });
+    }
+    if (app && typeof app.renderExamSubjectScoresTable === 'function') {
+      app.renderExamSubjectScoresTable();
+    }
+    const ok = await pushScheduleToCloud();
+    if (!opts.silent && app && typeof app.showToast === 'function') {
+      const msg = scheduleData.nonCoreScore20Enabled
+        ? 'បានបើកពិន្ទុ ២០% សម្រាប់មុខវិជ្ជាក្រៅគោល (Desktop & Mobile) ជោគជ័យ!'
+        : 'បានបិទពិន្ទុ ២០% សម្រាប់មុខវិជ្ជាក្រៅគោល (Desktop & Mobile) ជោគជ័យ!';
+      app.showToast(ok ? msg : `${msg} (រក្សាទុកក្នុងម៉ាស៊ីន)`, scheduleData.nonCoreScore20Enabled ? 'success' : 'warning');
+    }
+    return true;
+  }
+
   function updateNonCoreToggleUI() {
     const enabled = isNonCoreEntryEnabled();
     const bar = document.getElementById('slsNonCoreEntryToggleBar');
@@ -830,7 +889,7 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (raw && typeof raw === 'object' && raw.byClass) {
-        scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, ...raw };
+        scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, nonCoreScore20Enabled: false, ...raw };
       }
     } catch (_) {}
     return scheduleData;
@@ -856,11 +915,18 @@
       if (res && res.ok) {
         const rows = await res.json();
         if (Array.isArray(rows) && rows[0] && rows[0].value && rows[0].value.byClass) {
-          scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, ...rows[0].value };
+          scheduleData = { secretScoreEntryEnabled: true, score20EntryEnabled: true, nonCoreEntryEnabled: false, nonCoreScore20Enabled: false, ...rows[0].value };
           saveLocalSchedule();
           updateSecretScoreToggleUI();
           updateScore20ToggleUI();
           updateNonCoreToggleUI();
+          updateNonCoreScore20ToggleUI();
+          if (window.Score20Manager && typeof window.Score20Manager.saveConfig === 'function') {
+            const curS20 = window.Score20Manager.getConfig();
+            if (Boolean(curS20.nonCoreEnabled) !== Boolean(scheduleData.nonCoreScore20Enabled)) {
+              window.Score20Manager.saveConfig({ nonCoreEnabled: Boolean(scheduleData.nonCoreScore20Enabled) });
+            }
+          }
           if (window.app && typeof window.app.applySidebarPermissions === 'function' && typeof window.app.getCurrentUserAccount === 'function') {
             const u = window.app.getCurrentUserAccount();
             if (u) window.app.applySidebarPermissions(u);
@@ -1221,11 +1287,15 @@
       isNonCoreEntryEnabled,
       setNonCoreEntryEnabled,
       updateNonCoreToggleUI,
+      isNonCoreScore20Enabled,
+      setNonCoreScore20Enabled,
+      updateNonCoreScore20ToggleUI,
       isCoreSubjectCode
     };
     updateSecretScoreToggleUI();
     updateScore20ToggleUI();
     updateNonCoreToggleUI();
+    updateNonCoreScore20ToggleUI();
     // Sync latest schedule from cloud automatically after boot so Desktop rules match Mobile
     setTimeout(() => { pullScheduleFromCloud(); }, 900);
 
@@ -1243,6 +1313,7 @@
     const btnToggleSecretQuick = document.getElementById('btnToggleSecretScoreEntryQuick');
     const btnToggleScore20Modal = document.getElementById('btnToggleScore20EntryModal');
     const btnToggleNonCoreModal = document.getElementById('btnToggleNonCoreEntryModal');
+    const btnToggleNonCoreScore20Modal = document.getElementById('btnToggleNonCoreScore20Modal');
 
     if (btnToggleSecretModal) {
       btnToggleSecretModal.addEventListener('click', () => {
@@ -1264,6 +1335,11 @@
         setNonCoreEntryEnabled(!isNonCoreEntryEnabled());
       });
     }
+    if (btnToggleNonCoreScore20Modal) {
+      btnToggleNonCoreScore20Modal.addEventListener('click', () => {
+        setNonCoreScore20Enabled(!isNonCoreScore20Enabled());
+      });
+    }
 
     if (!modal || !btnOpen) return;
 
@@ -1273,11 +1349,13 @@
       updateSecretScoreToggleUI();
       updateScore20ToggleUI();
       updateNonCoreToggleUI();
+      updateNonCoreScore20ToggleUI();
       populateClassDropdown();
       await pullScheduleFromCloud();
       updateSecretScoreToggleUI();
       updateScore20ToggleUI();
       updateNonCoreToggleUI();
+      updateNonCoreScore20ToggleUI();
       renderMatrixTable();
     });
 

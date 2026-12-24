@@ -47,11 +47,26 @@
     grade_12_soc: 'ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)'
   };
 
+  // 10 Core subjects: ភាសាខ្មែរ, គណិត, រូប, គីមី, ជីវ, ផែនដី, ភូមិ, ប្រវត្តិ, សីលធម៌-ពលរដ្ឋ, ភាសាបរទេស
+  const CORE_SUBJECT_KEYS = new Set([
+    'kh', 'kh_dict', 'kh_essay', 'dictation', 'essay', 'k', 'di', 'le',
+    'math', 'm',
+    'phy', 'p',
+    'chem', 'c',
+    'bio', 'b',
+    'geo_env', 'earth', 'es',
+    'geo', 'g',
+    'his', 'hist', 'h',
+    'moral', 'civics', 'mo',
+    'eng', 'lag', 'fr', 'e'
+  ]);
+
   function defaultConfig() {
     return {
       enabled: true,
       sem1Enabled: false,
       sem2Enabled: false,
+      nonCoreEnabled: false,
       ratio: 0.20,
       examThresholdRatio: 0.80
     };
@@ -64,6 +79,7 @@
       enabled: raw.enabled !== false,
       sem1Enabled: Boolean(raw.sem1Enabled),
       sem2Enabled: Boolean(raw.sem2Enabled),
+      nonCoreEnabled: Boolean(raw.nonCoreEnabled),
       ratio: (typeof raw.ratio === 'number' && raw.ratio > 0 && raw.ratio < 1) ? raw.ratio : 0.20,
       examThresholdRatio: (typeof raw.examThresholdRatio === 'number' && raw.examThresholdRatio > 0 && raw.examThresholdRatio <= 1) ? raw.examThresholdRatio : 0.80
     };
@@ -141,6 +157,18 @@
       return `${this.getBasePeriod(basePeriod)}__exam`;
     },
 
+    isCoreSubject(subOrCode) {
+      if (!subOrCode) return true;
+      if (typeof subOrCode === 'string') {
+        return CORE_SUBJECT_KEYS.has(subOrCode.trim().toLowerCase());
+      }
+      const fk = String(subOrCode.fullKey || '').trim().toLowerCase();
+      const cd = String(subOrCode.code || '').trim().toLowerCase();
+      if (fk && CORE_SUBJECT_KEYS.has(fk)) return true;
+      if (cd && CORE_SUBJECT_KEYS.has(cd)) return true;
+      return false;
+    },
+
     isPeriodEligible(periodKey) {
       const cfg = this.getConfig();
       if (!cfg.enabled) return false;
@@ -149,6 +177,16 @@
       if (base === 'sem1_exam') return Boolean(cfg.sem1Enabled);
       if (base === 'sem2_exam') return Boolean(cfg.sem2Enabled);
       return false;
+    },
+
+    isSubjectEligible(periodKey, subOrCode) {
+      if (!this.isPeriodEligible(periodKey)) return false;
+      if (subOrCode !== undefined && subOrCode !== null && subOrCode !== '') {
+        if (!this.isCoreSubject(subOrCode) && !this.getConfig().nonCoreEnabled) {
+          return false;
+        }
+      }
+      return true;
     },
 
     getMax20ForSubject(maxScore) {
@@ -193,11 +231,13 @@
       const limit80 = this.getExam80LimitForSubject(maxScore);
       const examPeriod = this.getExamPeriodKey(base);
       const p20Period = this.getP20PeriodKey(base);
-      const eligible = this.isPeriodEligible(base);
+      const isCore = this.isCoreSubject(sub);
+      const nonCoreDisabled = !isCore && !this.getConfig().nonCoreEnabled;
+      const eligible = this.isPeriodEligible(base) && !nonCoreDisabled;
 
       if (!app || !Array.isArray(app.students)) {
         return {
-          eligible, maxScore, max20, limit80,
+          eligible, isCore, nonCoreDisabled, maxScore, max20, limit80,
           hasAnyExam: false, hasAnyP20: false, hasOver80: false,
           maxExamFound: null, examCount: 0, p20Count: 0, over80Count: 0,
           over80StudentName: '', shouldAdd20: false
@@ -236,7 +276,7 @@
 
       const shouldAdd20 = eligible && hasAnyExam && !hasOver80;
       return {
-        eligible, maxScore, max20, limit80,
+        eligible, isCore, nonCoreDisabled, maxScore, max20, limit80,
         hasAnyExam, hasAnyP20, hasOver80,
         maxExamFound, examCount, p20Count, over80Count,
         over80StudentName, shouldAdd20
@@ -647,6 +687,14 @@
                 <input type="checkbox" id="chkS20Sem2Enabled" style="width:20px; height:20px; accent-color:#2563eb; cursor:pointer;" />
               </div>
 
+              <div class="score20-switch-row">
+                <div>
+                  <div style="font-weight:700; color:#1e293b;">មុខវិជ្ជាក្រៅពីមុខវិជ្ជាគោល (ICT, គេហវិទ្យា, អប់រំកាយ, បំណិនជីវិត...) — ត្រូវការពិន្ទុ ២០% ដែរឬទេ?</div>
+                  <div style="font-size:0.8rem; color:#64748b;">បិទ = មុខវិជ្ជាក្រៅគោលប្រើពិន្ទុ ១០០% សុទ្ធ (មិនបូក ២០% និងមិនបង្ហាញផ្ទាំង ២០% លើទូរស័ព្ទ) • បើក = ប្រើពិន្ទុ ២០% + ប្រឡង (៨០%)</div>
+                </div>
+                <input type="checkbox" id="chkS20NonCoreEnabled" style="width:20px; height:20px; accent-color:#ca8a04; cursor:pointer;" />
+              </div>
+
               <div style="padding:0.9rem 1rem; border:1px solid #fed7aa; background:#fff7ed; border-radius:10px; margin-top:0.85rem;">
                 <div style="font-weight:700; color:#9a3412; margin-bottom:0.35rem;">
                   <i class="ri-tools-line"></i> ឧបករណ៍ជំនួយ (សម្រាប់ខែដែលបានបញ្ចូលពិន្ទុប្រឡងរួចហើយ)
@@ -713,12 +761,16 @@
         const next = this.saveConfig({
           enabled: document.getElementById('chkS20MasterEnabled').checked,
           sem1Enabled: document.getElementById('chkS20Sem1Enabled').checked,
-          sem2Enabled: document.getElementById('chkS20Sem2Enabled').checked
+          sem2Enabled: document.getElementById('chkS20Sem2Enabled').checked,
+          nonCoreEnabled: document.getElementById('chkS20NonCoreEnabled').checked
         });
+        if (window.SMSScoreLockSchedule && typeof window.SMSScoreLockSchedule.setNonCoreScore20Enabled === 'function') {
+          window.SMSScoreLockSchedule.setNonCoreScore20Enabled(next.nonCoreEnabled, { silent: true, skipScore20Sync: true });
+        }
         const app = this.getApp();
         if (app) {
           if (typeof app.renderExamSubjectScoresTable === 'function') app.renderExamSubjectScoresTable();
-          app.showToast('✅ បានរក្សាទុកការកំណត់ប្រព័ន្ធពិន្ទុ ២០% រួចរាល់! (Sync ទៅទូរស័ព្ទពេល Sync Cloud)', 'success');
+          app.showToast('✅ បានរក្សាទុកការកំណត់ប្រព័ន្ធពិន្ទុ ២០% រួចរាល់! (Sync ទៅទូរស័ព្ទភ្លាមៗ)', 'success');
         }
         this.renderAuditTab();
         this.renderMonthlyReport();
@@ -769,9 +821,11 @@
       const chkMaster = document.getElementById('chkS20MasterEnabled');
       const chkSem1 = document.getElementById('chkS20Sem1Enabled');
       const chkSem2 = document.getElementById('chkS20Sem2Enabled');
+      const chkNonCore = document.getElementById('chkS20NonCoreEnabled');
       if (chkMaster) chkMaster.checked = Boolean(cfg.enabled);
       if (chkSem1) chkSem1.checked = Boolean(cfg.sem1Enabled);
       if (chkSem2) chkSem2.checked = Boolean(cfg.sem2Enabled);
+      if (chkNonCore) chkNonCore.checked = Boolean(cfg.nonCoreEnabled);
 
       this.populateReportClasses();
       this.switchModalTab(defaultTab);
@@ -842,16 +896,19 @@
       subs.forEach(sub => {
         const st = this.evaluateGradeSubjectStatus(pk, gk, sub);
         let badge = '<span class="score20-badge-muted">មិនទាន់មានពិន្ទុប្រឡង</span>';
-        if (!eligible) {
+        if (st.nonCoreDisabled) {
+          badge = '<span class="score20-badge-muted">🔒 បិទ ២០% (ក្រៅគោល)</span>';
+        } else if (!eligible) {
           badge = '<span class="score20-badge-muted">បានបិទ ២០%</span>';
         } else if (st.hasAnyExam && st.hasOver80) {
           badge = `<span class="score20-badge-lock" title="សិស្សលើស ៨០%: ${escHtml(st.over80StudentName)}">🔒 លើស ៨០% (${st.over80Count} នាក់) — មិនបូក ២០%</span>`;
         } else if (st.hasAnyExam) {
           badge = '<span class="score20-badge-ok">✅ ប្រឡង + ២០%</span>';
         }
+        const nonCoreTag = st.isCore ? '' : ' <span style="font-size:0.7rem; color:#64748b; font-weight:600;">(ក្រៅគោល)</span>';
         html += `
           <tr>
-            <td class="left" style="font-weight:700;">${escHtml(sub.name)}</td>
+            <td class="left" style="font-weight:700;">${escHtml(sub.name)}${nonCoreTag}</td>
             <td>${st.maxScore}</td>
             <td style="font-weight:700; color:#a16207;">${st.max20}</td>
             <td style="font-weight:700; color:#1d4ed8;">${st.limit80}</td>
@@ -916,9 +973,11 @@
       html += '<th style="width:42px;">ល.រ</th><th style="min-width:155px;">គោត្តនាម-នាម</th><th style="width:45px;">ភេទ</th><th style="width:55px;">ថ្នាក់</th>';
       subs.forEach(sub => {
         const st = statusMap[sub.fullKey];
-        const subNote = viewMode === 'p20_only'
-          ? `(${st.max20})`
-          : (st.hasOver80 ? `🔒100%` : `80%+20%`);
+        const subNote = st.nonCoreDisabled
+          ? `🔒បិទ ២០%`
+          : (viewMode === 'p20_only'
+            ? `(${st.max20})`
+            : (st.hasOver80 ? `🔒100%` : `80%+20%`));
         html += `<th style="min-width:${viewMode === 'compare' ? '92px' : '60px'};">${escHtml(sub.name)}<br><span style="font-size:0.7rem; font-weight:normal; opacity:0.9;">${subNote}</span></th>`;
       });
       html += `<th style="min-width:72px;">សរុប ${viewMode === 'p20_only' ? '២០%' : ''}</th></tr></thead><tbody>`;
