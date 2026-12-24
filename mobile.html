@@ -3248,31 +3248,30 @@
     </div>
   </div>
 
-  <!-- Settings Modal (Supabase + Google AI Studio Gemini API Key) -->
+  <!-- Settings Modal (Voice AI for Teachers; Supabase + Teacher Name for Admin only) -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
-        <h3 style="margin:0; font-size:1.02rem; color:#1e1b4b;"><i class="ri-cloud-line"></i> កំណត់ការតភ្ជាប់ Supabase &
-          Google AI Studio</h3>
+        <h3 id="settingsModalTitle" style="margin:0; font-size:1.02rem; color:#1e1b4b;"><i class="ri-mic-line"></i> កំណត់ម៉ាស៊ីនស្តាប់សំឡេង &amp; Google AI</h3>
         <button type="button" id="btnCloseSettings"
           style="background:none; border:none; font-size:1.3rem; cursor:pointer;">&times;</button>
       </div>
 
-      <div class="form-group">
-        <label>ឈ្មោះគ្រូបញ្ចូលពិន្ទុ (Teacher Name)</label>
-        <input type="text" id="cfgTeacherName" class="form-control" placeholder="ឧ. គ្រូ គណិតវិទ្យា" />
-      </div>
+      <div id="adminCloudSettingsSection" style="display:none;">
+        <div class="form-group">
+          <label>ឈ្មោះគ្រូបញ្ចូលពិន្ទុ (Teacher Name)</label>
+          <input type="text" id="cfgTeacherName" class="form-control" placeholder="ឧ. គ្រូ គណិតវិទ្យា" />
+        </div>
 
-      <div class="form-group">
-        <label>Supabase Project URL</label>
-        <input type="text" id="cfgSupabaseUrl" class="form-control" value="https://ztyqyvogvvkgaduwdjoy.supabase.co" />
-      </div>
+        <div class="form-group">
+          <label>Supabase Project URL</label>
+          <input type="text" id="cfgSupabaseUrl" class="form-control" placeholder="https://your-project.supabase.co" />
+        </div>
 
-      <div class="form-group">
-        <label>Supabase Publishable / Anon Key</label>
-        <input type="password" id="cfgSupabaseKey" class="form-control"
-          value="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1"
-          placeholder="sb_publishable_DZQ6C_WpE-wPN3q_SyLkrw_t0-8YME1" />
+        <div class="form-group">
+          <label>Supabase Publishable / Anon Key</label>
+          <input type="password" id="cfgSupabaseKey" class="form-control" placeholder="sb_publishable_..." />
+        </div>
       </div>
 
       <div class="form-group">
@@ -3294,7 +3293,7 @@
 
       <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:1rem;">
         <button type="button" class="btn-primary" id="btnSaveSettings" style="padding:0.55rem 1.1rem;">
-          <i class="ri-save-line"></i> រក្សាទុក និងភ្ជាប់
+          <i class="ri-save-line"></i> រក្សាទុក
         </button>
       </div>
     </div>
@@ -4730,12 +4729,40 @@
       showToast('🔄 ធ្វើបច្ចុប្បន្នភាពអក្សរសម្ងាត់រួចរាល់!', '#059669');
     });
 
-    // Settings Modal
+    // Settings Modal (Admin sees Supabase + Teacher Name + AI; Teachers see Voice AI only)
+    function isCurrentMobileAdmin() {
+      return Boolean(typeof sisState !== 'undefined' && sisState.user && sisState.user.role === 'admin');
+    }
+
     document.getElementById('btnOpenSettings').addEventListener('click', () => {
       const cfg = getConfig();
-      document.getElementById('cfgTeacherName').value = cfg.teacherName;
-      document.getElementById('cfgSupabaseUrl').value = cfg.url;
-      document.getElementById('cfgSupabaseKey').value = cfg.key;
+      const isAdmin = isCurrentMobileAdmin();
+      const adminSection = document.getElementById('adminCloudSettingsSection');
+      const titleEl = document.getElementById('settingsModalTitle');
+      const saveBtn = document.getElementById('btnSaveSettings');
+
+      if (adminSection) adminSection.style.display = isAdmin ? '' : 'none';
+      if (titleEl) {
+        titleEl.innerHTML = isAdmin
+          ? '<i class="ri-cloud-line"></i> កំណត់ការតភ្ជាប់ Supabase &amp; Google AI Studio'
+          : '<i class="ri-mic-line"></i> កំណត់ម៉ាស៊ីនស្តាប់សំឡេង &amp; Google AI';
+      }
+      if (saveBtn) {
+        saveBtn.innerHTML = isAdmin
+          ? '<i class="ri-save-line"></i> រក្សាទុក និងភ្ជាប់'
+          : '<i class="ri-save-line"></i> រក្សាទុក';
+      }
+
+      if (isAdmin) {
+        document.getElementById('cfgTeacherName').value = cfg.teacherName;
+        document.getElementById('cfgSupabaseUrl').value = cfg.url;
+        document.getElementById('cfgSupabaseKey').value = cfg.key;
+      } else {
+        document.getElementById('cfgTeacherName').value = '';
+        document.getElementById('cfgSupabaseUrl').value = '';
+        document.getElementById('cfgSupabaseKey').value = '';
+      }
+
       document.getElementById('cfgVoiceEngine').value = cfg.voiceEngine;
       document.getElementById('cfgGeminiKey').value = cfg.geminiKey;
       document.getElementById('settingsModal').classList.add('open');
@@ -4744,16 +4771,26 @@
       document.getElementById('settingsModal').classList.remove('open');
     });
     document.getElementById('btnSaveSettings').addEventListener('click', async () => {
+      const existingCfg = getConfig();
+      const isAdmin = isCurrentMobileAdmin();
       const newCfg = {
-        teacherName: document.getElementById('cfgTeacherName').value.trim() || 'teacher_mobile',
-        url: document.getElementById('cfgSupabaseUrl').value.trim(),
-        key: document.getElementById('cfgSupabaseKey').value.trim(),
+        teacherName: isAdmin
+          ? (document.getElementById('cfgTeacherName').value.trim() || 'teacher_mobile')
+          : existingCfg.teacherName,
+        url: isAdmin
+          ? document.getElementById('cfgSupabaseUrl').value.trim()
+          : existingCfg.url,
+        key: isAdmin
+          ? document.getElementById('cfgSupabaseKey').value.trim()
+          : existingCfg.key,
         voiceEngine: document.getElementById('cfgVoiceEngine').value,
         geminiKey: document.getElementById('cfgGeminiKey').value.trim()
       };
       localStorage.setItem('sms_mobile_ai_config', JSON.stringify(newCfg));
       document.getElementById('settingsModal').classList.remove('open');
-      await loadExamMetaAndScores();
+      if (isAdmin) {
+        await loadExamMetaAndScores();
+      }
       showToast('✅ រក្សាទុកការកំណត់ជោគជ័យ!', '#16a34a');
     });
 

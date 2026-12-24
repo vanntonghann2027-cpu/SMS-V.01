@@ -812,7 +812,8 @@
     const btn = document.getElementById('btnScoreAlertBell');
     const badge = document.getElementById('scoreAlertBellBadge');
     if (!btn || !badge) return;
-    const unreadCount = liveAlertsList.filter(a => a && a.id && !seenAlertIds.has(a.id) && !pulledAlertIds.has(a.id)).length;
+    // Show red bell + unread count for all unseen submissions (even after auto-pull), until Admin clicks the bell!
+    const unreadCount = liveAlertsList.filter(a => a && a.id && !seenAlertIds.has(a.id)).length;
     if (unreadCount > 0) {
       badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
       badge.style.display = 'inline-flex';
@@ -905,9 +906,14 @@
       liveAlertsList = arr;
 
       if (isFirstLoad) {
-        // On first boot, mark old alerts as toasted so we don't spam popups,
+        // On first boot, mark already-pulled historical alerts as seen if seenAlertIds is empty,
         // and if auto-pull is ON, auto-pull any fresh un-pulled alerts from the last 10 minutes
-        arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
+        arr.forEach(a => {
+          if (a && a.id) {
+            toastedAlertIds.add(a.id);
+            if (pulledAlertIds.has(a.id) && seenAlertIds.size === 0) seenAlertIds.add(a.id);
+          }
+        });
         saveAlertSets();
         if (autoPullEnabled && !isPullingAlertScores) {
           const nowMs = Date.now();
@@ -922,21 +928,14 @@
         }
       } else {
         const unpulled = arr.filter(a => a && a.id && !pulledAlertIds.has(a.id));
-        const brandNew = unpulled.find(a => !toastedAlertIds.has(a.id));
         if (autoPullEnabled && unpulled.length > 0 && !isPullingAlertScores) {
-          // Auto-pull immediately without requiring Admin to click anything!
-          arr.forEach(a => {
-            if (a && a.id) {
-              toastedAlertIds.add(a.id);
-              seenAlertIds.add(a.id);
-            }
-          });
-          saveAlertSets();
-          await pullScoresForAlertsWithoutRefresh(unpulled.slice(0, 10), { auto: true });
-        } else if (brandNew) {
+          // Auto-pull silently in background; keep red bell badge lit (no popup toast!) until Admin clicks the bell
           arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
           saveAlertSets();
-          showLiveAlertToast(brandNew);
+          await pullScoresForAlertsWithoutRefresh(unpulled.slice(0, 10), { auto: true });
+        } else if (unpulled.length > 0) {
+          arr.forEach(a => { if (a && a.id) toastedAlertIds.add(a.id); });
+          saveAlertSets();
         }
       }
 
@@ -1049,7 +1048,7 @@
           });
           if (al.id) {
             pulledAlertIds.add(al.id);
-            seenAlertIds.add(al.id);
+            if (!auto) seenAlertIds.add(al.id);
           }
         });
       } finally {
@@ -1105,9 +1104,7 @@
         pullHistoryFromCloud();
       }
 
-      if (auto) {
-        if (list[0]) showLiveAlertToast(list[0], { autoPulled: true, mergedCells });
-      } else if (typeof app.showToast === 'function') {
+      if (!auto && typeof app.showToast === 'function') {
         app.showToast(`✅ ទាញពិន្ទុថ្មីចូលប្រព័ន្ធជោគជ័យ (${mergedCells} ខ្ទង់) ដោយមិនបាច់ Refresh ទំព័រ!`, 'success');
       }
     } catch (e) {
