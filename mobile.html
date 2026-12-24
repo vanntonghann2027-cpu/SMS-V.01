@@ -5196,40 +5196,64 @@
 
     const classRosterMemCache = new Map();
 
+    function isActualMobileStudent(st) {
+      if (!st || typeof st !== 'object') return false;
+      const idStr = String(st.id || '').trim().toUpperCase();
+      const nameStr = String(st.full_name || st.khmerName || st.name || '').trim();
+      const nameUpper = nameStr.toUpperCase();
+      // Exclude END-... placeholder / late-entry slots
+      if (idStr.startsWith('END-') || idStr.startsWith('END ') || nameUpper.startsWith('END-') || nameUpper.startsWith('END ')) {
+        return false;
+      }
+      if (!nameStr || (String(st.isLateEntry || '').toLowerCase() === 'true' && nameUpper === idStr)) {
+        return false;
+      }
+      // Exclude non-studying students (dropped, transferred out, deceased, inactive)
+      const statusRaw = String(st.status || (st.student_json && st.student_json.status) || '').trim().toLowerCase();
+      if (statusRaw && /ឈប់|បោះបង់|ផ្ទេរចេញ|ស្លាប់|drop|transfer|deceas|inactive|deleted|archiv|suspend|leave/.test(statusRaw)) {
+        return false;
+      }
+      return true;
+    }
+
     async function fetchStudentsForClass(className) {
       const cls = String(className || '').trim();
       if (!cls) return [];
       // 1. Instant 0ms memory cache
       if (classRosterMemCache.has(cls)) return classRosterMemCache.get(cls);
-      // 2. Instant localStorage cache
-      const lsKey = `sms_mobile_roster_v2_${cls}`;
+      // 2. Instant localStorage cache (filtered for actual students only)
+      const lsKey = `sms_mobile_roster_v3_${cls}`;
       let cachedRows = null;
       try {
-        const raw = JSON.parse(localStorage.getItem(lsKey) || 'null');
+        const raw = JSON.parse(localStorage.getItem(lsKey) || localStorage.getItem(`sms_mobile_roster_v2_${cls}`) || 'null');
         if (Array.isArray(raw) && raw.length > 0) {
-          cachedRows = raw;
-          classRosterMemCache.set(cls, raw);
+          const clean = raw.filter(isActualMobileStudent);
+          if (clean.length > 0) {
+            cachedRows = clean;
+            classRosterMemCache.set(cls, clean);
+          }
         }
       } catch (_) { }
 
       const cfg = getConfig();
       if (!cfg.url || !cfg.key) return cachedRows || [];
 
-      // 3. Lightweight ~3 KB query (extracts ONLY dob instead of full student_json blob -> 95% smaller!)
+      // 3. Lightweight ~3 KB query (actual studying students only)
       const fetchFresh = async () => {
         try {
           const res = await supabaseFetch(
             cfg,
-            `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob,classType:student_json-%3E%3EclassType&order=full_name.asc&limit=100`,
+            `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob,classType:student_json-%3E%3EclassType,status:student_json-%3E%3Estatus,isLateEntry:student_json-%3E%3EisLateEntry&order=full_name.asc&limit=100`,
             {},
             10000
           );
           if (res && res.ok) {
             const rows = await res.json();
             if (Array.isArray(rows)) {
-              classRosterMemCache.set(cls, rows);
-              try { localStorage.setItem(lsKey, JSON.stringify(rows)); } catch (_) { }
-              return rows;
+              const actualRows = rows.filter(isActualMobileStudent);
+              classRosterMemCache.set(cls, actualRows);
+              try { localStorage.setItem(lsKey, JSON.stringify(actualRows)); } catch (_) { }
+              return actualRows;
             }
           }
         } catch (e) {
@@ -5551,7 +5575,7 @@
         const typeRow = document.getElementById('sisScoreTypeRow');
         const btnP20 = document.getElementById('tabMobileScoreP20');
         const btnExam = document.getElementById('tabMobileScoreExam');
-        if (typeRow) typeRow.style.display = eligible20 ? 'flex' : 'none';
+        if (typeRow) typeRow.style.display = eligible20 ? 'grid' : 'none';
 
         if (eligible20) {
           if (s.scoreType !== 'p20' && s.scoreType !== 'exam') s.scoreType = 'p20';
