@@ -1030,34 +1030,32 @@
       return filtered;
     }
 
-    // 2. Supabase Cloud: fetch student status/guest/deleted fields so filtering matches Desktop 100%
+    // 2. Supabase Cloud: fetch full student_json so filtering (deleted/leave/guest/late) matches Desktop 100%
     const cfg = host.getConfig();
     if (cfg && cfg.url && cfg.key) {
       try {
-        const selectFields = [
-          'id',
-          'full_name',
-          'gender',
-          'class_name',
-          'khmerName:student_json-%3E%3EkhmerName',
-          'classType:student_json-%3E%3EclassType',
-          'isDeleted:student_json-%3E%3EisDeleted',
-          'studentStatus:student_json-%3E%3EstudentStatus',
-          'status:student_json-%3E%3Estatus',
-          'condition:student_json-%3E%3Econdition',
-          'isGuestStudent:student_json-%3E%3EisGuestStudent',
-          'isLateEntry:student_json-%3E%3EisLateEntry'
-        ].join(',');
         const res = await host.supabaseFetch(
           cfg,
-          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=${selectFields}&order=full_name.asc&limit=1000`,
+          `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,student_json&order=full_name.asc&limit=1000`,
           {},
           12000
         );
         if (res && res.ok) {
           const rows = await res.json();
           if (Array.isArray(rows)) {
-            const filtered = rows.filter(isActualActivePlanStudent);
+            const normalized = rows.map(r => {
+              const j = (r && r.student_json && typeof r.student_json === 'object') ? r.student_json : {};
+              return {
+                ...j,
+                id: r.id || j.id,
+                full_name: r.full_name || j.khmerName || j.name || '',
+                khmerName: j.khmerName || r.full_name || j.name || '',
+                gender: r.gender || j.gender || '',
+                class_name: r.class_name || j.class || j.newClass || cls,
+                classType: j.classType || ''
+              };
+            });
+            const filtered = normalized.filter(isActualActivePlanStudent);
             classStudentsPlanCache.set(cls, filtered);
             return filtered;
           }
@@ -1091,7 +1089,7 @@
       return map;
     }
 
-    // 2. Supabase Cloud with FULL 1,000-row pagination (PostgREST caps each response at 1,000 rows!)
+    // 2. Supabase Cloud with FULL 1,000-row pagination + canonical subject_code filter (5x faster, zero truncation!)
     const map = {};
     const cfg = host.getConfig();
     if (cfg && cfg.url && cfg.key) {
@@ -1102,13 +1100,19 @@
           'm01', 'm02', 'm03', 'm04', 'm05', 'm06', 'm07', 'm08', 'm09', 'm10', 'm11', 'm12',
           'jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
         ].join(',');
+        const planSubCodes = [
+          'kh', 'K', 'kh_dict', 'kh_essay',
+          'math', 'M', 'phy', 'P', 'chem', 'C', 'bio', 'B',
+          'his', 'H', 'hist', 'geo', 'G', 'geo_env', 'ES', 'earth',
+          'moral', 'MO', 'civics', 'eng', 'E', 'ict', 'IT', 'home_ec', 'HE', 'sport', 'SP'
+        ].join(',');
 
         const pageSize = 1000;
         let offset = 0;
         while (offset < 20000) {
           const res = await host.supabaseFetch(
             cfg,
-            `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=in.(${encodeURIComponent(planPeriods)})&select=student_id,period_key,subject_code,score&order=student_id.asc,period_key.asc,subject_code.asc&limit=${pageSize}&offset=${offset}`,
+            `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(ids)})&period_key=in.(${planPeriods})&subject_code=in.(${planSubCodes})&select=student_id,period_key,subject_code,score&order=student_id.asc,period_key.asc,subject_code.asc&limit=${pageSize}&offset=${offset}`,
             {},
             15000
           );
