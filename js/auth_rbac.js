@@ -935,6 +935,31 @@
       }
     };
 
+    // Brute-force login lockout protection (5 failed attempts -> 60s lock; 10+ -> 5 min lock)
+    const LOCK_LS_KEY = 'sms_login_lockout_v1';
+    const readLock = () => {
+      try { return JSON.parse(localStorage.getItem(LOCK_LS_KEY) || '{}'); } catch (_) { return {}; }
+    };
+    const recordFailure = () => {
+      const st = readLock();
+      const fails = (Number(st.fails) || 0) + 1;
+      let lockUntil = Number(st.lockUntil) || 0;
+      if (fails >= 10) lockUntil = Date.now() + 5 * 60 * 1000;
+      else if (fails >= 5) lockUntil = Date.now() + 60 * 1000;
+      try { localStorage.setItem(LOCK_LS_KEY, JSON.stringify({ fails, lockUntil })); } catch (_) { }
+      return { fails, lockUntil };
+    };
+    const clearLock = () => {
+      try { localStorage.removeItem(LOCK_LS_KEY); } catch (_) { }
+    };
+
+    const lockState = readLock();
+    if (lockState.lockUntil && Date.now() < lockState.lockUntil) {
+      const waitSec = Math.ceil((lockState.lockUntil - Date.now()) / 1000);
+      showErr(`🔒 ព្យាយាមចូលខុសច្រើនដងពេក! សូមរង់ចាំ ${waitSec} វិនាទីទៀត ដើម្បីការពារសុវត្ថិភាព។`);
+      return;
+    }
+
     if (!username || !password) {
       showErr('សូមបញ្ចូលឈ្មោះអ្នកប្រើប្រាស់ (Username) និងពាក្យសម្ងាត់!');
       return;
@@ -1001,7 +1026,11 @@
     }
 
     if (!acc) {
-      showErr('មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! សូមពិនិត្យអត្តលេខ ឬលេខទូរស័ព្ទម្តងទៀត។');
+      const f = recordFailure();
+      const rem = Math.max(0, 5 - f.fails);
+      showErr(rem > 0
+        ? `មិនមានគណនីនេះក្នុងប្រព័ន្ធទេ! (នៅសល់ ${rem} ដងទៀត)`
+        : '🔒 ព្យាយាមចូលខុសច្រើនដងពេក! គណនីត្រូវបានផ្អាក ៦០ វិនាទីដើម្បីការពារសុវត្ថិភាព។');
       return;
     }
     if (acc.isActive === false) {
@@ -1011,9 +1040,14 @@
 
     const expectedHash = hashUserPassword(acc.username, password);
     if (acc.passwordHash !== expectedHash) {
-      showErr('ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ! សូមព្យាយាមម្តងទៀត។');
+      const f = recordFailure();
+      const rem = Math.max(0, 5 - f.fails);
+      showErr(rem > 0
+        ? `ពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ! (នៅសល់ ${rem} ដងទៀត)`
+        : '🔒 ព្យាយាមចូលខុសច្រើនដងពេក! ត្រូវបានផ្អាក ៦០ វិនាទីដើម្បីការពារសុវត្ថិភាព។');
       return;
     }
+    clearLock();
 
     // Resolve accurate role dynamically (Admin / Homeroom Teacher / Subject Teacher) — never block teachers without homeroom
     acc.role = this.getEffectiveRoleForAccount(acc);

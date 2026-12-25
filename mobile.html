@@ -6362,6 +6362,16 @@
         const normUser = rawUser.toLowerCase();
         const normDigits = rawUser.replace(/\D/g, '');
         const teachers = (sisState.teacherManagement && sisState.teacherManagement.teachers) || [];
+        // Brute-force lockout protection on Mobile (5 fails -> 60s, 10+ -> 5 min)
+        const MOB_LOCK_KEY = 'sms_mobile_login_lock_v1';
+        let mobLock = {};
+        try { mobLock = JSON.parse(localStorage.getItem(MOB_LOCK_KEY) || '{}'); } catch (_) { }
+        if (mobLock.lockUntil && Date.now() < mobLock.lockUntil) {
+          const waitSec = Math.ceil((mobLock.lockUntil - Date.now()) / 1000);
+          showToast(`🔒 ព្យាយាមខុសច្រើនដងពេក! សូមរង់ចាំ ${waitSec} វិនាទីទៀត`, '#dc2626');
+          return;
+        }
+
         let matchedSession = null;
 
         // Helper: check if input matches a teacher's Phone number (handles spaces/dashes/leading 0)
@@ -6494,9 +6504,18 @@
         }
 
         if (!matchedSession) {
-          showToast('⚠️ អត្តលេខ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ!', '#dc2626');
+          const fails = (Number(mobLock.fails) || 0) + 1;
+          let lockUntil = Number(mobLock.lockUntil) || 0;
+          if (fails >= 10) lockUntil = Date.now() + 5 * 60 * 1000;
+          else if (fails >= 5) lockUntil = Date.now() + 60 * 1000;
+          try { localStorage.setItem(MOB_LOCK_KEY, JSON.stringify({ fails, lockUntil })); } catch (_) { }
+          const rem = Math.max(0, 5 - fails);
+          showToast(rem > 0
+            ? `⚠️ អត្តលេខ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវទេ! (នៅសល់ ${rem} ដង)`
+            : '🔒 ព្យាយាមខុសច្រើនដងពេក! ផ្អាក ៦០ វិនាទីដើម្បីការពារសុវត្ថិភាព', '#dc2626');
           return;
         }
+        try { localStorage.removeItem(MOB_LOCK_KEY); } catch (_) { }
 
         sisState.user = matchedSession;
         try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(matchedSession)); } catch (_) { }

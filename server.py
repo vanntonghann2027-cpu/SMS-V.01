@@ -2284,6 +2284,29 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return True
         return False
 
+    def end_headers(self):
+        # Security headers to protect against MIME sniffing & clickjacking
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'SAMEORIGIN')
+        self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
+        super().end_headers()
+
+    def _is_sensitive_static_path(self, req_path):
+        low = urllib.parse.unquote(req_path or '').strip().lower()
+        # Block direct static downloads of database files, configs, git metadata, logs, or server source
+        if (
+            low.startswith('/data/') or low == '/data'
+            or low.startswith('/.git') or '/.git/' in low
+            or low.startswith('/.env') or '/.env' in low
+            or low.startswith('/database/') or low == '/database'
+            or low.endswith('.db') or low.endswith('.sqlite') or low.endswith('.bak')
+            or low.endswith('.log') or low.endswith('.py') or low.endswith('.sh')
+            or 'supabase_config.json' in low
+            or '..' in low
+        ):
+            return True
+        return False
+
     def do_GET(self):
         req_path = self.path.split('?')[0]
         if req_path in ('/mobile', '/mobile/'):
@@ -2292,10 +2315,17 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
         if self.handle_sqlite_api():
             return
+        if self._is_sensitive_static_path(req_path):
+            self.send_error(403, 'Forbidden')
+            return
         if not self.handle_tts(is_head=False):
             return super().do_GET()
 
     def do_HEAD(self):
+        req_path = self.path.split('?')[0]
+        if self._is_sensitive_static_path(req_path):
+            self.send_error(403, 'Forbidden')
+            return
         if not self.handle_tts(is_head=True):
             return super().do_HEAD()
 
