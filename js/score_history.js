@@ -150,10 +150,81 @@
         }
       }
       saveLocalHistory();
+      // Ensure the Grade Sheet (ផ្ទាំងទីមួយ) reflects the latest recorded score update!
+      syncLatestHistoryToGradeSheet(activeP);
+      const viewP = (app.currentPeriod === 'year_start_test') ? 'test_early' : (app.currentPeriod || '');
+      if (viewP && viewP !== activeP) {
+        syncLatestHistoryToGradeSheet(viewP);
+      }
       scheduleDecorateTable();
     } catch (e) {
       console.warn('pullHistoryFromCloud warning:', e);
     }
+  }
+
+  /**
+   * Ensures the first screen (Grade Sheet / បញ្ចូលពិន្ទុតាមខែ) always displays
+   * the latest updated score from score_history_meta when a newer update exists
+   * (without overriding combined Exam + 20% totals).
+   */
+  function syncLatestHistoryToGradeSheet(targetPeriodKey) {
+    const app = window.app;
+    if (!app || !app.scores) return 0;
+    const baseTarget = (targetPeriodKey === 'year_start_test') ? 'test_early' : String(targetPeriodKey || '').replace(/__(p20|exam)$/, '');
+    if (!baseTarget) return 0;
+
+    let updated = 0;
+    const prevPulling = app._isPullingFromSupabase;
+    app._isPullingFromSupabase = true;
+    try {
+      Object.entries(historyMap).forEach(([k, arr]) => {
+        if (!Array.isArray(arr) || !arr.length) return;
+        const parts = k.split('|');
+        if (parts.length !== 3) return;
+        const [sId, pKey, sub] = parts;
+        if (pKey !== baseTarget) return;
+
+        // If student already has a 20% score for this subject in this period, let Score20Manager own Total
+        const p20Rec = app.scores[sId] && app.scores[sId][`${baseTarget}__p20`];
+        if (p20Rec) {
+          const p20Val = app.getSubjectScore(p20Rec, sub);
+          if (p20Val !== undefined && p20Val !== null && p20Val !== '') return;
+        }
+
+        // Check if __exam has an even newer history entry
+        const examHist = historyMap[`${sId}|${baseTarget}__exam|${sub}`];
+        const latestBase = arr[arr.length - 1];
+        const latestExam = (Array.isArray(examHist) && examHist.length) ? examHist[examHist.length - 1] : null;
+        const baseTs = Date.parse(latestBase && latestBase.at || 0) || 0;
+        const examTs = Date.parse(latestExam && latestExam.at || 0) || 0;
+        const winner = (latestExam && examTs > baseTs) ? latestExam : latestBase;
+        if (!winner || winner.after === undefined || winner.after === null || winner.after === 'Empty' || winner.after === '') return;
+
+        const targetNum = Number(winner.after);
+        if (!Number.isFinite(targetNum)) return;
+
+        const curVal = app.scores[sId] && app.scores[sId][baseTarget]
+          ? app.getSubjectScore(app.scores[sId][baseTarget], sub)
+          : undefined;
+        const curNum = (curVal === undefined || curVal === null || curVal === '') ? null : Number(curVal);
+        if (curNum !== targetNum) {
+          app.setSubjectScore(sId, baseTarget, sub, targetNum);
+          // Also align __exam if it exists (no __p20) so recalc won't revert it
+          if (app.scores[sId] && app.scores[sId][`${baseTarget}__exam`]) {
+            app.setSubjectScore(sId, `${baseTarget}__exam`, sub, targetNum);
+          }
+          updated++;
+        }
+      });
+    } finally {
+      app._isPullingFromSupabase = prevPulling;
+    }
+
+    if (updated > 0) {
+      if (typeof app.saveState === 'function') app.saveState(false, 200);
+      if (typeof app.renderCurrentView === 'function') app.renderCurrentView();
+    }
+    return updated;
   }
 
   function schedulePushHistoryToCloud() {
@@ -391,6 +462,17 @@
     if (!app) return;
     const prevVal = app.getSubjectScore(app.scores?.[studentId]?.[periodKey], subCode);
     app.setSubjectScore(studentId, periodKey, subCode, targetVal);
+    // Also align __exam when restoring a base period (if no __p20 exists) so recalc won't overwrite it
+    const examPKey = `${periodKey}__exam`;
+    const p20PKey = `${periodKey}__p20`;
+    if (app.scores?.[studentId]?.[examPKey]) {
+      const existingP20 = app.scores?.[studentId]?.[p20PKey]
+        ? app.getSubjectScore(app.scores[studentId][p20PKey], subCode)
+        : undefined;
+      if (existingP20 === undefined || existingP20 === null || existingP20 === '') {
+        app.setSubjectScore(studentId, examPKey, subCode, targetVal);
+      }
+    }
     recordScoreHistory(studentId, periodKey, subCode, prevVal, targetVal, 'Admin : ស្ដារកំណែប្រវត្តិ');
     app.saveState(false, 150);
 

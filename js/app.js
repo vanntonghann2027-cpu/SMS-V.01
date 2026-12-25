@@ -28394,6 +28394,17 @@ class ScoreManagementApp {
     const numVal = (rawVal === '' || isNaN(val)) ? null : val;
     const targetPeriod = this.activeScorePeriod || this.currentPeriod;
     this.setSubjectScore(studentId, targetPeriod, subjectCode, numVal);
+    // Keep __exam in sync when directly editing Grade Sheet (if no __p20 score exists) so 20% recalc won't revert it
+    const examKeyForEdit = `${targetPeriod}__exam`;
+    const p20KeyForEdit = `${targetPeriod}__p20`;
+    if (this.scores[studentId] && this.scores[studentId][examKeyForEdit]) {
+      const existingP20 = this.scores[studentId][p20KeyForEdit]
+        ? this.getSubjectScore(this.scores[studentId][p20KeyForEdit], subjectCode)
+        : undefined;
+      if (existingP20 === undefined || existingP20 === null || existingP20 === '') {
+        this.setSubjectScore(studentId, examKeyForEdit, subjectCode, numVal);
+      }
+    }
     if (targetPeriod === 'test_early') {
       if (!this.scores[studentId]['year_start_test']) this.scores[studentId]['year_start_test'] = {};
       this.scores[studentId]['year_start_test'][subjectCode] = numVal;
@@ -46684,9 +46695,18 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
 
       const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : (this.activeScorePeriod || '');
       const viewP = (this.currentPeriod === 'year_start_test') ? 'test_early' : (this.currentPeriod || '');
-      const targetPeriods = Array.from(new Set([activeP, viewP].filter(p =>
+      const baseTargetPeriods = Array.from(new Set([activeP, viewP].filter(p =>
         p && /^(test_early|m\d{2}|sem[12]_exam|sem[12]_overall)$/.test(p)
       )));
+      // Also include __exam and __p20 companion periods so 20% + Exam updates from Mobile are ALWAYS pulled!
+      const targetPeriodsSet = new Set(baseTargetPeriods);
+      baseTargetPeriods.forEach(p => {
+        if (/^(m\d{2}|sem[12]_exam)$/.test(p)) {
+          targetPeriodsSet.add(`${p}__exam`);
+          targetPeriodsSet.add(`${p}__p20`);
+        }
+      });
+      const targetPeriods = Array.from(targetPeriodsSet);
 
       const scoreFiltersToRun = [];
       if (scoresOnly && targetPeriods.length > 0) {
@@ -46735,6 +46755,31 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
       if (!this.scores) this.scores = {};
       const activeStudentIdSet = new Set((this.students || []).map(s => String(s.id)));
       const touchedStudentPeriods = new Set();
+
+      // Sort all pulled rows globally by updated_at ascending so the LATEST update ALWAYS wins
+      // even across multiple query filters or subject code aliases (e.g. moral vs MO vs civics)!
+      const normSubForPull = (code) => {
+        const c = String(code || '').trim().toLowerCase();
+        if (c === 'hist' || c === 'h' || c === 'history') return 'his';
+        if (c === 'earth' || c === 'es' || c === 'earth_science') return 'geo_env';
+        if (c === 'civics' || c === 'mo') return 'moral';
+        if (c === 'he') return 'home_ec';
+        if (c === 'k' || c === 'khmer') return 'kh';
+        if (c === 'm') return 'math';
+        if (c === 'p' || c === 'physics') return 'phy';
+        if (c === 'c' || c === 'chemistry') return 'chem';
+        if (c === 'b' || c === 'biology') return 'bio';
+        if (c === 'g' || c === 'geography') return 'geo';
+        if (c === 'e' || c === 'english' || c === 'foreign_lang' || c === 'lag' || c === 'fr') return 'eng';
+        return c;
+      };
+      allScoreRows.sort((a, b) => {
+        const ta = a && a.updated_at ? Date.parse(a.updated_at) : 0;
+        const tb = b && b.updated_at ? Date.parse(b.updated_at) : 0;
+        return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+      });
+
+      const latestCellTs = new Map(); // `${sId}|${pKey}|${canonSub}` -> { ts, score, subKey }
       this._isPullingFromSupabase = true;
       try {
         for (const row of allScoreRows) {
@@ -46749,11 +46794,39 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           const pKey = String(row.period_key);
           const subKey = String(row.subject_code);
           const numScore = Number(row.score);
+          const rowTsRaw = row.updated_at ? Date.parse(row.updated_at) : 0;
+          const rowTs = Number.isFinite(rowTsRaw) ? rowTsRaw : 0;
+          const cellKey = `${sId}|${pKey}|${normSubForPull(subKey)}`;
+          const prevMeta = latestCellTs.get(cellKey);
+          if (prevMeta && rowTs < prevMeta.ts) {
+            // Skip older alias row so it NEVER overwrites a newer update
+            continue;
+          }
+          latestCellTs.set(cellKey, { ts: rowTs, score: numScore, subKey });
           if (!this.scores[sId]) this.scores[sId] = {};
           if (!this.scores[sId][pKey]) this.scores[sId][pKey] = {};
           this.setSubjectScore(sId, pKey, subKey, numScore);
           touchedStudentPeriods.add(`${sId}|||${pKey}`);
         }
+
+        // If a base period (e.g. m12) was updated MORE RECENTLY than its __exam (and no newer __p20),
+        // align __exam with the newer base period score so Score20Manager.recalculatePeriod won't revert it!
+        latestCellTs.forEach((baseMeta, cellKey) => {
+          const [sId, pKey, canonSub] = cellKey.split('|');
+          if (pKey.endsWith('__exam') || pKey.endsWith('__p20')) return;
+          const examKey = `${pKey}__exam`;
+          const p20Key = `${pKey}__p20`;
+          const examMeta = latestCellTs.get(`${sId}|${examKey}|${canonSub}`);
+          const p20Meta = latestCellTs.get(`${sId}|${p20Key}|${canonSub}`);
+          const latestSubTs = Math.max(examMeta ? examMeta.ts : 0, p20Meta ? p20Meta.ts : 0);
+          if (baseMeta.ts > 0 && baseMeta.ts > latestSubTs) {
+            const hasLocalExam = Boolean(this.scores[sId] && this.scores[sId][examKey] && this.getSubjectScore(this.scores[sId][examKey], canonSub) !== undefined);
+            const hasLocalP20 = Boolean(this.scores[sId] && this.scores[sId][p20Key] && this.getSubjectScore(this.scores[sId][p20Key], canonSub) !== undefined);
+            if (hasLocalExam && !hasLocalP20) {
+              this.setSubjectScore(sId, examKey, baseMeta.subKey || canonSub, baseMeta.score);
+            }
+          }
+        });
       } finally {
         this._isPullingFromSupabase = false;
       }
