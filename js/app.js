@@ -46,7 +46,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 17),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 18),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 19),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 20)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 20),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 21)
   ],
   grade_8: [
     makeCurriculumSub('kh_dict', 'សរសេរតាមអាន', 40, 0.8, 40, 0.8, false, false, 1, 1, 1),
@@ -68,7 +69,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 17),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 18),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 19),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 20)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 20),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 21)
   ],
   grade_9: [
     makeCurriculumSub('kh_dict', 'សរសេរតាមអាន', 40, 0.8, 40, 0.8, false, false, 1, 1, 1),
@@ -90,7 +92,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 17),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 18),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 19),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 20)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 20),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 21)
   ],
   grade_10: [
     makeCurriculumSub('kh', 'ភាសាខ្មែរ', 150, 3, 150, 3, false, false, 1, 1, 1),
@@ -109,7 +112,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 14),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 15),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 16),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 100, 2, 100, 2, false, false, 1, 1, 17)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 17),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 100, 2, 100, 2, false, false, 1, 1, 18)
   ],
   grade_11_sci: [
     makeCurriculumSub('kh', 'ភាសាខ្មែរ', 75, 1.5, 75, 1.5, false, false, 1, 1, 1),
@@ -128,7 +132,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 14),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 15),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 16),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 17)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 17),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 18)
   ],
   grade_11_soc: [
     makeCurriculumSub('kh', 'ភាសាខ្មែរ', 125, 2.5, 125, 2.5, false, false, 1, 1, 1),
@@ -147,7 +152,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 14),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 15),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 16),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 17)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 17),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 1, 50, 1, false, false, 1, 1, 18)
   ],
   grade_12_sci: [
     makeCurriculumSub('kh', 'ភាសាខ្មែរ', 75, 1.5, 75, 1.5, false, false, 1, 1, 1),
@@ -166,7 +172,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 14),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 15),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 16),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 17)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 17),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 18)
   ],
   grade_12_soc: [
     makeCurriculumSub('kh', 'ភាសាខ្មែរ', 125, 2.5, 125, 2.5, false, false, 1, 1, 1),
@@ -185,7 +192,8 @@ const DEFAULT_CURRICULUM_DATA = {
     makeCurriculumSub('economics', 'សេដ្ឋកិច្ច', 50, 1, 50, 1, false, false, 1, 1, 14),
     makeCurriculumSub('art', 'សិល្បៈ', 50, 1, 50, 1, false, false, 1, 1, 15),
     makeCurriculumSub('agriculture', 'កសិកម្ម', 50, 1, 50, 1, false, false, 1, 1, 16),
-    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 17)
+    makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, 17),
+    makeCurriculumSub('eng', 'ភាសាបរទេស', 50, 0, 50, 0, true, true, 1, 1, 18)
   ]
 };
 
@@ -1393,6 +1401,18 @@ class ScoreManagementApp {
     this.curriculumConfigs = parsed.curriculumConfigs || this.getDefaultCurriculumConfigs();
     if (!this.curriculumConfigs || !this.curriculumConfigs.grade_7 || this.curriculumConfigs.grade_7.length < 15) {
       this.curriculumConfigs = this.getDefaultCurriculumConfigs();
+    } else {
+      // Ensure health_edu (អប់រំសុខភាព) exists in all grade levels of existing saved configs
+      Object.keys(DEFAULT_CURRICULUM_DATA).forEach(gk => {
+        if (!Array.isArray(this.curriculumConfigs[gk])) return;
+        const hasHealth = this.curriculumConfigs[gk].some(s => s && (s.code === 'health_edu' || s.code === 'health'));
+        if (!hasHealth) {
+          const engIdx = this.curriculumConfigs[gk].findIndex(s => s && s.code === 'eng');
+          const healthSub = makeCurriculumSub('health_edu', 'អប់រំសុខភាព', 50, 1, 50, 1, false, false, 1, 1, engIdx >= 0 ? engIdx + 1 : this.curriculumConfigs[gk].length + 1);
+          if (engIdx >= 0) this.curriculumConfigs[gk].splice(engIdx, 0, healthSub);
+          else this.curriculumConfigs[gk].push(healthSub);
+        }
+      });
     }
     this.bookLending = parsed.bookLending || {};
     this.homeroomCommittees = parsed.homeroomCommittees || {};
@@ -7480,6 +7500,12 @@ class ScoreManagementApp {
     document.getElementById('btnAddSubjectRow').addEventListener('click', () => {
       this.addSubjectRow();
     });
+    const gradePresetSel = document.getElementById('gradePresetSelect');
+    if (gradePresetSel) {
+      gradePresetSel.addEventListener('change', () => {
+        this.loadGradeSubjectsIntoModal(gradePresetSel.value);
+      });
+    }
     document.getElementById('btnApplyGradePreset').addEventListener('click', () => {
       const presetKey = document.getElementById('gradePresetSelect').value;
       this.applyGradePreset(presetKey);
@@ -9559,7 +9585,8 @@ class ScoreManagementApp {
       life_skills: ['life_skills', 'ls'],
       economics: ['economics', 'ec'],
       art: ['art', 'ar'],
-      agriculture: ['agriculture', 'ag']
+      agriculture: ['agriculture', 'ag'],
+      health_edu: ['health_edu', 'health', 'hc']
     };
   }
 
@@ -30997,16 +31024,32 @@ class ScoreManagementApp {
   }
 
   // ==========================================================================
-  // Subject Configuration Modal (Presets, Add, Edit, Delete)
+  // Subject Configuration Modal (Presets, Add, Edit, Delete) — Per Grade Level
   // ==========================================================================
   openSubjectModal() {
-    // Sync grade preset select with active class if it matches
     const presetSelect = document.getElementById('gradePresetSelect');
-    if (presetSelect && GRADE_PRESETS[this.activeClass]) {
-      presetSelect.value = this.activeClass;
+    const targetGrade = this.getStandardGradeKey(this.activeClass || 'grade_10');
+    if (presetSelect && GRADE_PRESETS[targetGrade]) {
+      presetSelect.value = targetGrade;
     }
-    this.renderSubjectModalTable();
+    this.loadGradeSubjectsIntoModal(presetSelect ? presetSelect.value : targetGrade);
     this.subjectModal.classList.add('open');
+  }
+
+  loadGradeSubjectsIntoModal(gradeKey) {
+    const targetGrade = this.getStandardGradeKey(gradeKey || 'grade_10');
+    this._editingSubjectGradeKey = targetGrade;
+    const curList = this.getCurriculumConfigForGrade(targetGrade) || [];
+    this._modalSubjects = curList.map((s, idx) => ({
+      ...s,
+      code: s.code,
+      name: s.name,
+      maxScore: parseFloat(s.maxScoreMonthly ?? s.maxScore) || 50,
+      coef: Number.isFinite(parseFloat(s.coefMonthly ?? s.coef)) ? parseFloat(s.coefMonthly ?? s.coef) : 1,
+      enabled: s.enabled !== false,
+      order: s.order || (idx + 1)
+    }));
+    this.renderSubjectModalTable();
   }
 
   closeSubjectModal() {
@@ -31014,8 +31057,9 @@ class ScoreManagementApp {
   }
 
   captureSubjectFormValues() {
+    const sourceList = Array.isArray(this._modalSubjects) ? this._modalSubjects : (this.subjects || []);
     const updated = [];
-    this.subjects.forEach((sub, idx) => {
+    sourceList.forEach((sub, idx) => {
       const codeInput = document.getElementById(`sub_code_${idx}`);
       const nameInput = document.getElementById(`sub_name_${idx}`);
       const maxInput = document.getElementById(`sub_max_${idx}`);
@@ -31023,26 +31067,44 @@ class ScoreManagementApp {
       const enInput = document.getElementById(`sub_en_${idx}`);
 
       if (codeInput && nameInput) {
+        const maxVal = parseFloat(maxInput?.value);
+        const coefVal = parseFloat(coefInput?.value);
+        const resolvedMax = Number.isFinite(maxVal) && maxVal > 0 ? maxVal : (sub.maxScore || 50);
+        const resolvedCoef = Number.isFinite(coefVal) && coefVal >= 0 ? coefVal : (Number.isFinite(sub.coef) ? sub.coef : 1);
+        const enabledVal = enInput ? enInput.checked : (sub.enabled !== false);
         updated.push({
+          ...sub,
           code: codeInput.value.trim().toLowerCase() || sub.code,
           name: nameInput.value.trim() || sub.name,
-          maxScore: parseFloat(maxInput?.value) || sub.maxScore,
-          coef: parseFloat(coefInput?.value) || sub.coef,
-          enabled: enInput ? enInput.checked : sub.enabled
+          maxScore: resolvedMax,
+          maxScoreMonthly: resolvedMax,
+          maxScoreSemester: resolvedMax,
+          coef: resolvedCoef,
+          coefMonthly: sub.isBonusMonthly ? 0 : resolvedCoef,
+          coefSemester: sub.isBonusSemester ? 0 : resolvedCoef,
+          enabled: enabledVal,
+          order: idx + 1
         });
       } else {
         updated.push({ ...sub });
       }
     });
-    this.subjects = updated;
+    this._modalSubjects = updated;
   }
 
   renderSubjectModalTable() {
     const tbody = document.getElementById('subjectConfigBody');
+    if (!tbody) return;
     tbody.innerHTML = '';
+    const list = Array.isArray(this._modalSubjects) ? this._modalSubjects : (this.subjects || []);
 
-    this.subjects.forEach((sub, idx) => {
+    list.forEach((sub, idx) => {
+      const isEnabled = sub.enabled !== false;
       const tr = document.createElement('tr');
+      if (!isEnabled) {
+        tr.style.opacity = '0.52';
+        tr.style.background = '#f8fafc';
+      }
       tr.innerHTML = `
         <td>
           <input type="text" class="subject-table-input subject-code-input" id="sub_code_${idx}" value="${sub.code}" placeholder="កូដ">
@@ -31054,10 +31116,10 @@ class ScoreManagementApp {
           <input type="number" class="subject-table-input" id="sub_max_${idx}" value="${sub.maxScore}" min="1" max="500" style="text-align: center;">
         </td>
         <td style="text-align: center;">
-          <input type="number" step="0.5" class="subject-table-input" id="sub_coef_${idx}" value="${sub.coef}" min="0.5" max="10" style="text-align: center;">
+          <input type="number" step="0.01" class="subject-table-input" id="sub_coef_${idx}" value="${sub.coef}" min="0" max="10" style="text-align: center;">
         </td>
         <td style="text-align: center;">
-          <input type="checkbox" id="sub_en_${idx}" ${sub.enabled ? 'checked' : ''} style="transform: scale(1.3); cursor: pointer;" title="បើក/បិទមុខវិជ្ជានេះ">
+          <input type="checkbox" id="sub_en_${idx}" ${isEnabled ? 'checked' : ''} style="transform: scale(1.3); cursor: pointer;" title="បើក/បិទមុខវិជ្ជានេះ (ដោះធីកដើម្បីលាក់មុខវិជ្ជាមិនបានបង្រៀន)">
         </td>
         <td style="text-align: center;">
           <button type="button" class="btn-delete-subject" onclick="app.removeSubjectRow(${idx})" title="លុបមុខវិជ្ជានេះ">
@@ -31065,68 +31127,84 @@ class ScoreManagementApp {
           </button>
         </td>
       `;
+      const chk = tr.querySelector(`#sub_en_${idx}`);
+      if (chk) {
+        chk.addEventListener('change', () => {
+          tr.style.opacity = chk.checked ? '1' : '0.52';
+          tr.style.background = chk.checked ? '' : '#f8fafc';
+        });
+      }
       tbody.appendChild(tr);
     });
   }
 
   addSubjectRow() {
     this.captureSubjectFormValues();
-    const newIdx = this.subjects.length + 1;
-    this.subjects.push({
-      code: `sub_${newIdx}`,
-      name: `មុខវិជ្ជាទី ${newIdx}`,
-      maxScore: 50,
-      coef: 1,
-      enabled: true
-    });
+    if (!Array.isArray(this._modalSubjects)) this._modalSubjects = [];
+    const newIdx = this._modalSubjects.length + 1;
+    this._modalSubjects.push(makeCurriculumSub(`sub_${newIdx}`, `មុខវិជ្ជាទី ${newIdx}`, 50, 1, 50, 1, false, false, 1, 1, newIdx));
     this.renderSubjectModalTable();
     this.showToast('បានបន្ថែមជួរមុខវិជ្ជាថ្មី! សូមបញ្ចូលឈ្មោះ និងពិន្ទុ។', 'info');
   }
 
   removeSubjectRow(index) {
     this.captureSubjectFormValues();
-    const target = this.subjects[index];
+    const list = Array.isArray(this._modalSubjects) ? this._modalSubjects : [];
+    const target = list[index];
     if (!target) return;
 
     if (confirm(`តើអ្នកពិតជាចង់លុបមុខវិជ្ជា "${target.name}" មែនទេ?`)) {
-      this.subjects.splice(index, 1);
+      list.splice(index, 1);
       this.renderSubjectModalTable();
       this.showToast(`បានលុបមុខវិជ្ជា "${target.name}" រួចរាល់!`, 'info');
     }
   }
 
   applyGradePreset(presetKey) {
-    const preset = GRADE_PRESETS[presetKey];
-    if (!preset) return;
+    const targetGrade = this.getStandardGradeKey(presetKey || 'grade_10');
+    const preset = GRADE_PRESETS[targetGrade];
+    const defaultSubs = DEFAULT_CURRICULUM_DATA[targetGrade];
+    if (!preset || !defaultSubs) return;
 
-    if (confirm(`តើអ្នកចង់ផ្ទុកមុខវិជ្ជាគំរូផ្លូវការរបស់ "${preset.label}" មែនទេ? មុខវិជ្ជាបច្ចុប្បន្ននឹងត្រូវជំនួសដោយមុខវិជ្ជារបស់ ${preset.label}។`)) {
-      this.subjects = JSON.parse(JSON.stringify(preset.subjects));
-      this.activeClass = presetKey;
-      if (this.classSelect) this.classSelect.value = presetKey;
+    if (confirm(`តើអ្នកចង់កំណត់មុខវិជ្ជាឡើងវិញតាមគំរូក្រសួងសម្រាប់ "${preset.label}" មែនទេ?`)) {
+      this._editingSubjectGradeKey = targetGrade;
+      this._modalSubjects = JSON.parse(JSON.stringify(defaultSubs));
       this.renderSubjectModalTable();
-      this.showToast(`បានផ្ទុកមុខវិជ្ជាគំរូសម្រាប់ ${preset.label} ជោគជ័យ!`, 'success');
+      this.showToast(`បានផ្ទុកមុខវិជ្ជាគំរូតាមក្រសួងសម្រាប់ ${preset.label} ជោគជ័យ! (ចុច «រក្សាទុកការកំណត់» ដើម្បីអនុវត្ត)`, 'success');
     }
   }
 
   saveSubjectConfig() {
     this.captureSubjectFormValues();
+    const list = Array.isArray(this._modalSubjects) ? this._modalSubjects : [];
 
     // Validate that at least one subject exists and has a name
-    if (this.subjects.length === 0) {
+    if (list.length === 0) {
       this.showToast('សូមរក្សាទុកយ៉ាងហោចណាស់មុខវិជ្ជាចំនួន ១!', 'error');
       return;
     }
 
-    const emptyName = this.subjects.some(s => !s.name || !s.code);
+    const emptyName = list.some(s => !s.name || !s.code);
     if (emptyName) {
       this.showToast('សូមបញ្ចូលកូដ និងឈ្មោះមុខវិជ្ជាឱ្យបានគ្រប់គ្រាន់!', 'error');
       return;
     }
 
+    const presetSelect = document.getElementById('gradePresetSelect');
+    const targetGrade = this.getStandardGradeKey(this._editingSubjectGradeKey || (presetSelect ? presetSelect.value : this.activeClass));
+    if (!this.curriculumConfigs) this.curriculumConfigs = this.getDefaultCurriculumConfigs();
+    this.curriculumConfigs[targetGrade] = JSON.parse(JSON.stringify(list));
+
+    // Sync active class subjects immediately if editing the currently active grade level
+    const curPeriodMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
+    const isSem = Boolean(curPeriodMeta && (curPeriodMeta.type === 'semester_exam' || curPeriodMeta.type === 'semester_overall'));
+    this.syncSubjectsFromCurriculum(this.activeClass, isSem);
+
     this.saveState();
     this.closeSubjectModal();
     this.renderCurrentView();
-    this.showToast('បានរក្សាទុកការកំណត់មុខវិជ្ជាជោគជ័យ!', 'success');
+    const gLabel = (GRADE_PRESETS[targetGrade] && GRADE_PRESETS[targetGrade].label) || targetGrade;
+    this.showToast(`បានរក្សាទុកការកំណត់មុខវិជ្ជាសម្រាប់ ${gLabel} ជោគជ័យ!`, 'success');
   }
 
   // ==========================================================================

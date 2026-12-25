@@ -25,7 +25,8 @@
     moral: 'សីលធម៌-ពលរដ្ឋ', civics: 'សីលធម៌-ពលរដ្ឋ', earth: 'ផែនដីវិទ្យា',
     geo_env: 'ផែនដីវិទ្យា', eng: 'ភាសាអង់គ្លេស', ict: 'ព័ត៌មានវិទ្យា',
     home_ec: 'គេហវិជ្ជា', economics: 'សេដ្ឋកិច្ច', art: 'សិល្បៈ',
-    agriculture: 'កសិកម្ម', sport: 'អប់រំកាយ-កីឡា', life_skills: 'បំណិនជីវិត'
+    agriculture: 'កសិកម្ម', sport: 'អប់រំកាយ-កីឡា', life_skills: 'បំណិនជីវិត',
+    health_edu: 'អប់រំសុខភាព', health: 'អប់រំសុខភាព', library: 'បណ្ណាល័យ'
   };
 
   const PERIOD_LABELS = {
@@ -54,6 +55,7 @@
     if (c === 'b') return 'bio';
     if (c === 'g') return 'geo';
     if (c === 'e') return 'eng';
+    if (c === 'health' || c === 'hc') return 'health_edu';
     return c;
   }
 
