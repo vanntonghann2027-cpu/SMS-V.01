@@ -6399,6 +6399,7 @@
                 homeroomClasses: details.homeroomClasses,
                 teachingAssignments: details.teachingAssignments,
                 photo: (tObj && tObj.photo) || '',
+                passwordHash: acc.passwordHash || '',
                 mustChangePassword: isSisAccountUsingDefaultPassword(acc)
               };
             }
@@ -6714,6 +6715,7 @@
         }
 
         u.mustChangePassword = false;
+        u.passwordHash = acc.passwordHash;
         try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(u)); } catch (_) { }
 
         const wasForced = sisForcePasswordChange;
@@ -6878,6 +6880,7 @@
             homeroomClasses: details.homeroomClasses,
             teachingAssignments: details.teachingAssignments,
             photo: (tObj && tObj.photo) || '',
+            passwordHash: matchedAcc.passwordHash || '',
             mustChangePassword: false,
             loggedInViaQr: true
           };
@@ -6893,15 +6896,45 @@
         }
       }
 
-      // Check if logged-in user's account is still using a default password after fresh cloud sync
+      // Check logged-in user's account against fresh Cloud data:
+      // 1. If account already has a custom password on Cloud, clear any stale local mustChangePassword flag!
+      // 2. If password was changed on another device (hash mismatch), force logout to Login screen.
+      // 3. Only prompt forced password change if fresh Cloud account is STILL using a default password.
       if (sisState.user && sisState.user.username && !sisState.user.loggedInViaQr) {
         const uname = String(sisState.user.username || '').trim().toLowerCase();
         const freshAcc = (sisState.userAccounts || []).find(a => a && String(a.username || '').trim().toLowerCase() === uname);
-        if (freshAcc && isSisAccountUsingDefaultPassword(freshAcc)) {
-          sisState.user.mustChangePassword = true;
-          try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
-          showSisView('login');
-          openSisChangePasswordModal({ forced: true });
+        if (freshAcc) {
+          if (freshAcc.isActive === false) {
+            sisState.user = null;
+            try { localStorage.removeItem(SIS_SESSION_KEY); } catch (_) { }
+            closeSisChangePasswordModal(true);
+            showSisView('login');
+            showToast('🚫 គណនីនេះត្រូវបានបិទដំណើរការ!', '#dc2626');
+          } else if (isSisAccountUsingDefaultPassword(freshAcc)) {
+            sisState.user.mustChangePassword = true;
+            try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
+            showSisView('login');
+            openSisChangePasswordModal({ forced: true });
+          } else {
+            // Password is NOT default on Cloud -> clear stale forced-change state immediately
+            if (sisState.user.mustChangePassword) {
+              sisState.user.mustChangePassword = false;
+              closeSisChangePasswordModal(true);
+            }
+            if (sisState.user.passwordHash && freshAcc.passwordHash && sisState.user.passwordHash !== freshAcc.passwordHash) {
+              // Password was changed elsewhere -> force re-login cleanly (do NOT ask to change password)
+              sisState.user = null;
+              try { localStorage.removeItem(SIS_SESSION_KEY); } catch (_) { }
+              showSisView('login');
+              showToast('🔒 ពាក្យសម្ងាត់ត្រូវបានប្ដូរថ្មី! សូមចូលប្រព័ន្ធម្ដងទៀត។', '#d97706');
+            } else {
+              sisState.user.passwordHash = freshAcc.passwordHash || sisState.user.passwordHash || '';
+              try { localStorage.setItem(SIS_SESSION_KEY, JSON.stringify(sisState.user)); } catch (_) { }
+              if (document.getElementById('sisLoginView') && document.getElementById('sisLoginView').style.display !== 'none') {
+                renderSisHomeDashboard();
+              }
+            }
+          }
         }
       }
       // Refresh logged-in teacher's homeroom & teaching assignments as soon as fresh Cloud data arrives

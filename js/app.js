@@ -37027,6 +37027,46 @@ class ScoreManagementApp {
     }
   }
 
+  async appendDesktopScoreSubmissionAlert(info) {
+    const cfg = this.getSupabaseConfig();
+    if (!cfg || !cfg.url || !cfg.key) return;
+    try {
+      const nowIso = new Date().toISOString();
+      const entry = {
+        id: `al_desk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        at: nowIso,
+        by: info.by || 'Admin',
+        source: 'ផ្ទាំងកុំព្យូទ័រ : អក្សរសម្ងាត់',
+        mode: info.mode || 'secret_code',
+        className: info.className || '',
+        room: info.room || '',
+        secretCode: info.secretCode || '',
+        gradeKey: info.gradeKey || '',
+        periodKey: info.periodKey || '',
+        periodLabel: this.getExamPeriodTitle ? this.getExamPeriodTitle(String(info.periodKey || '').replace(/__(p20|exam)$/, '')) : (info.periodKey || ''),
+        subjectCode: info.subjectCode || '',
+        subjectName: info.subjectName || info.subjectCode || '',
+        count: Number(info.count) || 0,
+        studentIds: Array.isArray(info.studentIds) ? info.studentIds.slice(0, 120) : []
+      };
+      let list = [];
+      const getRes = await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.score_submission_alerts&select=value', { method: 'GET' }, cfg);
+      if (getRes && getRes.ok) {
+        const rows = await getRes.json();
+        if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].value)) {
+          list = rows[0].value;
+        }
+      }
+      list.unshift(entry);
+      if (list.length > 60) list = list.slice(0, 60);
+      await this.supabaseFetch('/rest/v1/sms_app_state?on_conflict=key', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ key: 'score_submission_alerts', value: list, updated_at: nowIso }])
+      }, cfg);
+    } catch (_) { }
+  }
+
   // Persist one secret-code-entered score into app state
   saveSecretInputValue(input, num) {
     if (!input) return;
@@ -37143,9 +37183,15 @@ class ScoreManagementApp {
         let numVal = parseFloat(val) || 0;
         const useScore20 = Boolean(window.Score20Manager && window.Score20Manager.isSubjectEligible(periodKey, subKey || subCode));
         const targetPeriodKey = useScore20 ? window.Score20Manager.getExamPeriodKey(periodKey) : periodKey;
+        const prevVal = (this.scores[sId] && this.scores[sId][targetPeriodKey])
+          ? this.getSubjectScore(this.scores[sId][targetPeriodKey], subKey || subCode)
+          : undefined;
 
         this.setSubjectScore(sId, targetPeriodKey, subKey, numVal);
         if (subCode) this.setSubjectScore(sId, targetPeriodKey, subCode, numVal);
+        if (window.SMSScoreHistory && typeof window.SMSScoreHistory.recordScoreHistory === 'function') {
+          window.SMSScoreHistory.recordScoreHistory(sId, targetPeriodKey, subKey || subCode, prevVal, numVal, 'ផ្ទាំងកុំព្យូទ័រ : អក្សរសម្ងាត់');
+        }
         if (subKey) {
           roomRowsToPush.push({
             student_id: String(sId),
@@ -37220,6 +37266,22 @@ class ScoreManagementApp {
     // Fast 1-POST push of ONLY this room's ~25 scores to Supabase Cloud (~150ms)
     if (roomRowsToPush.length > 0) {
       this.pushSecretRoomScoresToSupabase(roomRowsToPush);
+      // Also append a submission alert so Admin's Alert bell shows Desktop Secret Code entries too!
+      const firstInp = inputs[0];
+      const alertSubKey = firstInp ? (firstInp.getAttribute('data-subkey') || firstInp.getAttribute('data-subcode') || '') : '';
+      const alertSecretCode = this.inputSearchSecretCode ? this.inputSearchSecretCode.value.trim().toUpperCase() : '';
+      this.appendDesktopScoreSubmissionAlert({
+        mode: 'secret_code',
+        by: updatedBy,
+        secretCode: alertSecretCode,
+        gradeKey: _secretGradeForPeriod || '',
+        periodKey: (window.Score20Manager && window.Score20Manager.isSubjectEligible(periodKey, alertSubKey))
+          ? window.Score20Manager.getExamPeriodKey(periodKey)
+          : periodKey,
+        subjectCode: alertSubKey,
+        count: savedCount,
+        studentIds: Array.from(_stuIds)
+      });
     }
 
     // Update currentPeriod and header dropdown so navigating to «បញ្ចូលពិន្ទុតាមខែ» directly displays these scores!
@@ -46500,6 +46562,9 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             if (typeof this.mergeUserAccountLists === 'function') {
               this.userAccounts = this.mergeUserAccountLists(this.userAccounts, uaRows[0].value);
               this.cacheUserAccountsLocally();
+              if (typeof this.validateActiveSessionAfterSync === 'function') {
+                this.validateActiveSessionAfterSync();
+              }
             }
           }
         }

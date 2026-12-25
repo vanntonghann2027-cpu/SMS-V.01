@@ -296,10 +296,12 @@
       if (!existing) {
         map.set(u.username, u);
       } else {
-        // Keep whichever was updated more recently; prefer non-default admin over default placeholder
-        if (existing.isDefaultPassword && !u.isDefaultPassword) {
+        // Keep whichever was updated more recently; NEVER let a default-password account overwrite a custom-password account!
+        const localIsDef = this.isAccountUsingDefaultPassword(u);
+        const remoteIsDef = this.isAccountUsingDefaultPassword(existing);
+        if (remoteIsDef && !localIsDef) {
           map.set(u.username, u);
-        } else if (u.isDefaultPassword && !existing.isDefaultPassword) {
+        } else if (localIsDef && !remoteIsDef) {
           map.set(u.username, existing);
         } else {
           const tLocal = Date.parse(u.updatedAt || '') || 0;
@@ -404,12 +406,58 @@
       if (!sess || !sess.username) return null;
       const found = accounts.find(u => u.username === String(sess.username).toLowerCase() && u.isActive !== false);
       if (found) {
+        // Force-logout check: if password was changed on another device/admin, invalidate this session!
+        if (sess.passwordHash && found.passwordHash && sess.passwordHash !== found.passwordHash) {
+          try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) { }
+          this._currentUser = null;
+          return null;
+        }
+        if (!sess.passwordHash && found.passwordHash) {
+          const loginTs = Date.parse(sess.loginAt || '') || 0;
+          const accUpdTs = Date.parse(found.updatedAt || '') || 0;
+          if (loginTs > 0 && accUpdTs > loginTs + 5000 && !this.isAccountUsingDefaultPassword(found)) {
+            try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) { }
+            this._currentUser = null;
+            return null;
+          }
+          // Upgrade legacy session to include passwordHash for future validation
+          try {
+            sess.passwordHash = found.passwordHash;
+            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sess));
+          } catch (_) { }
+        }
         found.role = this.getEffectiveRoleForAccount(found);
         this._currentUser = found;
         return found;
       }
     } catch (_) { }
     return null;
+  };
+
+  AppProto.validateActiveSessionAfterSync = function () {
+    const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem(SESSION_STORAGE_KEY) : null;
+    if (!raw) return true;
+    let sess = null;
+    try { sess = JSON.parse(raw); } catch (_) { return true; }
+    if (!sess || !sess.username) return true;
+
+    const accounts = this.normalizeUserAccounts(this.userAccounts);
+    const found = accounts.find(u => u.username === String(sess.username).toLowerCase());
+    const revoked = !found
+      || found.isActive === false
+      || (sess.passwordHash && found.passwordHash && sess.passwordHash !== found.passwordHash)
+      || (!sess.passwordHash && found.passwordHash && (Date.parse(found.updatedAt || '') || 0) > ((Date.parse(sess.loginAt || '') || 0) + 5000) && !this.isAccountUsingDefaultPassword(found));
+
+    if (revoked) {
+      this._currentUser = null;
+      try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (_) { }
+      if (typeof this.showLoginOverlay === 'function') this.showLoginOverlay();
+      if (typeof this.showToast === 'function') {
+        this.showToast('🔒 ពាក្យសម្ងាត់ ឬសិទ្ធិគណនីនេះត្រូវបានប្ដូរថ្មី! សូមចូលប្រព័ន្ធម្ដងទៀត។', 'warning');
+      }
+      return false;
+    }
+    return true;
   };
 
   AppProto.getHomeroomOnlyClassesForAccount = function (acc) {
@@ -720,6 +768,7 @@
               userId: matched.id,
               username: matched.username,
               role: matched.role,
+              passwordHash: matched.passwordHash || '',
               loginAt: new Date().toISOString()
             }));
           } catch (_) { }
@@ -976,6 +1025,7 @@
         userId: acc.id,
         username: acc.username,
         role: acc.role,
+        passwordHash: acc.passwordHash || '',
         loginAt: new Date().toISOString()
       }));
     } catch (_) { }
@@ -1832,6 +1882,19 @@
 
     this.userAccounts = accounts;
     this._currentUser = target;
+    // Update current device's session passwordHash so THIS computer stays logged in while other devices get forced out
+    try {
+      const rawS = localStorage.getItem(SESSION_STORAGE_KEY);
+      const curS = rawS ? JSON.parse(rawS) : {};
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+        ...curS,
+        userId: target.id,
+        username: target.username,
+        role: target.role,
+        passwordHash: target.passwordHash,
+        loginAt: new Date().toISOString()
+      }));
+    } catch (_) { }
     this.cacheUserAccountsLocally();
     this.saveState(true);
     this.syncUserAccountsToCloud();
