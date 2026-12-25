@@ -46852,6 +46852,11 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
           window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
         });
       }
+      if (window.SMSScoreHistory && typeof window.SMSScoreHistory.syncLatestHistoryToGradeSheet === 'function') {
+        baseTargetPeriods.forEach(bp => {
+          try { window.SMSScoreHistory.syncLatestHistoryToGradeSheet(bp); } catch (_) { }
+        });
+      }
 
       // Save merged state locally without re-triggering push loop (flush immediately with skip flag!)
       this._skipSupabaseAutoSync = true;

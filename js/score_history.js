@@ -177,12 +177,26 @@
     const prevPulling = app._isPullingFromSupabase;
     app._isPullingFromSupabase = true;
     try {
-      Object.entries(historyMap).forEach(([k, arr]) => {
-        if (!Array.isArray(arr) || !arr.length) return;
+      const pickLatestEntry = (arr) => {
+        if (!Array.isArray(arr) || !arr.length) return null;
+        let best = arr[0];
+        let bestTs = Date.parse(best && best.at || 0) || 0;
+        for (let i = 1; i < arr.length; i++) {
+          const ts = Date.parse(arr[i] && arr[i].at || 0) || 0;
+          if (ts >= bestTs) { best = arr[i]; bestTs = ts; }
+        }
+        return best;
+      };
+
+      const seenPairs = new Set();
+      Object.keys(historyMap).forEach((k) => {
         const parts = k.split('|');
         if (parts.length !== 3) return;
         const [sId, pKey, sub] = parts;
-        if (pKey !== baseTarget) return;
+        if (pKey !== baseTarget && pKey !== `${baseTarget}__exam`) return;
+        const pairKey = `${sId}|${sub}`;
+        if (seenPairs.has(pairKey)) return;
+        seenPairs.add(pairKey);
 
         // If student already has a 20% score for this subject in this period, let Score20Manager own Total
         const p20Rec = app.scores[sId] && app.scores[sId][`${baseTarget}__p20`];
@@ -191,13 +205,11 @@
           if (p20Val !== undefined && p20Val !== null && p20Val !== '') return;
         }
 
-        // Check if __exam has an even newer history entry
-        const examHist = historyMap[`${sId}|${baseTarget}__exam|${sub}`];
-        const latestBase = arr[arr.length - 1];
-        const latestExam = (Array.isArray(examHist) && examHist.length) ? examHist[examHist.length - 1] : null;
+        const latestBase = pickLatestEntry(historyMap[`${sId}|${baseTarget}|${sub}`]);
+        const latestExam = pickLatestEntry(historyMap[`${sId}|${baseTarget}__exam|${sub}`]);
         const baseTs = Date.parse(latestBase && latestBase.at || 0) || 0;
         const examTs = Date.parse(latestExam && latestExam.at || 0) || 0;
-        const winner = (latestExam && examTs > baseTs) ? latestExam : latestBase;
+        const winner = (latestExam && (!latestBase || examTs >= baseTs)) ? latestExam : latestBase;
         if (!winner || winner.after === undefined || winner.after === null || winner.after === 'Empty' || winner.after === '') return;
 
         const targetNum = Number(winner.after);
@@ -608,6 +620,11 @@
 
     // Pull history once app finishes booting
     setTimeout(() => {
+      const app = window.app;
+      if (app) {
+        const initP = (app.activeScorePeriod === 'year_start_test') ? 'test_early' : (app.activeScorePeriod || app.currentPeriod || 'm12');
+        syncLatestHistoryToGradeSheet(initP);
+      }
       pullHistoryFromCloud();
       scheduleDecorateTable();
       initLiveScoreAlertSystem();
@@ -616,6 +633,7 @@
     // Expose globally so manual sync can also refresh history
     window.SMSScoreHistory = {
       pullHistoryFromCloud,
+      syncLatestHistoryToGradeSheet,
       recordScoreHistory,
       scheduleDecorateTable,
       openScoreAlertsModal,
@@ -1070,10 +1088,10 @@
 
         const subCandidates = aliasReverse[subKey] || [al.subjectCode];
         const sIds = Array.isArray(al.studentIds) ? al.studentIds.filter(Boolean) : [];
-        let query = `/rest/v1/sms_scores?period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score&limit=1000`;
+        let query = `/rest/v1/sms_scores?period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score,updated_at&order=updated_at.asc&limit=1000`;
         if (sIds.length > 0 && sIds.length <= 120) {
           const idClause = sIds.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
-          query = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idClause)})&period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score&limit=1000`;
+          query = `/rest/v1/sms_scores?student_id=in.(${encodeURIComponent(idClause)})&period_key=eq.${encodeURIComponent(pKey)}&subject_code=in.(${subCandidates.join(',')})&select=student_id,period_key,subject_code,score,updated_at&order=updated_at.asc&limit=1000`;
         }
         try {
           const res = await app.supabaseFetch(query, { method: 'GET' }, cfg);
@@ -1087,11 +1105,17 @@
 
       if (!app.scores || typeof app.scores !== 'object') app.scores = {};
       const touchedStudentPeriods = new Set();
+      const latestAlertCellTs = new Map();
       app._isPullingFromSupabase = true;
       try {
         fetchResults.forEach(({ al, rows }) => {
           const pKey = String(al.periodKey || '').trim();
-          rows.forEach(r => {
+          const sortedRows = (rows || []).slice().sort((a, b) => {
+            const ta = a && a.updated_at ? Date.parse(a.updated_at) : 0;
+            const tb = b && b.updated_at ? Date.parse(b.updated_at) : 0;
+            return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+          });
+          sortedRows.forEach(r => {
             if (!r || !r.student_id || r.score === null || r.score === undefined) return;
             const sid = String(r.student_id);
             const pKeyRow = String(r.period_key || pKey);
@@ -1099,6 +1123,13 @@
             const normSub = canonicalSub(rawSub);
             // Protect Admin's currently focused cell!
             if (activeStu && sid === activeStu && normSub === activeSub) return;
+
+            const rowTsRaw = r.updated_at ? Date.parse(r.updated_at) : 0;
+            const rowTs = Number.isFinite(rowTsRaw) ? rowTsRaw : 0;
+            const cellKey = `${sid}|${pKeyRow}|${normSub}`;
+            const prevTs = latestAlertCellTs.get(cellKey);
+            if (prevTs !== undefined && rowTs < prevTs) return;
+            latestAlertCellTs.set(cellKey, rowTs);
 
             const numVal = Number(r.score);
             if (!app.scores[sid]) app.scores[sid] = {};
@@ -1138,6 +1169,7 @@
       }
 
       // Sync Khmer sub-scores & Exam Scores -> Grade Sheet (exact same post-processing as pullFromSupabase!)
+      const touched20BasePeriods = new Set();
       touchedStudentPeriods.forEach(pair => {
         const [sId, pk] = pair.split('|||');
         const stu = Array.isArray(app.students) ? app.students.find(s => String(s.id) === String(sId)) : null;
@@ -1148,7 +1180,15 @@
         if (typeof app.syncExamScoresToGradeSheet === 'function') {
           try { app.syncExamScoresToGradeSheet(sId, pk); } catch (_) { }
         }
+        if (pk.endsWith('__p20') || pk.endsWith('__exam')) {
+          touched20BasePeriods.add(pk.replace(/__(p20|exam)$/, ''));
+        }
       });
+      if (touched20BasePeriods.size > 0 && window.Score20Manager && typeof window.Score20Manager.recalculatePeriod === 'function') {
+        touched20BasePeriods.forEach(baseP => {
+          try { window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true }); } catch (_) { }
+        });
+      }
 
       saveAlertSets();
       updateBellBadgeUi();
