@@ -9535,7 +9535,9 @@ class ScoreManagementApp {
     if (!curList || curList.length === 0) {
       return (this.subjects || []).filter(s => s.enabled !== false);
     }
-    return curList.map(s => {
+    return curList
+      .filter(s => s && s.enabled !== false)
+      .map(s => {
       const isNoScore = (s.scoreType === 'none');
       const isBonus = isSemester ? Boolean(s.isBonusSemester) : Boolean(s.isBonusMonthly);
       const maxScore = isSemester ? (parseFloat(s.maxScoreSemester) || 50) : (parseFloat(s.maxScoreMonthly) || 50);
