@@ -1461,6 +1461,26 @@ class ProxyHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(b'{"status": "ok"}')
             return True
 
+        if parsed.path == '/api/device-info':
+            import socket, platform, subprocess
+            host_name = socket.gethostname()
+            if platform.system() == 'Darwin':
+                try:
+                    cn = subprocess.check_output(['scutil', '--get', 'ComputerName'], text=True, timeout=1).strip()
+                    if cn:
+                        host_name = cn
+                except Exception:
+                    pass
+            payload = json.dumps({
+                'ok': True,
+                'hostname': host_name,
+                'os': platform.system(),
+                'osRelease': platform.release()
+            }).encode('utf-8')
+            self.end_cors_headers(200, 'application/json; charset=utf-8')
+            self.wfile.write(payload)
+            return True
+
         if parsed.path == '/api/supabase-config':
             cfg_file = os.path.join(DATA_DIR, 'supabase_config.json')
             env_url = os.environ.get('SUPABASE_URL', '').strip()

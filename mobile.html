@@ -6955,7 +6955,131 @@
       if (homeDot && document.getElementById('cloudStatusDot').classList.contains('online')) {
         homeDot.classList.add('online');
       }
+      if (typeof sendMobilePresenceHeartbeat === 'function') {
+        sendMobilePresenceHeartbeat();
+      }
     })();
+
+    // =========================================================================
+    // Live Mobile Presence Heartbeat (Reports Active User + Phone Model to Admin)
+    // =========================================================================
+    let _mobileCachedDevice = null;
+    async function detectMobileDeviceInfo() {
+      if (_mobileCachedDevice) return _mobileCachedDevice;
+      const ua = navigator.userAgent || '';
+      const browserName = /Edg\//i.test(ua) ? 'Edge'
+        : (/Chrome\//i.test(ua) ? 'Chrome' : (/Safari\//i.test(ua) ? 'Safari' : (/Firefox\//i.test(ua) ? 'Firefox' : 'Browser')));
+      let deviceType = 'mobile';
+      let osName = 'Mobile';
+      let deviceName = 'Smartphone';
+
+      let chModel = '';
+      try {
+        if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+          const vals = await navigator.userAgentData.getHighEntropyValues(['model', 'platform']);
+          chModel = String(vals.model || '').trim();
+        }
+      } catch (_) { }
+
+      if (/iPhone/i.test(ua)) {
+        deviceType = 'mobile';
+        const m = ua.match(/iPhone OS (\d+[_\.]\d+)/i);
+        osName = m ? `iOS ${m[1].replace('_', '.')}` : 'iOS';
+        deviceName = `iPhone (${osName})`;
+      } else if (/iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        deviceType = 'tablet';
+        osName = 'iPadOS';
+        deviceName = 'iPad';
+      } else if (/Android/i.test(ua)) {
+        deviceType = /Mobile/i.test(ua) ? 'mobile' : 'tablet';
+        const vMatch = ua.match(/Android\s+([\d.]+)/i);
+        osName = vMatch ? `Android ${vMatch[1]}` : 'Android';
+        let model = chModel;
+        if (!model) {
+          const mMatch = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+          if (mMatch && mMatch[1]) {
+            const raw = mMatch[1].trim();
+            if (raw && raw !== 'K' && raw.toLowerCase() !== 'wv') model = raw;
+          }
+        }
+        deviceName = model ? `${model} (${osName})` : `Android Phone (${osName})`;
+      } else {
+        deviceType = 'desktop';
+        osName = /Mac/i.test(ua) ? 'macOS' : (/Windows/i.test(ua) ? 'Windows' : 'Computer');
+        deviceName = `${osName} PC`;
+      }
+
+      let devId = '';
+      try {
+        devId = localStorage.getItem('sms_presence_device_id_v1') || '';
+        if (!devId) {
+          devId = 'mdev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+          localStorage.setItem('sms_presence_device_id_v1', devId);
+        }
+      } catch (_) {
+        devId = 'mdev_' + Math.random().toString(36).slice(2, 10);
+      }
+      _mobileCachedDevice = { deviceId: devId, deviceType, deviceName, osName, browserName };
+      return _mobileCachedDevice;
+    }
+
+    async function sendMobilePresenceHeartbeat({ offline = false } = {}) {
+      const u = sisState.user;
+      if (!u || !u.username) return;
+      const cfg = getConfig();
+      if (!cfg || !cfg.url || !cfg.key) return;
+      try {
+        const dev = await detectMobileDeviceInfo();
+        const nowIso = new Date().toISOString();
+        let merged = {};
+        const getRes = await supabaseFetch(cfg, '/rest/v1/sms_app_state?key=eq.active_user_presence_v1&select=value', {}, 7000);
+        if (getRes && getRes.ok) {
+          const rows = await getRes.json();
+          if (Array.isArray(rows) && rows[0] && rows[0].value && typeof rows[0].value === 'object') {
+            merged = { ...rows[0].value };
+          }
+        }
+        const nowMs = Date.now();
+        Object.keys(merged).forEach(k => {
+          const ts = Date.parse((merged[k] && merged[k].lastSeenAt) || '');
+          if (!Number.isFinite(ts) || (nowMs - ts) > 7 * 24 * 60 * 60 * 1000) delete merged[k];
+        });
+        const entryKey = `${dev.deviceId}__${String(u.username).toLowerCase()}`;
+        if (offline) {
+          if (merged[entryKey]) merged[entryKey] = { ...merged[entryKey], offline: true, lastSeenAt: nowIso };
+        } else {
+          merged[entryKey] = {
+            deviceId: dev.deviceId,
+            username: String(u.username).toLowerCase(),
+            displayName: u.name || u.username,
+            role: u.role || 'subject_teacher',
+            deviceType: dev.deviceType,
+            deviceName: dev.deviceName,
+            osName: dev.osName,
+            browserName: dev.browserName,
+            appMode: 'Mobile',
+            offline: false,
+            lastSeenAt: nowIso
+          };
+        }
+        await supabaseFetch(cfg, '/rest/v1/sms_app_state?on_conflict=key', {
+          method: 'POST',
+          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify([{ key: 'active_user_presence_v1', value: merged, updated_at: nowIso }])
+        }, 7000);
+      } catch (_) { }
+    }
+
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && sisState.user && sisState.user.username) {
+        sendMobilePresenceHeartbeat();
+      }
+    }, 25000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && sisState.user && sisState.user.username) {
+        sendMobilePresenceHeartbeat();
+      }
+    });
 
     // =========================================================================
     // PWA 1-Tap Install Controller (Android Native Prompt + iOS Visual Guide)

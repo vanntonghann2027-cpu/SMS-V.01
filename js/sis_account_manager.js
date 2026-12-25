@@ -291,6 +291,13 @@
             <button type="button" id="sisAccTabRoles" class="btn btn-outline btn-sm" style="border-radius:8px; font-weight:700;">
               <i class="ri-shield-keyhole-line"></i> ការកំណត់តួនាទីលើក្រុមគណនីគ្រូ
             </button>
+            <button type="button" id="sisAccTabActive" class="btn btn-outline btn-sm" style="border-radius:8px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+              <span style="width:8px; height:8px; border-radius:50%; background:#16a34a; display:inline-block;"></span>
+              អ្នកប្រើកំពុង Active (<span id="activeUsersOnlineCount">0</span>)
+            </button>
+            <button type="button" id="sisAccTabUsage" class="btn btn-outline btn-sm" style="border-radius:8px; font-weight:700; display:inline-flex; align-items:center; gap:6px;">
+              <i class="ri-user-follow-line"></i> ស្ថានភាពចូលប្រើ (គ្រប់ User)
+            </button>
           </div>
           <span id="sisAccTotalBadge" style="font-size:0.82rem; font-weight:700; color:#1d6fb8; background:#eff6ff; border:1px solid #bfdbfe; padding:0.25rem 0.7rem; border-radius:999px;">0 គណនី</span>
         </div>
@@ -399,6 +406,16 @@
               <tbody id="sisRoleGroupsBody"></tbody>
             </table>
           </div>
+        </div>
+
+        <!-- TAB 3: អ្នកប្រើកំពុង Active & ឈ្មោះឧបករណ៍ (Live Presence) -->
+        <div id="sisAccViewActive" style="display:none; padding:1.1rem;">
+          <div style="text-align:center; padding:2rem; color:#64748b;">កំពុងផ្ទុកបញ្ជីអ្នកប្រើប្រាស់កំពុង Active...</div>
+        </div>
+
+        <!-- TAB 4: ស្ថានភាពចូលប្រើប្រាស់គ្រប់ User (All Users Login / Usage Status) -->
+        <div id="sisAccViewUsage" style="display:none; padding:1.1rem;">
+          <div style="text-align:center; padding:2rem; color:#64748b;">កំពុងផ្ទុកស្ថានភាពចូលប្រើប្រាស់...</div>
         </div>
       </div>
 
@@ -1145,21 +1162,38 @@
   function wirePanelEvents() {
     const tabTeachers = document.getElementById('sisAccTabTeachers');
     const tabRoles = document.getElementById('sisAccTabRoles');
+    const tabActive = document.getElementById('sisAccTabActive');
+    const tabUsage = document.getElementById('sisAccTabUsage');
     const viewTeachers = document.getElementById('sisAccViewTeachers');
     const viewRoles = document.getElementById('sisAccViewRoles');
+    const viewActive = document.getElementById('sisAccViewActive');
+    const viewUsage = document.getElementById('sisAccViewUsage');
 
     const switchTab = (t) => {
       activeTab = t;
       viewTeachers.style.display = (t === 'accounts') ? 'block' : 'none';
       viewRoles.style.display = (t === 'roles') ? 'block' : 'none';
+      if (viewActive) viewActive.style.display = (t === 'active') ? 'block' : 'none';
+      if (viewUsage) viewUsage.style.display = (t === 'usage') ? 'block' : 'none';
       tabTeachers.className = t === 'accounts' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
       tabRoles.className = t === 'roles' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      if (tabActive) tabActive.className = t === 'active' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      if (tabUsage) tabUsage.className = t === 'usage' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
       if (t === 'accounts') renderTeacherAccountsTable();
-      else renderRoleGroupsTable();
+      else if (t === 'roles') renderRoleGroupsTable();
+      else if (t === 'active' && window.SMSActivePresence) {
+        window.SMSActivePresence.renderIntoContainer('sisAccViewActive');
+        window.SMSActivePresence.fetchPresenceFromCloud();
+      } else if (t === 'usage' && window.SMSActivePresence) {
+        window.SMSActivePresence.renderUsageTab('sisAccViewUsage');
+        window.SMSActivePresence.refreshUsageData('sisAccViewUsage');
+      }
     };
 
     tabTeachers.addEventListener('click', () => switchTab('accounts'));
     tabRoles.addEventListener('click', () => switchTab('roles'));
+    if (tabActive) tabActive.addEventListener('click', () => switchTab('active'));
+    if (tabUsage) tabUsage.addEventListener('click', () => switchTab('usage'));
 
     document.getElementById('btnSisAccSearch').addEventListener('click', renderTeacherAccountsTable);
     document.getElementById('sisAccFilterSearch').addEventListener('keydown', e => { if (e.key === 'Enter') renderTeacherAccountsTable(); });
