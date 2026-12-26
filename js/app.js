@@ -30133,9 +30133,37 @@ class ScoreManagementApp {
         }
 
         const isEditedGuest = String(geipFields.condition || '').trim() === 'សិស្សផ្ញើ';
+        // Support updating student ID (e.g., syncing STU-xxx -> GEIP-ID) and migrating scores/records cleanly!
+        let finalId = editId;
+        const requestedId = (id && id !== editId)
+          ? id
+          : ((geipFields.geipId && /^STU-/i.test(editId)) ? geipFields.geipId : editId);
+        if (requestedId && requestedId !== editId) {
+          const idTaken = this.students.some((s, i) => i !== index && s && !s.isDeleted && String(s.id) === requestedId);
+          if (!idTaken) {
+            finalId = requestedId;
+            if (this.scores && this.scores[editId]) {
+              if (!this.scores[finalId]) this.scores[finalId] = this.scores[editId];
+              else Object.assign(this.scores[finalId], this.scores[editId]);
+              delete this.scores[editId];
+            }
+            const migrateArrIds = (arr) => {
+              if (!Array.isArray(arr)) return;
+              arr.forEach(item => {
+                if (item && String(item.studentId) === editId) item.studentId = finalId;
+                if (item && String(item.id) === editId) item.id = finalId;
+              });
+            };
+            migrateArrIds(this.examArrangements);
+            Object.values(this.examArrangementsByPeriod || {}).forEach(migrateArrIds);
+          }
+        }
+
         this.students[index] = {
           ...prevStu,
           ...geipFields,
+          id: finalId,
+          geipId: geipFields.geipId || prevStu.geipId || '',
           isGuestStudent: isEditedGuest,
           class: className,
           newClass: className,
