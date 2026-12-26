@@ -35,7 +35,6 @@
   <!-- sql.js (WebAssembly SQLite) for in-browser SQLite database and exports -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js" defer></script>
   <!-- Khmer Lunar Calendar (Chankitek) CDN API -->
-  <script>window.exports = window.exports || {};</script>
   <script src="https://cdn.jsdelivr.net/npm/@thyrith/momentkh@3.0.3/dist/momentkh.min.js" defer></script>
   <!-- Client-side QR Code Generator for System & Auto-Login QR Cards -->
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
@@ -43,8 +42,6 @@
   <link rel="stylesheet" href="css/style.css?v=20261223_01">
   <!-- Cloud & SQLite Live Sync Status UI -->
   <link rel="stylesheet" href="css/cloud_sync.css?v=20261222_5">
-  <!-- Performance layer (must stay LAST) -->
-  <link rel="stylesheet" href="css/perf.css?v=20261222_1">
 </head>
 
 <body class="sms-auth-locked">
@@ -190,6 +187,12 @@
                 <button class="nav-item" data-period="student_id_verify" id="navStudentIdVerifyBtn">
                   <i class="ri-shield-check-line" style="color: #2563eb;"></i>
                   <span>ផ្ទៀងផ្ទាត់អត្តលេខ (វិ.២៨ មករា)</span>
+                </button>
+              </li>
+              <li>
+                <button class="nav-item" data-period="dept_excel_verify" id="navDeptExcelVerifyBtn">
+                  <i class="ri-file-search-line" style="color: #059669;"></i>
+                  <span>ផ្ទៀងផ្ទាត់តាម Excel មន្ទីរ</span>
                 </button>
               </li>
             </ul>
@@ -831,6 +834,9 @@
 
         <!-- VIEW IDV: School Student ID Verification Panel (វិ.២៨ មករា) -->
         <section class="view-panel" id="studentIdVerifyPanel" style="display: none;"></section>
+
+        <!-- VIEW DEV: Department Excel Student List Verification Panel -->
+        <section class="view-panel" id="deptExcelVerifyPanel" style="display: none;"></section>
 
         <!-- VIEW U: Admin User Accounts & Permissions Panel (ការគ្រប់គ្រងគណនី និងកំណត់សិទ្ធិ SIS) -->
         <section class="view-panel" id="userAccountsPanel" style="display: none;">
@@ -5745,6 +5751,14 @@
           </div>
 
           <div class="form-group full-span" style="grid-column: span 2;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; padding: 0.6rem 0.85rem; background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; font-weight: 700; color: #166534;">
+              <input type="checkbox" id="chkExportActiveStudyingOnly" checked style="width: 17px; height: 17px; accent-color: #16a34a; cursor: pointer;">
+              <span>ទាញយកតែសិស្ស «រៀនជាក់ស្ដែង» ប៉ុណ្ណោះ (ដកសិស្សមិនទាន់បញ្ជាក់ / បោះបង់ / ផ្លាស់ចេញ)</span>
+              <span id="exportStudentCountBadge" style="margin-left: auto; padding: 2px 9px; border-radius: 999px; background: #16a34a; color: #fff; font-size: 0.78rem; font-weight: 700;">0 នាក់</span>
+            </label>
+          </div>
+
+          <div class="form-group full-span" style="grid-column: span 2;">
             <label style="font-weight: 600; margin-bottom: 0.4rem; display: block;">
               <i class="ri-database-2-line"></i> ប្រភេទទិន្នន័យនាំចេញ:
             </label>
@@ -7289,8 +7303,7 @@
   </script>
 
   <!-- Main Application Script -->
-  <script src="js/perf_governor.js?v=20261222_1"></script>
-  <script src="js/app.js?v=20261226_2"></script>
+  <script src="js/app.js?v=20261227_1"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
@@ -7311,6 +7324,9 @@
 
   <!-- School Student ID Verification Module (វិ.២៨ មករា) -->
   <script src="js/student_id_verify.js?v=20261221_5"></script>
+
+  <!-- Department Excel Student List Verification Module (ទម្រង់មន្ទីរ) -->
+  <script src="js/dept_excel_verify.js?v=20261227_2"></script>
 
   <!-- SIS Authentication & Role-Based Access Control Module -->
   <script src="js/auth_rbac.js?v=20261225_3"></script>

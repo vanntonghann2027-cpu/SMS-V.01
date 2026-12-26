@@ -408,6 +408,13 @@ const PERIOD_DEFINITIONS = {
     icon: 'ri-shield-check-line',
     type: 'student_id_verify'
   },
+  dept_excel_verify: {
+    id: 'dept_excel_verify',
+    title: 'ផ្ទៀងផ្ទាត់បញ្ជីឈ្មោះសិស្សតាម Excel មន្ទីរ',
+    desc: 'បញ្ចូលឯកសារ Excel ទម្រង់ផ្ញើទៅមន្ទីរ ដើម្បីផ្ទៀងផ្ទាត់ឈ្មោះ ថ្ងៃខែឆ្នាំកំណើត ភេទ និងព័ត៌មានសញ្ញាបត្រ ជាមួយប្រព័ន្ធ SMS',
+    icon: 'ri-file-search-line',
+    type: 'dept_excel_verify'
+  },
   test_early: {
     id: 'test_early',
     title: 'ពិន្ទុតេស្តដើមឆ្នាំ',
@@ -3295,8 +3302,12 @@ class ScoreManagementApp {
       this.sqliteDb.run('BEGIN TRANSACTION;');
       this.sqliteDb.run('DELETE FROM students; DELETE FROM subjects; DELETE FROM scores; DELETE FROM exam_arrangements; DELETE FROM room_subject_secrets; DELETE FROM student_attendance_meta; DELETE FROM student_attendance; DELETE FROM class_mgmt_committees; DELETE FROM class_mgmt_members; DELETE FROM class_mgmt_plans; DELETE FROM student_study_plan_meta; DELETE FROM student_study_plans; DELETE FROM teachers; DELETE FROM teacher_verifications; DELETE FROM teacher_subject_assignments; DELETE FROM homeroom_teacher_assignments; DELETE FROM teacher_attendance_meta; DELETE FROM teacher_attendance; DELETE FROM app_state;');
 
-      // Insert students safely (ensure no undefined bindings)
-      const insertStu = this.sqliteDb.prepare(`INSERT OR REPLACE INTO students VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
+      // Insert students safely (explicit column list to match all 18 columns including pob_*)
+      const insertStu = this.sqliteDb.prepare(`INSERT OR REPLACE INTO students (
+        id, khmer_name, latin_name, gender, dob, class, class_type, phone, guardian, address,
+        province_code, district_code, commune_code, village_code,
+        pob_province_code, pob_district_code, pob_commune_code, pob_village_code
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`);
       (this.students || []).forEach(s => {
         if (!s || !s.id) return;
         insertStu.run([
@@ -3313,7 +3324,11 @@ class ScoreManagementApp {
           String(s.provinceCode || ''),
           String(s.districtCode || ''),
           String(s.communeCode || ''),
-          String(s.villageCode || '')
+          String(s.villageCode || ''),
+          String(s.pobProvinceCode || ''),
+          String(s.pobDistrictCode || ''),
+          String(s.pobCommuneCode || ''),
+          String(s.pobVillageCode || '')
         ]);
       });
       insertStu.free();
@@ -6691,6 +6706,7 @@ class ScoreManagementApp {
     this.teacherManagementPanel = document.getElementById('teacherManagementPanel');
     this.sisSyncPanel = document.getElementById('sisSyncPanel');
     this.studentIdVerifyPanel = document.getElementById('studentIdVerifyPanel');
+    this.deptExcelVerifyPanel = document.getElementById('deptExcelVerifyPanel');
     this.userAccountsPanel = document.getElementById('userAccountsPanel');
     this.navTeacherGroup = document.getElementById('navTeacherGroup');
     this.navTeacherGroupToggle = document.getElementById('navTeacherGroupToggle');
@@ -26896,6 +26912,9 @@ class ScoreManagementApp {
     } else if (periodKey === 'student_id_verify') {
       const btn = document.querySelector('.nav-item[data-period="student_id_verify"]');
       if (btn) btn.classList.add('active');
+    } else if (periodKey === 'dept_excel_verify') {
+      const btn = document.querySelector('.nav-item[data-period="dept_excel_verify"]');
+      if (btn) btn.classList.add('active');
     } else if (periodKey === 'exam_date_config') {
       const btn = document.querySelector('.nav-item[data-period="exam_date_config"]');
       if (btn) btn.classList.add('active');
@@ -26951,6 +26970,7 @@ class ScoreManagementApp {
     if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
     if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
     if (this.studentIdVerifyPanel) this.studentIdVerifyPanel.style.display = 'none';
+    if (this.deptExcelVerifyPanel) this.deptExcelVerifyPanel.style.display = 'none';
     if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
 
     const isExamScore = (meta.type === 'exam_score');
@@ -27057,6 +27077,28 @@ class ScoreManagementApp {
       if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
       if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
       if (this.studentIdVerifyPanel) this.studentIdVerifyPanel.style.display = 'block';
+      if (this.deptExcelVerifyPanel) this.deptExcelVerifyPanel.style.display = 'none';
+      if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
+      if (this.tableToolbar) this.tableToolbar.style.display = 'none';
+    } else if (meta.type === 'dept_excel_verify') {
+      this.currentViewTitle.style.display = 'block';
+      if (this.periodHeaderSelectWrapper) this.periodHeaderSelectWrapper.style.display = 'none';
+      this.studentViewActions.style.display = 'none';
+      this.gradeViewActions.style.display = 'none';
+      this.mentionFilterWrapper.style.display = 'none';
+      this.studentInfoPanel.style.display = 'none';
+      this.gradeSheetPanel.style.display = 'none';
+      this.overviewStatsPanel.style.display = 'none';
+      if (this.examPrepPanel) this.examPrepPanel.style.display = 'none';
+      if (this.examScorePanel) this.examScorePanel.style.display = 'none';
+      if (this.examDateConfigPanel) this.examDateConfigPanel.style.display = 'none';
+      if (this.curriculumConfigPanel) this.curriculumConfigPanel.style.display = 'none';
+      if (this.reportsPanel) this.reportsPanel.style.display = 'none';
+      if (this.teacherManagementPanel) this.teacherManagementPanel.style.display = 'none';
+      if (this.userAccountsPanel) this.userAccountsPanel.style.display = 'none';
+      if (this.sisSyncPanel) this.sisSyncPanel.style.display = 'none';
+      if (this.studentIdVerifyPanel) this.studentIdVerifyPanel.style.display = 'none';
+      if (this.deptExcelVerifyPanel) this.deptExcelVerifyPanel.style.display = 'block';
       if (this.statsCardsSection) this.statsCardsSection.style.display = 'none';
       if (this.tableToolbar) this.tableToolbar.style.display = 'none';
     } else if (meta.type === 'report') {
@@ -27540,6 +27582,10 @@ class ScoreManagementApp {
     } else if (meta.type === 'student_id_verify') {
       if (window.SMSStudentIdVerify && typeof window.SMSStudentIdVerify.render === 'function') {
         window.SMSStudentIdVerify.render(this);
+      }
+    } else if (meta.type === 'dept_excel_verify') {
+      if (window.SMSDeptExcelVerify && typeof window.SMSDeptExcelVerify.render === 'function') {
+        window.SMSDeptExcelVerify.render(this);
       }
     } else if (meta.type === 'profile') {
       this.renderStudentTable();
@@ -28686,7 +28732,7 @@ class ScoreManagementApp {
     if (!periodMeta) return;
 
     // Do not alter or update if currently in exam prep, overview stats, reports, user accounts, sis sync, or id verify
-    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts' || periodMeta.type === 'sis_sync' || periodMeta.type === 'student_id_verify') {
+    if (periodMeta.type === 'exam' || periodMeta.type === 'overview' || periodMeta.type === 'report' || periodMeta.type === 'user_accounts' || periodMeta.type === 'sis_sync' || periodMeta.type === 'student_id_verify' || periodMeta.type === 'dept_excel_verify') {
       return;
     }
 
@@ -32546,8 +32592,50 @@ class ScoreManagementApp {
     if (this.exportGradeTemplateSelect) {
       this.exportGradeTemplateSelect.value = tplKey;
     }
+    const chkActive = document.getElementById('chkExportActiveStudyingOnly');
+    if (chkActive && !chkActive._wiredExportCount) {
+      chkActive._wiredExportCount = true;
+      chkActive.addEventListener('change', () => this.updateExportStudentCountBadge());
+    }
+    if (this.exportClassScopeSelect && !this.exportClassScopeSelect._wiredExportCount) {
+      this.exportClassScopeSelect._wiredExportCount = true;
+      this.exportClassScopeSelect.addEventListener('change', () => this.updateExportStudentCountBadge());
+    }
     this.updateExportColumnsPreview();
+    this.updateExportStudentCountBadge();
     this.exportStudentModal.classList.add('open');
+  }
+
+  getStudentsForExportSelection() {
+    const scopeSelect = this.exportClassScopeSelect ? this.exportClassScopeSelect.value : 'current';
+    const chkActive = document.getElementById('chkExportActiveStudyingOnly');
+    const activeOnly = chkActive ? chkActive.checked : true;
+
+    let list = [];
+    if (scopeSelect === 'all') {
+      list = (this.students || []).filter(s => s && !s.isDeleted);
+    } else {
+      const curFiltered = this.getFilteredStudents();
+      list = curFiltered.length > 0
+        ? curFiltered
+        : (this.students || []).filter(s => s && !s.isDeleted && this.studentMatchesGrade(s, this.activeClass));
+    }
+
+    if (activeOnly) {
+      list = list.filter(s => {
+        if (!s || s.isDeleted) return false;
+        const st = String(s.studentStatus || '').trim();
+        return st === 'រៀនជាក់ស្តែង' || st === 'រៀនជាក់ស្ដែង';
+      });
+    }
+    return list;
+  }
+
+  updateExportStudentCountBadge() {
+    const badge = document.getElementById('exportStudentCountBadge');
+    if (!badge) return;
+    const count = this.getStudentsForExportSelection().length;
+    badge.textContent = `${count} នាក់`;
   }
 
   closeExportStudentModal() {
@@ -32576,18 +32664,12 @@ class ScoreManagementApp {
     const tplKey = explicitGradeKey || (this.exportGradeTemplateSelect ? this.exportGradeTemplateSelect.value : 'grade_7');
     const tpl = tplDefs[tplKey] || tplDefs.grade_7;
 
-    const scopeSelect = this.exportClassScopeSelect ? this.exportClassScopeSelect.value : 'current';
     const dataModeRadio = document.querySelector('input[name="exportDataModeRadio"]:checked');
     const isBlank = forceBlank || (dataModeRadio ? dataModeRadio.value === 'blank_template' : false);
 
     let targetStudents = [];
     if (!isBlank) {
-      if (scopeSelect === 'all') {
-        targetStudents = [...this.students];
-      } else {
-        const curFiltered = this.getFilteredStudents();
-        targetStudents = curFiltered.length > 0 ? curFiltered : this.students.filter(s => this.studentMatchesGrade(s, this.activeClass));
-      }
+      targetStudents = this.getStudentsForExportSelection();
     }
 
     const colDefs = tpl.columns;
