@@ -143,7 +143,7 @@
               historyMap[k] = [{
                 at: r.updated_at || new Date().toISOString(),
                 by: r.updated_by || 'គ្រូបង្រៀន',
-                source: 'កម្មវិធីទូរស័ព្ទ : Gradebook',
+                source: 'ប្រព័ន្ធ SMS (Cloud Sync)',
                 before: 'Empty',
                 after: Number(r.score)
               }];

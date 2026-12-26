@@ -46111,15 +46111,38 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     try {
       // 1. FAST DELTA PUSH: Only push scores edited locally since last sync (this._dirtyScoreKeys),
       //    instead of re-uploading all 250,000+ historical score alias rows!
+      //    RBAC protection: Non-Admin teachers can NEVER push or re-tag scores outside their own allowed classes!
+      const isAdminPush = (typeof this.isAdminUser === 'function') ? this.isAdminUser() : true;
+      const effectiveForceFull = Boolean(forceFullScores && isAdminPush);
+      let allowedClassSet = null;
+      let stuClassById = null;
+      if (!isAdminPush) {
+        const allowedList = (typeof this.getAllowedClassesForCurrentUser === 'function')
+          ? this.getAllowedClassesForCurrentUser()
+          : [];
+        allowedClassSet = new Set((allowedList || []).map(c => String(c || '').trim().toUpperCase()));
+        stuClassById = new Map();
+        (this.students || []).forEach(s => {
+          if (s && s.id) stuClassById.set(String(s.id), String(s.class || '').trim().toUpperCase());
+        });
+      }
+
       if (!this._dirtyScoreKeys) this._dirtyScoreKeys = this.loadDirtyScoreKeys();
       const scoreRows = [];
       const scoresObj = this.scores || {};
 
-      if (!forceFullScores) {
+      if (!effectiveForceFull) {
         for (const dKey of this._dirtyScoreKeys) {
           const parts = String(dKey).split('\u0001');
           if (parts.length !== 3) continue;
           const [studentId, periodKey, subCode] = parts;
+          if (!isAdminPush && allowedClassSet && stuClassById) {
+            const stuCls = stuClassById.get(String(studentId)) || '';
+            if (!stuCls || !allowedClassSet.has(stuCls)) {
+              // Skip scores belonging to classes this teacher does not teach/hold
+              continue;
+            }
+          }
           const rawVal = scoresObj[studentId]?.[periodKey]?.[subCode];
           if (rawVal === '' || rawVal === null || rawVal === undefined) continue;
           const num = Number(rawVal);
@@ -46972,6 +46995,25 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
             }
           }
         });
+
+        // Keep _isPullingFromSupabase = true during post-pull recalculation so pulled/recalculated
+        // scores across all grades are NEVER marked dirty and re-pushed under another user's name!
+        const touched20BasePeriods = new Set();
+        touchedStudentPeriods.forEach(pair => {
+          const [sId, pKey] = pair.split('|||');
+          const stu = (this.students || []).find(s => String(s.id) === String(sId));
+          const stuGrade = stu ? this.getStandardGradeKey(stu.class) : 'grade_7';
+          this.autoCalcKhmerScore(sId, pKey, stuGrade);
+          this.syncExamScoresToGradeSheet(sId, pKey);
+          if (pKey.endsWith('__p20') || pKey.endsWith('__exam')) {
+            touched20BasePeriods.add(pKey.replace(/__(p20|exam)$/, ''));
+          }
+        });
+        if (touched20BasePeriods.size > 0 && window.Score20Manager) {
+          touched20BasePeriods.forEach(baseP => {
+            window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
+          });
+        }
       } finally {
         this._isPullingFromSupabase = false;
       }
@@ -46980,23 +47022,6 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
         try { localStorage.setItem(pullCursorKey, maxUpdatedAt); } catch (_) { }
       }
 
-      // Auto-calculate Khmer score (essay + dictation for G7-9) and sync to grade sheet
-      const touched20BasePeriods = new Set();
-      touchedStudentPeriods.forEach(pair => {
-        const [sId, pKey] = pair.split('|||');
-        const stu = (this.students || []).find(s => String(s.id) === String(sId));
-        const stuGrade = stu ? this.getStandardGradeKey(stu.class) : 'grade_7';
-        this.autoCalcKhmerScore(sId, pKey, stuGrade);
-        this.syncExamScoresToGradeSheet(sId, pKey);
-        if (pKey.endsWith('__p20') || pKey.endsWith('__exam')) {
-          touched20BasePeriods.add(pKey.replace(/__(p20|exam)$/, ''));
-        }
-      });
-      if (touched20BasePeriods.size > 0 && window.Score20Manager) {
-        touched20BasePeriods.forEach(baseP => {
-          window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
-        });
-      }
       if (window.SMSScoreHistory && typeof window.SMSScoreHistory.syncLatestHistoryToGradeSheet === 'function') {
         baseTargetPeriods.forEach(bp => {
           try { window.SMSScoreHistory.syncLatestHistoryToGradeSheet(bp); } catch (_) { }
