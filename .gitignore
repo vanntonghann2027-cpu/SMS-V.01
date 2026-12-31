@@ -12,16 +12,14 @@ __pycache__/
 *.bak
 
 # Heavy Data, Backups & Local Databases
-# Track only live sms_data.json and latest sms_database.db; keep backups/ and other .db ignored
+# Track only live sms_data.json; keep backups/ and local SQLite .db files ignored for fast GitHub pushes
 !data/
 data/*
 !data/sms_data.json
-!data/sms_database.db
 database/
 assets/
 Local Data/
 *.db
-!data/sms_database.db
 *.db-journal
 *.sqlite
 *.log

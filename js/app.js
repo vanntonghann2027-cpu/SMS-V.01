@@ -6593,7 +6593,7 @@ class ScoreManagementApp {
     return [
       { id: 'grade_7', name: '7', type: 'general', gradeLevel: 'grade_7', sections: ['A', 'B', 'C', 'D', 'E'], status: 'active' },
       { id: 'grade_8', name: '8', type: 'general', gradeLevel: 'grade_8', sections: ['A', 'B', 'C', 'D', 'E'], status: 'active' },
-      { id: 'grade_9', name: '9', type: 'general', gradeLevel: 'grade_9', sections: ['A', 'B', 'C', 'D', 'E'], status: 'active' },
+      { id: 'grade_9', name: '9', type: 'general', gradeLevel: 'grade_9', sections: ['A', 'B', 'C', 'D'], status: 'active' },
       { id: 'grade_10', name: '10', type: 'general', gradeLevel: 'grade_10', sections: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], status: 'active' },
       { id: 'grade_11_sci', name: '11 វិទ្យាសាស្ត្រ', type: 'science', gradeLevel: 'grade_11_sci', sections: ['A', 'B', 'C'], status: 'active' },
       { id: 'grade_11_soc', name: '11 វិទ្យាសាស្ត្រសង្គម', type: 'social', gradeLevel: 'grade_11_soc', sections: ['D', 'E', 'F', 'G'], status: 'active' },
@@ -9399,6 +9399,15 @@ class ScoreManagementApp {
             ]
           },
           {
+            key: 'non_core_score_status',
+            label: 'ស្ថានភាពបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅគោល',
+            desc: 'តារាងតាមដានមុខវិជ្ជាក្រៅពីមុខវិជ្ជាគោល (គ្រប់ថ្នាក់ជាជួរដេក មុខវិជ្ជាជាជួរឈរ បង្ហាញឈ្មោះគ្រូ និងស្ថានភាព បានបញ្ចូល / ខ្វះ / មិនទាន់បញ្ចូល)',
+            options: [
+              { v: 'all', label: 'គ្រប់ថ្នាក់ និងគ្រប់ស្ថានភាព', hint: '(បានបញ្ចូល / ខ្វះ / មិនទាន់បញ្ចូល)' },
+              { v: 'incomplete', label: 'តែថ្នាក់ដែលមិនទាន់បញ្ចូល ឬ ខ្វះ', hint: '(សម្រាប់តាមដានគ្រូបញ្ចូលពិន្ទុ)' }
+            ]
+          },
+          {
             key: 'class_summary', label: 'សង្ខេបលទ្ធផលតាមថ្នាក់', options: [
               { v: 'summary', label: 'សម្រាប់គ្រូបន្ទុកថ្នាក់', hint: '(សិស្សសរុប ជាប់ ធ្លាក់ មធ្យមភាគ)' }
             ]
@@ -9554,22 +9563,22 @@ class ScoreManagementApp {
     return curList
       .filter(s => s && s.enabled !== false)
       .map(s => {
-      const isNoScore = (s.scoreType === 'none');
-      const isBonus = isSemester ? Boolean(s.isBonusSemester) : Boolean(s.isBonusMonthly);
-      const maxScore = isSemester ? (parseFloat(s.maxScoreSemester) || 50) : (parseFloat(s.maxScoreMonthly) || 50);
-      const coef = (isNoScore || isBonus) ? 0 : (isSemester ? (parseFloat(s.coefSemester) || parseFloat((maxScore / 50).toFixed(2))) : (parseFloat(s.coefMonthly) || parseFloat((maxScore / 50).toFixed(2))));
-      return {
-        code: s.code,
-        name: s.name,
-        maxScore: maxScore,
-        coef: coef,
-        isBonus: isBonus,
-        enabled: s.enabled !== false,
-        scoreType: s.scoreType || 'score',
-        allowExemption: Boolean(s.allowExemption),
-        order: s.order || 1
-      };
-    });
+        const isNoScore = (s.scoreType === 'none');
+        const isBonus = isSemester ? Boolean(s.isBonusSemester) : Boolean(s.isBonusMonthly);
+        const maxScore = isSemester ? (parseFloat(s.maxScoreSemester) || 50) : (parseFloat(s.maxScoreMonthly) || 50);
+        const coef = (isNoScore || isBonus) ? 0 : (isSemester ? (parseFloat(s.coefSemester) || parseFloat((maxScore / 50).toFixed(2))) : (parseFloat(s.coefMonthly) || parseFloat((maxScore / 50).toFixed(2))));
+        return {
+          code: s.code,
+          name: s.name,
+          maxScore: maxScore,
+          coef: coef,
+          isBonus: isBonus,
+          enabled: s.enabled !== false,
+          scoreType: s.scoreType || 'score',
+          allowExemption: Boolean(s.allowExemption),
+          order: s.order || 1
+        };
+      });
   }
 
   syncSubjectsFromCurriculum(classOrGradeKey, isSemester = false) {
@@ -10123,7 +10132,7 @@ class ScoreManagementApp {
         }
       });
     }
-    ['reportProgramSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect', 'chkReportIncludeGuest'].forEach(id => {
+    ['reportProgramSelect', 'reportPeriodSelect', 'reportSchoolLevelSelect', 'studyPeriodSelect', 'reportTeacherSelect', 'chkReportIncludeGuest'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('change', () => {
@@ -10143,6 +10152,9 @@ class ScoreManagementApp {
               this.previewReport({ scroll: false });
               return;
             }
+          } else if (id === 'reportPeriodSelect' && wasPreviewOpen) {
+            this.previewReport({ scroll: false });
+            return;
           }
           this.hideReportPreview();
         });
@@ -10834,9 +10846,13 @@ class ScoreManagementApp {
     const isExamCandidates = (groupKey === 'report_student' && this.reportState.itemKey === 'exam_candidates');
     const isS5S6 = (groupKey === 'report_student' && this.reportState.itemKey === 's5_s6_opening');
     const isTeacherPlan = (groupKey === 'report_teacher' && this.reportState.itemKey === 'teacher_teaching_plan');
+    const isNonCoreScoreStatus = (groupKey === 'report_teacher' && this.reportState.itemKey === 'non_core_score_status');
     const filterGrid = document.querySelector('#reportsPanel .report-filter-grid');
     const studyBlock = document.getElementById('studyReportOptionsBlock');
     const schoolLevelField = document.getElementById('reportSchoolLevelField');
+    const programField = document.getElementById('reportProgramField');
+    const periodField = document.getElementById('reportPeriodField');
+    const periodSel = document.getElementById('reportPeriodSelect');
     const classField = document.getElementById('reportClassField');
     const includeGuestField = document.getElementById('reportIncludeGuestField');
     const rowGradePct = document.getElementById('studyRowGradePct');
@@ -10855,6 +10871,14 @@ class ScoreManagementApp {
     if (filterGrid) filterGrid.style.display = '';
     if (studyBlock) studyBlock.style.display = isStudy ? 'flex' : 'none';
     if (schoolLevelField) schoolLevelField.style.display = isStudyResultSummary ? 'flex' : 'none';
+    if (programField) programField.style.display = isNonCoreScoreStatus ? 'none' : 'flex';
+    if (periodField) periodField.style.display = isNonCoreScoreStatus ? 'flex' : 'none';
+    if (isNonCoreScoreStatus && periodSel && !this._nonCorePeriodInitialized) {
+      const activePer = this.activeScorePeriod || 'm12';
+      const hasOpt = Array.from(periodSel.options).some(o => o.value === activePer);
+      periodSel.value = hasOpt ? activePer : 'm12';
+      this._nonCorePeriodInitialized = true;
+    }
     if (classField) classField.style.display = isStudyResultSummary ? 'none' : 'flex';
     if (includeGuestField) includeGuestField.style.display = isStudentList ? 'flex' : 'none';
     if (rowGradePct) rowGradePct.style.display = isStudyResultSummary ? 'flex' : 'none';
@@ -12764,7 +12788,7 @@ class ScoreManagementApp {
       }
     });
     if ((periodLabelInputs.length > 0 || periodKeySelects.length > 0) &&
-        (syncSharedPeriods || !this.areStudyPlanPeriodsEqual(prevPeriods, rec.periods))) {
+      (syncSharedPeriods || !this.areStudyPlanPeriodsEqual(prevPeriods, rec.periods))) {
       this.setStudyPlanSharedPeriods(rec.periods, { syncAllClasses: true });
     }
 
@@ -17488,7 +17512,7 @@ class ScoreManagementApp {
       const studyPer = document.getElementById('studyPeriodSelect');
       if (studyPer) period = studyPer.value;
     } else {
-      period = (document.getElementById('reportPeriodSelect') || {}).value || 'sem1_overall';
+      period = (document.getElementById('reportPeriodSelect') || {}).value || this.activeScorePeriod || 'm12';
     }
 
     const showDate = !!(document.getElementById('reportShowDate') || {}).checked;
@@ -18235,6 +18259,12 @@ class ScoreManagementApp {
           return [i + 1, g.key, arr.length, arr.filter(r => isF(r.student)).length, p, arr.length - p,
           arr.length ? `${((p / arr.length) * 100).toFixed(1)}%` : '0%', avg.toFixed(2), top && top.total > 0 ? top.student.khmerName : '-'];
         });
+        break;
+      }
+      case 'non_core_score_status': {
+        if (typeof this.buildNonCoreScoreStatusReportData === 'function') {
+          return this.buildNonCoreScoreStatusReportData(f, option);
+        }
         break;
       }
       case 'teacher_teaching_plan': {
@@ -23095,6 +23125,9 @@ class ScoreManagementApp {
     if (data.isFeederSchoolStats && typeof this.buildFeederSchoolStatsTableHtml === 'function') {
       return this.buildFeederSchoolStatsTableHtml(data);
     }
+    if (data.isNonCoreScoreStatus && typeof this.buildNonCoreScoreStatusTableHtml === 'function') {
+      return this.buildNonCoreScoreStatusTableHtml(data);
+    }
     if (data.isDropoutSummary) {
       return this.buildDropoutSummaryTableHtml(data);
     }
@@ -23997,7 +24030,7 @@ class ScoreManagementApp {
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
     const isLandscape = data.isS5S6Report
       ? !!data.isLandscape
-      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats)
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats || data.isNonCoreScoreStatus)
         ? true
         : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
@@ -24206,7 +24239,7 @@ class ScoreManagementApp {
     // Homeroom Committees, Grade 7, and Monthly Attendance are Portrait A4; Dropout Summary is Landscape A4
     const isLandscape = data.isS5S6Report
       ? !!data.isLandscape
-      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats)
+      : ((data.isDropoutSummary || data.isExamCandidates || data.isMissingParents || data.isStudyResultSummary || data.isFeederSchoolStats || data.isNonCoreScoreStatus)
         ? true
         : ((data.isGrade7 || data.isHomeroomCommittee || data.isMonthlyAttendance || data.isClassStudentPlan || data.isClassStudyResult || data.isTeacherTeachingPlan || data.isClassTeachingPlan)
           ? false
@@ -24403,6 +24436,11 @@ class ScoreManagementApp {
 
     if ((data.isFeederSchoolStats || itemKey === 'feeder_school_stats') && typeof this.exportFeederSchoolStatsExcel === 'function') {
       await this.exportFeederSchoolStatsExcel(data);
+      return;
+    }
+
+    if ((data.isNonCoreScoreStatus || itemKey === 'non_core_score_status') && typeof this.exportNonCoreScoreStatusExcel === 'function') {
+      await this.exportNonCoreScoreStatusExcel(data);
       return;
     }
 
@@ -27678,12 +27716,12 @@ class ScoreManagementApp {
           <td colspan="14" style="text-align: center; padding: 2rem; color: ${noAssignedClasses ? '#0369a1' : 'var(--text-muted)'};">
             <i class="${noAssignedClasses ? 'ri-information-line' : 'ri-user-unfollow-line'}" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
             ${noAssignedClasses
-              ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
-              : 'មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
+          ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
+          : 'មិនមានទិន្នន័យសិស្សត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
           </td>
         </tr>
       `;
-      this.renderSisPaginationBar('studentTablePaginationBar', this.studentTableBody, 0, 1, 50, () => {}, () => {});
+      this.renderSisPaginationBar('studentTablePaginationBar', this.studentTableBody, 0, 1, 50, () => { }, () => { });
       return;
     }
 
@@ -27964,12 +28002,12 @@ class ScoreManagementApp {
           <td colspan="${(activeSubjects.length * 3) + 11}" style="text-align: center; padding: 2.5rem; color: ${noAssignedClasses ? '#0369a1' : 'var(--text-muted)'};">
             <i class="${noAssignedClasses ? 'ri-information-line' : 'ri-file-search-line'}" style="font-size: 2rem; display:block; margin-bottom: 0.5rem;"></i>
             ${noAssignedClasses
-              ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
-              : 'មិនមានទិន្នន័យពិន្ទុត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
+          ? 'គណនីគ្រូបង្រៀននេះ មិនទាន់ត្រូវបាន Admin ចាត់តាំងមុខវិជ្ជា ឬថ្នាក់បង្រៀននៅឡើយទេ។ សូមទាក់ទង Admin ដើម្បីកំណត់មុខវិជ្ជាបង្រៀន ឬក្រុមតួនាទី។'
+          : 'មិនមានទិន្នន័យពិន្ទុត្រូវនឹងលក្ខខណ្ឌស្វែងរកឡើយ'}
           </td>
         </tr>
       `;
-      this.renderSisPaginationBar('gradeTablePaginationBar', this.gradeTableBody, 0, 1, 50, () => {}, () => {});
+      this.renderSisPaginationBar('gradeTablePaginationBar', this.gradeTableBody, 0, 1, 50, () => { }, () => { });
       return;
     }
 
@@ -46571,623 +46609,623 @@ CREATE POLICY "Allow all sms_app_state" ON public.sms_app_state FOR ALL TO anon,
     this.setSupabaseStatusBadge('syncing', scoresOnly ? 'Supabase: កំពុងទាញពិន្ទុ...' : 'Supabase: កំពុងទាញ...', 'កំពុង Sync...');
 
     const runPull = async () => {
-    try {
-      // 0. Pull complete exam_meta (roomSubjectSecrets, examArrangements, activeScorePeriod, etc.) from sms_app_state
-      // Guard: skip overwriting local exam_meta if scoresOnly or a local push is pending or remote exam_meta is older than local edits!
-      if (!scoresOnly && (replaceLocalFromCloud || !this._supabaseAutoSyncTimer)) {
-        try {
-          const metaRes = await this.supabaseFetch(
-            '/rest/v1/sms_app_state?key=eq.exam_meta&select=value,updated_at',
-            { method: 'GET' },
-            cfg
-          );
-          if (metaRes.ok) {
-            const metaRows = await metaRes.json();
-            if (Array.isArray(metaRows) && metaRows[0] && metaRows[0].value) {
-              const v = metaRows[0].value;
-              const remoteMetaIso = v.examMetaUpdatedAt || v.updatedAt || metaRows[0].updated_at || '';
-              const remoteMetaTs = Date.parse(remoteMetaIso);
-              const localMetaTs = Date.parse(this.examMetaUpdatedAt || '');
-              const hasLocalExamData = Boolean(
-                (this.examArrangements && this.examArrangements.length > 0) ||
-                (this.examArrangementsByPeriod && Object.keys(this.examArrangementsByPeriod).length > 0)
-              );
-              const shouldApplyRemoteMeta = replaceLocalFromCloud ||
-                !hasLocalExamData ||
-                isNaN(localMetaTs) ||
-                (!isNaN(remoteMetaTs) && remoteMetaTs > localMetaTs);
+      try {
+        // 0. Pull complete exam_meta (roomSubjectSecrets, examArrangements, activeScorePeriod, etc.) from sms_app_state
+        // Guard: skip overwriting local exam_meta if scoresOnly or a local push is pending or remote exam_meta is older than local edits!
+        if (!scoresOnly && (replaceLocalFromCloud || !this._supabaseAutoSyncTimer)) {
+          try {
+            const metaRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.exam_meta&select=value,updated_at',
+              { method: 'GET' },
+              cfg
+            );
+            if (metaRes.ok) {
+              const metaRows = await metaRes.json();
+              if (Array.isArray(metaRows) && metaRows[0] && metaRows[0].value) {
+                const v = metaRows[0].value;
+                const remoteMetaIso = v.examMetaUpdatedAt || v.updatedAt || metaRows[0].updated_at || '';
+                const remoteMetaTs = Date.parse(remoteMetaIso);
+                const localMetaTs = Date.parse(this.examMetaUpdatedAt || '');
+                const hasLocalExamData = Boolean(
+                  (this.examArrangements && this.examArrangements.length > 0) ||
+                  (this.examArrangementsByPeriod && Object.keys(this.examArrangementsByPeriod).length > 0)
+                );
+                const shouldApplyRemoteMeta = replaceLocalFromCloud ||
+                  !hasLocalExamData ||
+                  isNaN(localMetaTs) ||
+                  (!isNaN(remoteMetaTs) && remoteMetaTs > localMetaTs);
 
-              if (shouldApplyRemoteMeta) {
-                if (v.roomSubjectSecrets && Object.keys(v.roomSubjectSecrets).length > 0) {
-                  this.roomSubjectSecrets = v.roomSubjectSecrets;
-                }
-                if (v.roomSubjectSecretsByPeriod && Object.keys(v.roomSubjectSecretsByPeriod).length > 0) {
-                  this.roomSubjectSecretsByPeriod = { ...(this.roomSubjectSecretsByPeriod || {}), ...v.roomSubjectSecretsByPeriod };
-                }
-                if (v.examArrangementsByPeriod && typeof v.examArrangementsByPeriod === 'object' && Object.keys(v.examArrangementsByPeriod).length > 0) {
-                  this.examArrangementsByPeriod = { ...(this.examArrangementsByPeriod || {}), ...v.examArrangementsByPeriod };
-                }
-                if (v.examLateStudentCountsByPeriod && typeof v.examLateStudentCountsByPeriod === 'object') {
-                  this.examLateStudentCountsByPeriod = { ...(this.examLateStudentCountsByPeriod || {}), ...v.examLateStudentCountsByPeriod };
-                }
-                if (v.examGradeSettingsByPeriod && typeof v.examGradeSettingsByPeriod === 'object') {
-                  this.examGradeSettingsByPeriod = { ...(this.examGradeSettingsByPeriod || {}), ...v.examGradeSettingsByPeriod };
-                }
-                if (v.examRoomPlansByPeriod && typeof v.examRoomPlansByPeriod === 'object') {
-                  this.examRoomPlansByPeriod = { ...(this.examRoomPlansByPeriod || {}), ...v.examRoomPlansByPeriod };
-                }
-                if (v.score20Config && typeof v.score20Config === 'object') {
-                  this.score20Config = v.score20Config;
-                  try { localStorage.setItem('sms_score_20_config_v1', JSON.stringify(v.score20Config)); } catch (_) { }
-                }
-                if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
-                  this.examArrangements = v.examArrangements;
-                }
-                if (v.activeScorePeriod && this.isExamArrangementPeriod(v.activeScorePeriod)) {
-                  this.activeScorePeriod = this.normalizeExamPeriodKey(v.activeScorePeriod);
-                }
-                if (v.selectedExamPrepPeriod && this.isExamArrangementPeriod(v.selectedExamPrepPeriod)) {
-                  this.selectedExamPrepPeriod = this.normalizeExamPeriodKey(v.selectedExamPrepPeriod);
-                }
-                if (v.examConfigs) this.examConfigs = { ...this.examConfigs, ...v.examConfigs };
-                if (v.examDateConfigs && typeof v.examDateConfigs === 'object') {
-                  if (!this.examDateConfigs) this.examDateConfigs = {};
-                  Object.keys(v.examDateConfigs).forEach(pk => {
-                    if (!this.examDateConfigs[pk]) this.examDateConfigs[pk] = {};
-                    const remoteP = v.examDateConfigs[pk] || {};
-                    Object.keys(remoteP).forEach(gk => {
-                      const rCfg = remoteP[gk] || {};
-                      const lCfg = this.examDateConfigs[pk][gk] || {};
-                      if (replaceLocalFromCloud) {
-                        this.examDateConfigs[pk][gk] = { ...rCfg };
-                      } else {
-                        this.examDateConfigs[pk][gk] = {
-                          examDate: rCfg.examDate || lCfg.examDate || '',
-                          resultDate: rCfg.resultDate || lCfg.resultDate || '',
-                          closeDate: rCfg.closeDate || lCfg.closeDate || ''
-                        };
-                      }
-                    });
-                  });
-                }
-                if (v.examLateStudentCounts) this.examLateStudentCounts = { ...this.examLateStudentCounts, ...v.examLateStudentCounts };
-                if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
-                if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
-                if (v.classSections) {
-                  const pulledSections = Array.isArray(v.classSections)
-                    ? v.classSections
-                    : Object.values(v.classSections);
-                  if (Array.isArray(pulledSections) && pulledSections.length > 0) {
-                    this.classSections = pulledSections;
-                    this.mergeDefaultAndStudentSections();
+                if (shouldApplyRemoteMeta) {
+                  if (v.roomSubjectSecrets && Object.keys(v.roomSubjectSecrets).length > 0) {
+                    this.roomSubjectSecrets = v.roomSubjectSecrets;
                   }
-                }
-                if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
-                if (remoteMetaIso) this.examMetaUpdatedAt = remoteMetaIso;
+                  if (v.roomSubjectSecretsByPeriod && Object.keys(v.roomSubjectSecretsByPeriod).length > 0) {
+                    this.roomSubjectSecretsByPeriod = { ...(this.roomSubjectSecretsByPeriod || {}), ...v.roomSubjectSecretsByPeriod };
+                  }
+                  if (v.examArrangementsByPeriod && typeof v.examArrangementsByPeriod === 'object' && Object.keys(v.examArrangementsByPeriod).length > 0) {
+                    this.examArrangementsByPeriod = { ...(this.examArrangementsByPeriod || {}), ...v.examArrangementsByPeriod };
+                  }
+                  if (v.examLateStudentCountsByPeriod && typeof v.examLateStudentCountsByPeriod === 'object') {
+                    this.examLateStudentCountsByPeriod = { ...(this.examLateStudentCountsByPeriod || {}), ...v.examLateStudentCountsByPeriod };
+                  }
+                  if (v.examGradeSettingsByPeriod && typeof v.examGradeSettingsByPeriod === 'object') {
+                    this.examGradeSettingsByPeriod = { ...(this.examGradeSettingsByPeriod || {}), ...v.examGradeSettingsByPeriod };
+                  }
+                  if (v.examRoomPlansByPeriod && typeof v.examRoomPlansByPeriod === 'object') {
+                    this.examRoomPlansByPeriod = { ...(this.examRoomPlansByPeriod || {}), ...v.examRoomPlansByPeriod };
+                  }
+                  if (v.score20Config && typeof v.score20Config === 'object') {
+                    this.score20Config = v.score20Config;
+                    try { localStorage.setItem('sms_score_20_config_v1', JSON.stringify(v.score20Config)); } catch (_) { }
+                  }
+                  if (Array.isArray(v.examArrangements) && v.examArrangements.length > 0) {
+                    this.examArrangements = v.examArrangements;
+                  }
+                  if (v.activeScorePeriod && this.isExamArrangementPeriod(v.activeScorePeriod)) {
+                    this.activeScorePeriod = this.normalizeExamPeriodKey(v.activeScorePeriod);
+                  }
+                  if (v.selectedExamPrepPeriod && this.isExamArrangementPeriod(v.selectedExamPrepPeriod)) {
+                    this.selectedExamPrepPeriod = this.normalizeExamPeriodKey(v.selectedExamPrepPeriod);
+                  }
+                  if (v.examConfigs) this.examConfigs = { ...this.examConfigs, ...v.examConfigs };
+                  if (v.examDateConfigs && typeof v.examDateConfigs === 'object') {
+                    if (!this.examDateConfigs) this.examDateConfigs = {};
+                    Object.keys(v.examDateConfigs).forEach(pk => {
+                      if (!this.examDateConfigs[pk]) this.examDateConfigs[pk] = {};
+                      const remoteP = v.examDateConfigs[pk] || {};
+                      Object.keys(remoteP).forEach(gk => {
+                        const rCfg = remoteP[gk] || {};
+                        const lCfg = this.examDateConfigs[pk][gk] || {};
+                        if (replaceLocalFromCloud) {
+                          this.examDateConfigs[pk][gk] = { ...rCfg };
+                        } else {
+                          this.examDateConfigs[pk][gk] = {
+                            examDate: rCfg.examDate || lCfg.examDate || '',
+                            resultDate: rCfg.resultDate || lCfg.resultDate || '',
+                            closeDate: rCfg.closeDate || lCfg.closeDate || ''
+                          };
+                        }
+                      });
+                    });
+                  }
+                  if (v.examLateStudentCounts) this.examLateStudentCounts = { ...this.examLateStudentCounts, ...v.examLateStudentCounts };
+                  if (v.examGradeSettings) this.examGradeSettings = { ...this.examGradeSettings, ...v.examGradeSettings };
+                  if (v.curriculumConfigs) this.curriculumConfigs = { ...this.curriculumConfigs, ...v.curriculumConfigs };
+                  if (v.classSections) {
+                    const pulledSections = Array.isArray(v.classSections)
+                      ? v.classSections
+                      : Object.values(v.classSections);
+                    if (Array.isArray(pulledSections) && pulledSections.length > 0) {
+                      this.classSections = pulledSections;
+                      this.mergeDefaultAndStudentSections();
+                    }
+                  }
+                  if (v.examSubjectOrders) this.examSubjectOrders = { ...this.examSubjectOrders, ...v.examSubjectOrders };
+                  if (remoteMetaIso) this.examMetaUpdatedAt = remoteMetaIso;
 
-                // Keep active selectedExamPrepPeriod loaded in working memory
-                const curP = this.getCurrentExamPrepPeriod();
-                if (this.examArrangementsByPeriod && Array.isArray(this.examArrangementsByPeriod[curP])) {
-                  this.examArrangements = JSON.parse(JSON.stringify(this.examArrangementsByPeriod[curP]));
+                  // Keep active selectedExamPrepPeriod loaded in working memory
+                  const curP = this.getCurrentExamPrepPeriod();
+                  if (this.examArrangementsByPeriod && Array.isArray(this.examArrangementsByPeriod[curP])) {
+                    this.examArrangements = JSON.parse(JSON.stringify(this.examArrangementsByPeriod[curP]));
+                  }
                 }
               }
             }
+          } catch (metaErr) {
+            console.warn('Pull exam_meta error:', metaErr);
           }
-        } catch (metaErr) {
-          console.warn('Pull exam_meta error:', metaErr);
         }
-      }
 
-      // 0.45 - 1. Pull metadata & students ONLY when not in fast scoresOnly mode
-      let allStuRows = [];
-      let deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
-      if (!scoresOnly) {
-      // 0.45. Pull restored_students_log from sms_app_state (prevents stale Trash resurrection)
-      try {
-        const resMetaRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.restored_students_log&select=value',
-          { method: 'GET' },
-          cfg
-        );
-        if (resMetaRes.ok) {
-          const resMetaRows = await resMetaRes.json();
-          if (Array.isArray(resMetaRows) && resMetaRows[0] && resMetaRows[0].value && typeof resMetaRows[0].value === 'object') {
+        // 0.45 - 1. Pull metadata & students ONLY when not in fast scoresOnly mode
+        let allStuRows = [];
+        let deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
+        if (!scoresOnly) {
+          // 0.45. Pull restored_students_log from sms_app_state (prevents stale Trash resurrection)
+          try {
+            const resMetaRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.restored_students_log&select=value',
+              { method: 'GET' },
+              cfg
+            );
+            if (resMetaRes.ok) {
+              const resMetaRows = await resMetaRes.json();
+              if (Array.isArray(resMetaRows) && resMetaRows[0] && resMetaRows[0].value && typeof resMetaRows[0].value === 'object') {
+                if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
+                  this.restoredStudentLog = {};
+                }
+                for (const [k, v] of Object.entries(resMetaRows[0].value)) {
+                  const idKey = String(k || '').trim().toLowerCase();
+                  if (!idKey || !v) continue;
+                  const remoteTs = Date.parse(v);
+                  const localTs = this.restoredStudentLog[idKey] ? Date.parse(this.restoredStudentLog[idKey]) : -1;
+                  if (!isNaN(remoteTs) && remoteTs >= localTs) {
+                    this.restoredStudentLog[idKey] = String(v);
+                  }
+                }
+              }
+            }
+          } catch (resErr) {
+            console.warn('Pull restored_students_log error:', resErr);
+          }
+
+          // 0.5. Pull deleted_students_meta from sms_app_state
+          try {
+            const delMetaRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.deleted_students_meta&select=value',
+              { method: 'GET' },
+              cfg
+            );
+            if (delMetaRes.ok) {
+              const delMetaRows = await delMetaRes.json();
+              if (Array.isArray(delMetaRows) && delMetaRows[0] && Array.isArray(delMetaRows[0].value)) {
+                const localDelMap = new Map((this.deletedStudents || []).map(d => [String(d.id).trim().toLowerCase(), d]));
+                for (const d of delMetaRows[0].value) {
+                  if (!d || !d.id) continue;
+                  const idKey = String(d.id).trim().toLowerCase();
+                  const existing = localDelMap.get(idKey);
+                  if (!existing) {
+                    localDelMap.set(idKey, d);
+                  } else {
+                    const remoteTs = d.deletedAt ? Date.parse(d.deletedAt) : 0;
+                    const localTs = existing.deletedAt ? Date.parse(existing.deletedAt) : 0;
+                    if (remoteTs > localTs) {
+                      localDelMap.set(idKey, d);
+                    }
+                  }
+                }
+                this.deletedStudents = Array.from(localDelMap.values());
+              }
+            }
+          } catch (delErr) {
+            console.warn('Pull deleted_students_meta error:', delErr);
+          }
+
+          // 0.6. Pull teacher_management_meta from sms_app_state
+          try {
+            const tmRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.teacher_management_meta&select=value',
+              { method: 'GET' },
+              cfg
+            );
+            if (tmRes.ok) {
+              const tmRows = await tmRes.json();
+              if (Array.isArray(tmRows) && tmRows[0] && tmRows[0].value && typeof tmRows[0].value === 'object') {
+                this.teacherManagement = this.mergeTeacherManagementStates(this.teacherManagement, tmRows[0].value);
+                if (typeof this.updateTeacherSidebarBadge === 'function') {
+                  this.updateTeacherSidebarBadge();
+                }
+              }
+            }
+          } catch (tmErr) {
+            console.warn('Pull teacher_management_meta error:', tmErr);
+          }
+
+          // 0.7. Pull user_accounts_meta from sms_app_state
+          try {
+            const uaRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value',
+              { method: 'GET' },
+              cfg
+            );
+            if (uaRes.ok) {
+              const uaRows = await uaRes.json();
+              if (Array.isArray(uaRows) && uaRows[0] && Array.isArray(uaRows[0].value)) {
+                if (typeof this.mergeUserAccountLists === 'function') {
+                  this.userAccounts = this.mergeUserAccountLists(this.userAccounts, uaRows[0].value);
+                  this.cacheUserAccountsLocally();
+                  if (typeof this.validateActiveSessionAfterSync === 'function') {
+                    this.validateActiveSessionAfterSync();
+                  }
+                }
+              }
+            }
+          } catch (uaErr) {
+            console.warn('Pull user_accounts_meta error:', uaErr);
+          }
+
+          // 0.75. Pull teacher_teaching_plans_meta from sms_app_state (merges mobile & desktop plans by updatedAt)
+          try {
+            const tpRes = await this.supabaseFetch(
+              '/rest/v1/sms_app_state?key=eq.teacher_teaching_plans_meta&select=value',
+              { method: 'GET' },
+              cfg
+            );
+            if (tpRes.ok) {
+              const tpRows = await tpRes.json();
+              if (Array.isArray(tpRows) && tpRows[0] && tpRows[0].value && typeof tpRows[0].value === 'object') {
+                const remotePlans = tpRows[0].value;
+                if (!this.teacherTeachingPlans || typeof this.teacherTeachingPlans !== 'object') {
+                  this.teacherTeachingPlans = {};
+                }
+                Object.entries(remotePlans).forEach(([yr, remoteBucket]) => {
+                  if (!remoteBucket || typeof remoteBucket !== 'object') return;
+                  if (!this.teacherTeachingPlans[yr] || typeof this.teacherTeachingPlans[yr] !== 'object') {
+                    this.teacherTeachingPlans[yr] = {};
+                  }
+                  const localBucket = this.teacherTeachingPlans[yr];
+                  Object.entries(remoteBucket).forEach(([bk, rRec]) => {
+                    if (!rRec || typeof rRec !== 'object') return;
+                    const lRec = localBucket[bk];
+                    const rTs = Date.parse(rRec.updatedAt || '') || 0;
+                    const lTs = Date.parse((lRec && lRec.updatedAt) || '') || 0;
+                    if (!lRec || rTs >= lTs) {
+                      localBucket[bk] = rRec;
+                    }
+                  });
+                });
+              }
+            }
+          } catch (tpErr) {
+            console.warn('Pull teacher_teaching_plans_meta error:', tpErr);
+          }
+
+          // 1. Pull students (paginated by 1,000 rows - PostgREST max page) and merge by ID
+          let stuOffset = 0;
+          const stuPageSize = 1000;
+          while (stuOffset < 20000) {
+            const stuRes = await this.supabaseFetch(
+              `/rest/v1/sms_students?select=id,student_json&order=id.asc&limit=${stuPageSize}&offset=${stuOffset}`,
+              { method: 'GET' },
+              cfg
+            );
+            if (!stuRes.ok) break;
+            const pageRows = await stuRes.json();
+            if (!Array.isArray(pageRows) || pageRows.length === 0) break;
+            allStuRows = allStuRows.concat(pageRows);
+            if (pageRows.length < stuPageSize) break;
+            stuOffset += stuPageSize;
+          }
+
+          // Absorb any restoredAt timestamps from cloud student rows before building deletedIdSet
+          if (allStuRows.length > 0) {
             if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
               this.restoredStudentLog = {};
             }
-            for (const [k, v] of Object.entries(resMetaRows[0].value)) {
-              const idKey = String(k || '').trim().toLowerCase();
-              if (!idKey || !v) continue;
-              const remoteTs = Date.parse(v);
+            for (const row of allStuRows) {
+              const rAt = row && row.student_json && row.student_json.restoredAt;
+              if (!row || !row.id || !rAt) continue;
+              const idKey = String(row.id).trim().toLowerCase();
+              const remoteTs = Date.parse(rAt);
               const localTs = this.restoredStudentLog[idKey] ? Date.parse(this.restoredStudentLog[idKey]) : -1;
               if (!isNaN(remoteTs) && remoteTs >= localTs) {
-                this.restoredStudentLog[idKey] = String(v);
+                this.restoredStudentLog[idKey] = String(rAt);
               }
             }
           }
-        }
-      } catch (resErr) {
-        console.warn('Pull restored_students_log error:', resErr);
-      }
 
-      // 0.5. Pull deleted_students_meta from sms_app_state
-      try {
-        const delMetaRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.deleted_students_meta&select=value',
-          { method: 'GET' },
-          cfg
-        );
-        if (delMetaRes.ok) {
-          const delMetaRows = await delMetaRes.json();
-          if (Array.isArray(delMetaRows) && delMetaRows[0] && Array.isArray(delMetaRows[0].value)) {
-            const localDelMap = new Map((this.deletedStudents || []).map(d => [String(d.id).trim().toLowerCase(), d]));
-            for (const d of delMetaRows[0].value) {
-              if (!d || !d.id) continue;
-              const idKey = String(d.id).trim().toLowerCase();
-              const existing = localDelMap.get(idKey);
-              if (!existing) {
-                localDelMap.set(idKey, d);
-              } else {
-                const remoteTs = d.deletedAt ? Date.parse(d.deletedAt) : 0;
-                const localTs = existing.deletedAt ? Date.parse(existing.deletedAt) : 0;
-                if (remoteTs > localTs) {
-                  localDelMap.set(idKey, d);
-                }
-              }
-            }
-            this.deletedStudents = Array.from(localDelMap.values());
-          }
-        }
-      } catch (delErr) {
-        console.warn('Pull deleted_students_meta error:', delErr);
-      }
-
-      // 0.6. Pull teacher_management_meta from sms_app_state
-      try {
-        const tmRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.teacher_management_meta&select=value',
-          { method: 'GET' },
-          cfg
-        );
-        if (tmRes.ok) {
-          const tmRows = await tmRes.json();
-          if (Array.isArray(tmRows) && tmRows[0] && tmRows[0].value && typeof tmRows[0].value === 'object') {
-            this.teacherManagement = this.mergeTeacherManagementStates(this.teacherManagement, tmRows[0].value);
-            if (typeof this.updateTeacherSidebarBadge === 'function') {
-              this.updateTeacherSidebarBadge();
+          const prunedStaleDeleted = this.reconcileDeletedAndRestored();
+          if (prunedStaleDeleted) {
+            try {
+              await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
+                method: 'PATCH',
+                headers: { 'Prefer': 'return=minimal' },
+                body: JSON.stringify({ value: this.deletedStudents, updated_at: new Date().toISOString() })
+              }, cfg);
+            } catch (healErr) {
+              console.warn('Heal stale deleted_students_meta error:', healErr);
             }
           }
-        }
-      } catch (tmErr) {
-        console.warn('Pull teacher_management_meta error:', tmErr);
-      }
 
-      // 0.7. Pull user_accounts_meta from sms_app_state
-      try {
-        const uaRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.user_accounts_meta&select=value',
-          { method: 'GET' },
-          cfg
-        );
-        if (uaRes.ok) {
-          const uaRows = await uaRes.json();
-          if (Array.isArray(uaRows) && uaRows[0] && Array.isArray(uaRows[0].value)) {
-            if (typeof this.mergeUserAccountLists === 'function') {
-              this.userAccounts = this.mergeUserAccountLists(this.userAccounts, uaRows[0].value);
-              this.cacheUserAccountsLocally();
-              if (typeof this.validateActiveSessionAfterSync === 'function') {
-                this.validateActiveSessionAfterSync();
-              }
-            }
-          }
-        }
-      } catch (uaErr) {
-        console.warn('Pull user_accounts_meta error:', uaErr);
-      }
+          deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
+          if (allStuRows.length > 0) {
+            const makeNatKey = (stuObj) => {
+              const name = this.cleanStudentName(stuObj && (stuObj.khmerName || stuObj.fullName || stuObj.name));
+              if (!name) return '';
+              const cls = String((stuObj && (stuObj.class || stuObj.newClass)) || '').trim();
+              const gMatch = cls.match(/^(\d+)/);
+              // Strip Khmer diacritics (ំ ះ ៈ ៉ ៊ ់ ៌ ៍ ៎ ៏ ័ ៑ ្? keep coeng \u17D2!) so minor spelling diffs like រ៉ាន/រ៉ាន់ or ម៉ាលី/មាលី match
+              const normKh = name.replace(/[\u17C6-\u17D1\u17D3]/g, '').replace(/\s+/g, '');
+              return `${gMatch ? gMatch[1] : ''}|${normKh}`;
+            };
 
-      // 0.75. Pull teacher_teaching_plans_meta from sms_app_state (merges mobile & desktop plans by updatedAt)
-      try {
-        const tpRes = await this.supabaseFetch(
-          '/rest/v1/sms_app_state?key=eq.teacher_teaching_plans_meta&select=value',
-          { method: 'GET' },
-          cfg
-        );
-        if (tpRes.ok) {
-          const tpRows = await tpRes.json();
-          if (Array.isArray(tpRows) && tpRows[0] && tpRows[0].value && typeof tpRows[0].value === 'object') {
-            const remotePlans = tpRows[0].value;
-            if (!this.teacherTeachingPlans || typeof this.teacherTeachingPlans !== 'object') {
-              this.teacherTeachingPlans = {};
-            }
-            Object.entries(remotePlans).forEach(([yr, remoteBucket]) => {
-              if (!remoteBucket || typeof remoteBucket !== 'object') return;
-              if (!this.teacherTeachingPlans[yr] || typeof this.teacherTeachingPlans[yr] !== 'object') {
-                this.teacherTeachingPlans[yr] = {};
+            if (replaceLocalFromCloud) {
+              const cloudList = [];
+              const seenCloudIds = new Set();
+              for (const row of allStuRows) {
+                if (!row || !row.id || !row.student_json) continue;
+                const rowIdKey = String(row.id).trim().toLowerCase();
+                if (deletedIdSet.has(rowIdKey) || seenCloudIds.has(rowIdKey)) continue;
+                seenCloudIds.add(rowIdKey);
+                cloudList.push({ ...row.student_json, id: String(row.id) });
               }
-              const localBucket = this.teacherTeachingPlans[yr];
-              Object.entries(remoteBucket).forEach(([bk, rRec]) => {
-                if (!rRec || typeof rRec !== 'object') return;
-                const lRec = localBucket[bk];
-                const rTs = Date.parse(rRec.updatedAt || '') || 0;
-                const lTs = Date.parse((lRec && lRec.updatedAt) || '') || 0;
-                if (!lRec || rTs >= lTs) {
-                  localBucket[bk] = rRec;
-                }
+              if (cloudList.length > 0) {
+                this.students = cloudList;
+              }
+            } else {
+              // Enforce deleted exclusion + diacritic-insensitive natural-key dedup
+              const activeLocalStudents = (this.students || []).filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
+              const existingMap = new Map(activeLocalStudents.map((s) => [String(s.id), s]));
+              const existingByNatKey = new Map();
+              activeLocalStudents.forEach((s) => {
+                const nk = makeNatKey(s);
+                if (nk && !existingByNatKey.has(nk)) existingByNatKey.set(nk, String(s.id));
               });
+
+              for (const row of allStuRows) {
+                if (row && row.id && row.student_json) {
+                  const rowId = String(row.id).trim().toLowerCase();
+                  // Skip deleted students! Do not let Supabase re-add them
+                  if (deletedIdSet.has(rowId)) continue;
+
+                  let targetId = String(row.id);
+                  let localStu = existingMap.get(targetId);
+                  if (!localStu) {
+                    const nk = makeNatKey(row.student_json);
+                    if (nk && existingByNatKey.has(nk)) {
+                      // Same student already exists locally under a different ID (e.g., official student_code vs stale STU-xxx)
+                      continue;
+                    }
+                    existingMap.set(targetId, { ...row.student_json });
+                    if (nk) existingByNatKey.set(nk, targetId);
+                  } else {
+                    // Merge by student updatedAt timestamp so newer cloud edits (e.g. class transfers from another device)
+                    // are not overwritten by stale local records, while unsynced newer local edits are preserved.
+                    const localRestTs = localStu.restoredAt ? Date.parse(localStu.restoredAt) : 0;
+                    const cloudRestTs = row.student_json.restoredAt ? Date.parse(row.student_json.restoredAt) : 0;
+                    const mergedRestoredAt = (cloudRestTs > localRestTs) ? row.student_json.restoredAt : (localStu.restoredAt || row.student_json.restoredAt);
+                    const localUpdRaw = localStu.updatedAt ? Date.parse(localStu.updatedAt) : 0;
+                    const cloudUpdRaw = row.student_json.updatedAt ? Date.parse(row.student_json.updatedAt) : 0;
+                    const localUpdTs = Number.isFinite(localUpdRaw) ? localUpdRaw : 0;
+                    const cloudUpdTs = Number.isFinite(cloudUpdRaw) ? cloudUpdRaw : 0;
+                    if (cloudUpdTs > localUpdTs) {
+                      existingMap.set(targetId, {
+                        ...localStu,
+                        ...row.student_json,
+                        id: targetId,
+                        class: row.student_json.class || localStu.class,
+                        newClass: row.student_json.newClass || row.student_json.class || localStu.newClass || localStu.class,
+                        oldClass: row.student_json.oldClass !== undefined ? row.student_json.oldClass : localStu.oldClass,
+                        classType: row.student_json.classType || localStu.classType,
+                        khmerName: row.student_json.khmerName || localStu.khmerName,
+                        ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
+                      });
+                    } else {
+                      existingMap.set(targetId, {
+                        ...row.student_json,
+                        ...localStu,
+                        class: localStu.class || row.student_json.class,
+                        newClass: localStu.newClass || localStu.class || row.student_json.newClass || row.student_json.class,
+                        oldClass: localStu.oldClass !== undefined ? localStu.oldClass : row.student_json.oldClass,
+                        khmerName: localStu.khmerName || row.student_json.khmerName,
+                        ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
+                      });
+                    }
+                  }
+                }
+              }
+              this.students = Array.from(existingMap.values());
+            }
+          } else if (deletedIdSet.size > 0 && Array.isArray(this.students)) {
+            this.students = this.students.filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
+          }
+        } // end if (!scoresOnly)
+
+        // 2. FAST & CLOCK-SKEW-SAFE PULL for scores:
+        // Always pull ALL rows for the currently viewed / active period (e.g. m12 = ~200 rows = 0.15s!)
+        // so phone/desktop clock differences can NEVER cause a newly entered score to be skipped!
+        const pullCursorKey = `sms_last_score_pull_at_${cfg.url}`;
+        let lastPullIso = '';
+        if (!replaceLocalFromCloud) {
+          try { lastPullIso = localStorage.getItem(pullCursorKey) || ''; } catch (_) { }
+        }
+
+        const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : (this.activeScorePeriod || '');
+        const viewP = (this.currentPeriod === 'year_start_test') ? 'test_early' : (this.currentPeriod || '');
+        const baseTargetPeriods = Array.from(new Set([activeP, viewP].filter(p =>
+          p && /^(test_early|m\d{2}|sem[12]_exam|sem[12]_overall)$/.test(p)
+        )));
+        // Also include __exam and __p20 companion periods so 20% + Exam updates from Mobile are ALWAYS pulled!
+        const targetPeriodsSet = new Set(baseTargetPeriods);
+        baseTargetPeriods.forEach(p => {
+          if (/^(m\d{2}|sem[12]_exam)$/.test(p)) {
+            targetPeriodsSet.add(`${p}__exam`);
+            targetPeriodsSet.add(`${p}__p20`);
+          }
+        });
+        const targetPeriods = Array.from(targetPeriodsSet);
+
+        const scoreFiltersToRun = [];
+        if (scoresOnly && targetPeriods.length > 0) {
+          scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
+        } else {
+          if (targetPeriods.length > 0) {
+            scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
+          }
+          if (lastPullIso) {
+            // 2-minute safety overlap for any other historical periods
+            const safeMs = Math.max(0, Date.parse(lastPullIso) - 120000);
+            const sinceIso = Number.isFinite(safeMs) ? new Date(safeMs).toISOString() : lastPullIso;
+            scoreFiltersToRun.push(`&updated_at=gte.${encodeURIComponent(sinceIso)}`);
+          } else if (scoreFiltersToRun.length === 0) {
+            scoreFiltersToRun.push('');
+          }
+        }
+
+        let allScoreRows = [];
+        const pageSize = 1000;
+        let maxUpdatedAt = lastPullIso;
+
+        for (const scoreFilter of scoreFiltersToRun) {
+          let offset = 0;
+          while (offset < 100000) {
+            const scoreRes = await this.supabaseFetch(
+              `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score,updated_at${scoreFilter}&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
+              { method: 'GET' },
+              cfg
+            );
+            if (!scoreRes.ok) {
+              this.setSupabaseStatusBadge('error', 'Supabase: ទាញពិន្ទុបរាជ័យ', 'ទាញពិន្ទុបរាជ័យ');
+              if (!silent) {
+                this.showToast(`ទាញពិន្ទុបរាជ័យ (HTTP ${scoreRes.status})!`, 'error');
+              }
+              return 0;
+            }
+            const pageRows = await scoreRes.json();
+            if (!Array.isArray(pageRows) || pageRows.length === 0) break;
+            allScoreRows = allScoreRows.concat(pageRows);
+            if (pageRows.length < pageSize) break;
+            offset += pageSize;
+          }
+        }
+
+        if (!this.scores) this.scores = {};
+        const activeStudentIdSet = new Set((this.students || []).map(s => String(s.id)));
+        const touchedStudentPeriods = new Set();
+
+        // Sort all pulled rows globally by updated_at ascending so the LATEST update ALWAYS wins
+        // even across multiple query filters or subject code aliases (e.g. moral vs MO vs civics)!
+        const normSubForPull = (code) => {
+          const c = String(code || '').trim().toLowerCase();
+          if (c === 'hist' || c === 'h' || c === 'history') return 'his';
+          if (c === 'earth' || c === 'es' || c === 'earth_science') return 'geo_env';
+          if (c === 'civics' || c === 'mo') return 'moral';
+          if (c === 'he') return 'home_ec';
+          if (c === 'k' || c === 'khmer') return 'kh';
+          if (c === 'm') return 'math';
+          if (c === 'p' || c === 'physics') return 'phy';
+          if (c === 'c' || c === 'chemistry') return 'chem';
+          if (c === 'b' || c === 'biology') return 'bio';
+          if (c === 'g' || c === 'geography') return 'geo';
+          if (c === 'e' || c === 'english' || c === 'foreign_lang' || c === 'lag' || c === 'fr') return 'eng';
+          return c;
+        };
+        allScoreRows.sort((a, b) => {
+          const ta = a && a.updated_at ? Date.parse(a.updated_at) : 0;
+          const tb = b && b.updated_at ? Date.parse(b.updated_at) : 0;
+          return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
+        });
+
+        const latestCellTs = new Map(); // `${sId}|${pKey}|${canonSub}` -> { ts, score, subKey }
+        this._isPullingFromSupabase = true;
+        try {
+          for (const row of allScoreRows) {
+            if (!row || !row.student_id || !row.period_key || !row.subject_code) continue;
+            if (row.score === null || row.score === undefined) continue;
+            if (row.updated_at && (!maxUpdatedAt || row.updated_at > maxUpdatedAt)) {
+              maxUpdatedAt = row.updated_at;
+            }
+            const sId = String(row.student_id);
+            if (deletedIdSet.has(sId.trim().toLowerCase())) continue;
+            if (activeStudentIdSet.size > 0 && !activeStudentIdSet.has(sId)) continue;
+            const pKey = String(row.period_key);
+            const subKey = String(row.subject_code);
+            const numScore = Number(row.score);
+            const rowTsRaw = row.updated_at ? Date.parse(row.updated_at) : 0;
+            const rowTs = Number.isFinite(rowTsRaw) ? rowTsRaw : 0;
+            const cellKey = `${sId}|${pKey}|${normSubForPull(subKey)}`;
+            const prevMeta = latestCellTs.get(cellKey);
+            if (prevMeta && rowTs < prevMeta.ts) {
+              // Skip older alias row so it NEVER overwrites a newer update
+              continue;
+            }
+            latestCellTs.set(cellKey, { ts: rowTs, score: numScore, subKey });
+            if (!this.scores[sId]) this.scores[sId] = {};
+            if (!this.scores[sId][pKey]) this.scores[sId][pKey] = {};
+            this.setSubjectScore(sId, pKey, subKey, numScore);
+            touchedStudentPeriods.add(`${sId}|||${pKey}`);
+          }
+
+          // If a base period (e.g. m12) was updated MORE RECENTLY than its __exam (and no newer __p20),
+          // align __exam with the newer base period score so Score20Manager.recalculatePeriod won't revert it!
+          latestCellTs.forEach((baseMeta, cellKey) => {
+            const [sId, pKey, canonSub] = cellKey.split('|');
+            if (pKey.endsWith('__exam') || pKey.endsWith('__p20')) return;
+            const examKey = `${pKey}__exam`;
+            const p20Key = `${pKey}__p20`;
+            const examMeta = latestCellTs.get(`${sId}|${examKey}|${canonSub}`);
+            const p20Meta = latestCellTs.get(`${sId}|${p20Key}|${canonSub}`);
+            const latestSubTs = Math.max(examMeta ? examMeta.ts : 0, p20Meta ? p20Meta.ts : 0);
+            if (baseMeta.ts > 0 && baseMeta.ts > latestSubTs) {
+              const hasLocalExam = Boolean(this.scores[sId] && this.scores[sId][examKey] && this.getSubjectScore(this.scores[sId][examKey], canonSub) !== undefined);
+              const hasLocalP20 = Boolean(this.scores[sId] && this.scores[sId][p20Key] && this.getSubjectScore(this.scores[sId][p20Key], canonSub) !== undefined);
+              if (hasLocalExam && !hasLocalP20) {
+                this.setSubjectScore(sId, examKey, baseMeta.subKey || canonSub, baseMeta.score);
+              }
+            }
+          });
+
+          // Keep _isPullingFromSupabase = true during post-pull recalculation so pulled/recalculated
+          // scores across all grades are NEVER marked dirty and re-pushed under another user's name!
+          const touched20BasePeriods = new Set();
+          touchedStudentPeriods.forEach(pair => {
+            const [sId, pKey] = pair.split('|||');
+            const stu = (this.students || []).find(s => String(s.id) === String(sId));
+            const stuGrade = stu ? this.getStandardGradeKey(stu.class) : 'grade_7';
+            this.autoCalcKhmerScore(sId, pKey, stuGrade);
+            this.syncExamScoresToGradeSheet(sId, pKey);
+            if (pKey.endsWith('__p20') || pKey.endsWith('__exam')) {
+              touched20BasePeriods.add(pKey.replace(/__(p20|exam)$/, ''));
+            }
+          });
+          if (touched20BasePeriods.size > 0 && window.Score20Manager) {
+            touched20BasePeriods.forEach(baseP => {
+              window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
             });
           }
+        } finally {
+          this._isPullingFromSupabase = false;
         }
-      } catch (tpErr) {
-        console.warn('Pull teacher_teaching_plans_meta error:', tpErr);
-      }
 
-      // 1. Pull students (paginated by 1,000 rows - PostgREST max page) and merge by ID
-      let stuOffset = 0;
-      const stuPageSize = 1000;
-      while (stuOffset < 20000) {
-        const stuRes = await this.supabaseFetch(
-          `/rest/v1/sms_students?select=id,student_json&order=id.asc&limit=${stuPageSize}&offset=${stuOffset}`,
-          { method: 'GET' },
-          cfg
-        );
-        if (!stuRes.ok) break;
-        const pageRows = await stuRes.json();
-        if (!Array.isArray(pageRows) || pageRows.length === 0) break;
-        allStuRows = allStuRows.concat(pageRows);
-        if (pageRows.length < stuPageSize) break;
-        stuOffset += stuPageSize;
-      }
-
-      // Absorb any restoredAt timestamps from cloud student rows before building deletedIdSet
-      if (allStuRows.length > 0) {
-        if (!this.restoredStudentLog || typeof this.restoredStudentLog !== 'object') {
-          this.restoredStudentLog = {};
+        if (maxUpdatedAt) {
+          try { localStorage.setItem(pullCursorKey, maxUpdatedAt); } catch (_) { }
         }
-        for (const row of allStuRows) {
-          const rAt = row && row.student_json && row.student_json.restoredAt;
-          if (!row || !row.id || !rAt) continue;
-          const idKey = String(row.id).trim().toLowerCase();
-          const remoteTs = Date.parse(rAt);
-          const localTs = this.restoredStudentLog[idKey] ? Date.parse(this.restoredStudentLog[idKey]) : -1;
-          if (!isNaN(remoteTs) && remoteTs >= localTs) {
-            this.restoredStudentLog[idKey] = String(rAt);
-          }
+
+        if (window.SMSScoreHistory && typeof window.SMSScoreHistory.syncLatestHistoryToGradeSheet === 'function') {
+          baseTargetPeriods.forEach(bp => {
+            try { window.SMSScoreHistory.syncLatestHistoryToGradeSheet(bp); } catch (_) { }
+          });
         }
-      }
 
-      const prunedStaleDeleted = this.reconcileDeletedAndRestored();
-      if (prunedStaleDeleted) {
-        try {
-          await this.supabaseFetch('/rest/v1/sms_app_state?key=eq.deleted_students_meta', {
-            method: 'PATCH',
-            headers: { 'Prefer': 'return=minimal' },
-            body: JSON.stringify({ value: this.deletedStudents, updated_at: new Date().toISOString() })
-          }, cfg);
-        } catch (healErr) {
-          console.warn('Heal stale deleted_students_meta error:', healErr);
-        }
-      }
-
-      deletedIdSet = new Set((this.deletedStudents || []).map(d => String(d.id).trim().toLowerCase()));
-      if (allStuRows.length > 0) {
-        const makeNatKey = (stuObj) => {
-          const name = this.cleanStudentName(stuObj && (stuObj.khmerName || stuObj.fullName || stuObj.name));
-          if (!name) return '';
-          const cls = String((stuObj && (stuObj.class || stuObj.newClass)) || '').trim();
-          const gMatch = cls.match(/^(\d+)/);
-          // Strip Khmer diacritics (ំ ះ ៈ ៉ ៊ ់ ៌ ៍ ៎ ៏ ័ ៑ ្? keep coeng \u17D2!) so minor spelling diffs like រ៉ាន/រ៉ាន់ or ម៉ាលី/មាលី match
-          const normKh = name.replace(/[\u17C6-\u17D1\u17D3]/g, '').replace(/\s+/g, '');
-          return `${gMatch ? gMatch[1] : ''}|${normKh}`;
-        };
-
-        if (replaceLocalFromCloud) {
-          const cloudList = [];
-          const seenCloudIds = new Set();
-          for (const row of allStuRows) {
-            if (!row || !row.id || !row.student_json) continue;
-            const rowIdKey = String(row.id).trim().toLowerCase();
-            if (deletedIdSet.has(rowIdKey) || seenCloudIds.has(rowIdKey)) continue;
-            seenCloudIds.add(rowIdKey);
-            cloudList.push({ ...row.student_json, id: String(row.id) });
-          }
-          if (cloudList.length > 0) {
-            this.students = cloudList;
-          }
+        // Save merged state locally without re-triggering push loop (flush immediately with skip flag!)
+        this._skipSupabaseAutoSync = true;
+        if (typeof this.flushSaveState === 'function') {
+          await this.flushSaveState({ skipSupabaseAutoSync: true });
         } else {
-          // Enforce deleted exclusion + diacritic-insensitive natural-key dedup
-          const activeLocalStudents = (this.students || []).filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
-          const existingMap = new Map(activeLocalStudents.map((s) => [String(s.id), s]));
-          const existingByNatKey = new Map();
-          activeLocalStudents.forEach((s) => {
-            const nk = makeNatKey(s);
-            if (nk && !existingByNatKey.has(nk)) existingByNatKey.set(nk, String(s.id));
-          });
-
-          for (const row of allStuRows) {
-            if (row && row.id && row.student_json) {
-              const rowId = String(row.id).trim().toLowerCase();
-              // Skip deleted students! Do not let Supabase re-add them
-              if (deletedIdSet.has(rowId)) continue;
-
-              let targetId = String(row.id);
-              let localStu = existingMap.get(targetId);
-              if (!localStu) {
-                const nk = makeNatKey(row.student_json);
-                if (nk && existingByNatKey.has(nk)) {
-                  // Same student already exists locally under a different ID (e.g., official student_code vs stale STU-xxx)
-                  continue;
-                }
-                existingMap.set(targetId, { ...row.student_json });
-                if (nk) existingByNatKey.set(nk, targetId);
-              } else {
-                // Merge by student updatedAt timestamp so newer cloud edits (e.g. class transfers from another device)
-                // are not overwritten by stale local records, while unsynced newer local edits are preserved.
-                const localRestTs = localStu.restoredAt ? Date.parse(localStu.restoredAt) : 0;
-                const cloudRestTs = row.student_json.restoredAt ? Date.parse(row.student_json.restoredAt) : 0;
-                const mergedRestoredAt = (cloudRestTs > localRestTs) ? row.student_json.restoredAt : (localStu.restoredAt || row.student_json.restoredAt);
-                const localUpdRaw = localStu.updatedAt ? Date.parse(localStu.updatedAt) : 0;
-                const cloudUpdRaw = row.student_json.updatedAt ? Date.parse(row.student_json.updatedAt) : 0;
-                const localUpdTs = Number.isFinite(localUpdRaw) ? localUpdRaw : 0;
-                const cloudUpdTs = Number.isFinite(cloudUpdRaw) ? cloudUpdRaw : 0;
-                if (cloudUpdTs > localUpdTs) {
-                  existingMap.set(targetId, {
-                    ...localStu,
-                    ...row.student_json,
-                    id: targetId,
-                    class: row.student_json.class || localStu.class,
-                    newClass: row.student_json.newClass || row.student_json.class || localStu.newClass || localStu.class,
-                    oldClass: row.student_json.oldClass !== undefined ? row.student_json.oldClass : localStu.oldClass,
-                    classType: row.student_json.classType || localStu.classType,
-                    khmerName: row.student_json.khmerName || localStu.khmerName,
-                    ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
-                  });
-                } else {
-                  existingMap.set(targetId, {
-                    ...row.student_json,
-                    ...localStu,
-                    class: localStu.class || row.student_json.class,
-                    newClass: localStu.newClass || localStu.class || row.student_json.newClass || row.student_json.class,
-                    oldClass: localStu.oldClass !== undefined ? localStu.oldClass : row.student_json.oldClass,
-                    khmerName: localStu.khmerName || row.student_json.khmerName,
-                    ...(mergedRestoredAt ? { restoredAt: mergedRestoredAt } : {})
-                  });
-                }
-              }
-            }
-          }
-          this.students = Array.from(existingMap.values());
+          this.saveState(false);
         }
-      } else if (deletedIdSet.size > 0 && Array.isArray(this.students)) {
-        this.students = this.students.filter(s => !deletedIdSet.has(String(s.id).trim().toLowerCase()));
-      }
-      } // end if (!scoresOnly)
+        this._skipSupabaseAutoSync = false;
 
-      // 2. FAST & CLOCK-SKEW-SAFE PULL for scores:
-      // Always pull ALL rows for the currently viewed / active period (e.g. m12 = ~200 rows = 0.15s!)
-      // so phone/desktop clock differences can NEVER cause a newly entered score to be skipped!
-      const pullCursorKey = `sms_last_score_pull_at_${cfg.url}`;
-      let lastPullIso = '';
-      if (!replaceLocalFromCloud) {
-        try { lastPullIso = localStorage.getItem(pullCursorKey) || ''; } catch (_) { }
-      }
-
-      const activeP = (this.activeScorePeriod === 'year_start_test') ? 'test_early' : (this.activeScorePeriod || '');
-      const viewP = (this.currentPeriod === 'year_start_test') ? 'test_early' : (this.currentPeriod || '');
-      const baseTargetPeriods = Array.from(new Set([activeP, viewP].filter(p =>
-        p && /^(test_early|m\d{2}|sem[12]_exam|sem[12]_overall)$/.test(p)
-      )));
-      // Also include __exam and __p20 companion periods so 20% + Exam updates from Mobile are ALWAYS pulled!
-      const targetPeriodsSet = new Set(baseTargetPeriods);
-      baseTargetPeriods.forEach(p => {
-        if (/^(m\d{2}|sem[12]_exam)$/.test(p)) {
-          targetPeriodsSet.add(`${p}__exam`);
-          targetPeriodsSet.add(`${p}__p20`);
+        this.renderNavigation();
+        // If currently on secret score entry view, refresh the loaded secret room table directly
+        // so newly pulled scores from Mobile/Tablet appear immediately without wiping the secret code input!
+        const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
+        const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
+        if (!isSecretViewActive) {
+          this.renderCurrentView();
+        } else if (this.inputSearchSecretCode && this.inputSearchSecretCode.value.trim() && typeof this.fetchSecretRoomScores === 'function') {
+          this.fetchSecretRoomScores();
         }
-      });
-      const targetPeriods = Array.from(targetPeriodsSet);
 
-      const scoreFiltersToRun = [];
-      if (scoresOnly && targetPeriods.length > 0) {
-        scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
-      } else {
-        if (targetPeriods.length > 0) {
-          scoreFiltersToRun.push(`&period_key=in.(${targetPeriods.map(p => encodeURIComponent(p)).join(',')})`);
+        this._lastSupabaseSyncAt = Date.now();
+        const stuTotal = this.getActiveNamedStudentCount();
+        this.updateLocalDbStatusBadge();
+        this.setSupabaseStatusBadge('online', `Supabase: បានភ្ជាប់ (${stuTotal} នាក់)`, `Cloud (${stuTotal})`);
+
+        const statusEl = document.getElementById('supabaseLastSyncStatus');
+        if (statusEl) {
+          const nowStr = new Date().toLocaleTimeString('km-KH');
+          statusEl.innerHTML = `✅ បានទាញយកចុងក្រោយនៅម៉ោង ${nowStr} (សិស្សសរុប៖ <b>${stuTotal}</b> នាក់, ពិន្ទុ៖ <b>${allScoreRows.length}</b> ខ្ទង់)`;
         }
-        if (lastPullIso) {
-          // 2-minute safety overlap for any other historical periods
-          const safeMs = Math.max(0, Date.parse(lastPullIso) - 120000);
-          const sinceIso = Number.isFinite(safeMs) ? new Date(safeMs).toISOString() : lastPullIso;
-          scoreFiltersToRun.push(`&updated_at=gte.${encodeURIComponent(sinceIso)}`);
-        } else if (scoreFiltersToRun.length === 0) {
-          scoreFiltersToRun.push('');
-        }
-      }
 
-      let allScoreRows = [];
-      const pageSize = 1000;
-      let maxUpdatedAt = lastPullIso;
-
-      for (const scoreFilter of scoreFiltersToRun) {
-        let offset = 0;
-        while (offset < 100000) {
-          const scoreRes = await this.supabaseFetch(
-            `/rest/v1/sms_scores?select=student_id,period_key,subject_code,score,updated_at${scoreFilter}&order=updated_at.asc&limit=${pageSize}&offset=${offset}`,
-            { method: 'GET' },
-            cfg
+        if (!silent) {
+          this.showToast(
+            scoresOnly
+              ? `⬇️ បានទាញយកពិន្ទុ (${allScoreRows.length} ខ្ទង់) ពី Supabase Cloud ជោគជ័យ!`
+              : `⬇️ បានទាញយកសិស្ស (${allStuRows.length} នាក់) និងពិន្ទុ (${allScoreRows.length} ខ្ទង់) ពី Supabase Cloud ជោគជ័យ!`,
+            'success'
           );
-          if (!scoreRes.ok) {
-            this.setSupabaseStatusBadge('error', 'Supabase: ទាញពិន្ទុបរាជ័យ', 'ទាញពិន្ទុបរាជ័យ');
-            if (!silent) {
-              this.showToast(`ទាញពិន្ទុបរាជ័យ (HTTP ${scoreRes.status})!`, 'error');
-            }
-            return 0;
-          }
-          const pageRows = await scoreRes.json();
-          if (!Array.isArray(pageRows) || pageRows.length === 0) break;
-          allScoreRows = allScoreRows.concat(pageRows);
-          if (pageRows.length < pageSize) break;
-          offset += pageSize;
         }
-      }
-
-      if (!this.scores) this.scores = {};
-      const activeStudentIdSet = new Set((this.students || []).map(s => String(s.id)));
-      const touchedStudentPeriods = new Set();
-
-      // Sort all pulled rows globally by updated_at ascending so the LATEST update ALWAYS wins
-      // even across multiple query filters or subject code aliases (e.g. moral vs MO vs civics)!
-      const normSubForPull = (code) => {
-        const c = String(code || '').trim().toLowerCase();
-        if (c === 'hist' || c === 'h' || c === 'history') return 'his';
-        if (c === 'earth' || c === 'es' || c === 'earth_science') return 'geo_env';
-        if (c === 'civics' || c === 'mo') return 'moral';
-        if (c === 'he') return 'home_ec';
-        if (c === 'k' || c === 'khmer') return 'kh';
-        if (c === 'm') return 'math';
-        if (c === 'p' || c === 'physics') return 'phy';
-        if (c === 'c' || c === 'chemistry') return 'chem';
-        if (c === 'b' || c === 'biology') return 'bio';
-        if (c === 'g' || c === 'geography') return 'geo';
-        if (c === 'e' || c === 'english' || c === 'foreign_lang' || c === 'lag' || c === 'fr') return 'eng';
-        return c;
-      };
-      allScoreRows.sort((a, b) => {
-        const ta = a && a.updated_at ? Date.parse(a.updated_at) : 0;
-        const tb = b && b.updated_at ? Date.parse(b.updated_at) : 0;
-        return (Number.isFinite(ta) ? ta : 0) - (Number.isFinite(tb) ? tb : 0);
-      });
-
-      const latestCellTs = new Map(); // `${sId}|${pKey}|${canonSub}` -> { ts, score, subKey }
-      this._isPullingFromSupabase = true;
-      try {
-        for (const row of allScoreRows) {
-          if (!row || !row.student_id || !row.period_key || !row.subject_code) continue;
-          if (row.score === null || row.score === undefined) continue;
-          if (row.updated_at && (!maxUpdatedAt || row.updated_at > maxUpdatedAt)) {
-            maxUpdatedAt = row.updated_at;
-          }
-          const sId = String(row.student_id);
-          if (deletedIdSet.has(sId.trim().toLowerCase())) continue;
-          if (activeStudentIdSet.size > 0 && !activeStudentIdSet.has(sId)) continue;
-          const pKey = String(row.period_key);
-          const subKey = String(row.subject_code);
-          const numScore = Number(row.score);
-          const rowTsRaw = row.updated_at ? Date.parse(row.updated_at) : 0;
-          const rowTs = Number.isFinite(rowTsRaw) ? rowTsRaw : 0;
-          const cellKey = `${sId}|${pKey}|${normSubForPull(subKey)}`;
-          const prevMeta = latestCellTs.get(cellKey);
-          if (prevMeta && rowTs < prevMeta.ts) {
-            // Skip older alias row so it NEVER overwrites a newer update
-            continue;
-          }
-          latestCellTs.set(cellKey, { ts: rowTs, score: numScore, subKey });
-          if (!this.scores[sId]) this.scores[sId] = {};
-          if (!this.scores[sId][pKey]) this.scores[sId][pKey] = {};
-          this.setSubjectScore(sId, pKey, subKey, numScore);
-          touchedStudentPeriods.add(`${sId}|||${pKey}`);
+        return allScoreRows.length;
+      } catch (err) {
+        console.warn('pullFromSupabase failed:', err);
+        this.setSupabaseStatusBadge('error', 'Supabase: ភ្ជាប់មិនបាន', 'ភ្ជាប់មិនបាន');
+        if (!silent) {
+          this.showToast('មិនអាចទាញទិន្នន័យពី Supabase Cloud បានទេ!', 'error');
         }
-
-        // If a base period (e.g. m12) was updated MORE RECENTLY than its __exam (and no newer __p20),
-        // align __exam with the newer base period score so Score20Manager.recalculatePeriod won't revert it!
-        latestCellTs.forEach((baseMeta, cellKey) => {
-          const [sId, pKey, canonSub] = cellKey.split('|');
-          if (pKey.endsWith('__exam') || pKey.endsWith('__p20')) return;
-          const examKey = `${pKey}__exam`;
-          const p20Key = `${pKey}__p20`;
-          const examMeta = latestCellTs.get(`${sId}|${examKey}|${canonSub}`);
-          const p20Meta = latestCellTs.get(`${sId}|${p20Key}|${canonSub}`);
-          const latestSubTs = Math.max(examMeta ? examMeta.ts : 0, p20Meta ? p20Meta.ts : 0);
-          if (baseMeta.ts > 0 && baseMeta.ts > latestSubTs) {
-            const hasLocalExam = Boolean(this.scores[sId] && this.scores[sId][examKey] && this.getSubjectScore(this.scores[sId][examKey], canonSub) !== undefined);
-            const hasLocalP20 = Boolean(this.scores[sId] && this.scores[sId][p20Key] && this.getSubjectScore(this.scores[sId][p20Key], canonSub) !== undefined);
-            if (hasLocalExam && !hasLocalP20) {
-              this.setSubjectScore(sId, examKey, baseMeta.subKey || canonSub, baseMeta.score);
-            }
-          }
-        });
-
-        // Keep _isPullingFromSupabase = true during post-pull recalculation so pulled/recalculated
-        // scores across all grades are NEVER marked dirty and re-pushed under another user's name!
-        const touched20BasePeriods = new Set();
-        touchedStudentPeriods.forEach(pair => {
-          const [sId, pKey] = pair.split('|||');
-          const stu = (this.students || []).find(s => String(s.id) === String(sId));
-          const stuGrade = stu ? this.getStandardGradeKey(stu.class) : 'grade_7';
-          this.autoCalcKhmerScore(sId, pKey, stuGrade);
-          this.syncExamScoresToGradeSheet(sId, pKey);
-          if (pKey.endsWith('__p20') || pKey.endsWith('__exam')) {
-            touched20BasePeriods.add(pKey.replace(/__(p20|exam)$/, ''));
-          }
-        });
-        if (touched20BasePeriods.size > 0 && window.Score20Manager) {
-          touched20BasePeriods.forEach(baseP => {
-            window.Score20Manager.recalculatePeriod(baseP, 'ALL', { skipSave: true });
-          });
-        }
+        return 0;
       } finally {
-        this._isPullingFromSupabase = false;
+        this._supabasePullInFlight = null;
       }
-
-      if (maxUpdatedAt) {
-        try { localStorage.setItem(pullCursorKey, maxUpdatedAt); } catch (_) { }
-      }
-
-      if (window.SMSScoreHistory && typeof window.SMSScoreHistory.syncLatestHistoryToGradeSheet === 'function') {
-        baseTargetPeriods.forEach(bp => {
-          try { window.SMSScoreHistory.syncLatestHistoryToGradeSheet(bp); } catch (_) { }
-        });
-      }
-
-      // Save merged state locally without re-triggering push loop (flush immediately with skip flag!)
-      this._skipSupabaseAutoSync = true;
-      if (typeof this.flushSaveState === 'function') {
-        await this.flushSaveState({ skipSupabaseAutoSync: true });
-      } else {
-        this.saveState(false);
-      }
-      this._skipSupabaseAutoSync = false;
-
-      this.renderNavigation();
-      // If currently on secret score entry view, refresh the loaded secret room table directly
-      // so newly pulled scores from Mobile/Tablet appear immediately without wiping the secret code input!
-      const curMeta = (typeof PERIOD_DEFINITIONS !== 'undefined') ? PERIOD_DEFINITIONS[this.currentPeriod] : null;
-      const isSecretViewActive = curMeta && curMeta.type === 'exam_score';
-      if (!isSecretViewActive) {
-        this.renderCurrentView();
-      } else if (this.inputSearchSecretCode && this.inputSearchSecretCode.value.trim() && typeof this.fetchSecretRoomScores === 'function') {
-        this.fetchSecretRoomScores();
-      }
-
-      this._lastSupabaseSyncAt = Date.now();
-      const stuTotal = this.getActiveNamedStudentCount();
-      this.updateLocalDbStatusBadge();
-      this.setSupabaseStatusBadge('online', `Supabase: បានភ្ជាប់ (${stuTotal} នាក់)`, `Cloud (${stuTotal})`);
-
-      const statusEl = document.getElementById('supabaseLastSyncStatus');
-      if (statusEl) {
-        const nowStr = new Date().toLocaleTimeString('km-KH');
-        statusEl.innerHTML = `✅ បានទាញយកចុងក្រោយនៅម៉ោង ${nowStr} (សិស្សសរុប៖ <b>${stuTotal}</b> នាក់, ពិន្ទុ៖ <b>${allScoreRows.length}</b> ខ្ទង់)`;
-      }
-
-      if (!silent) {
-        this.showToast(
-          scoresOnly
-            ? `⬇️ បានទាញយកពិន្ទុ (${allScoreRows.length} ខ្ទង់) ពី Supabase Cloud ជោគជ័យ!`
-            : `⬇️ បានទាញយកសិស្ស (${allStuRows.length} នាក់) និងពិន្ទុ (${allScoreRows.length} ខ្ទង់) ពី Supabase Cloud ជោគជ័យ!`,
-          'success'
-        );
-      }
-      return allScoreRows.length;
-    } catch (err) {
-      console.warn('pullFromSupabase failed:', err);
-      this.setSupabaseStatusBadge('error', 'Supabase: ភ្ជាប់មិនបាន', 'ភ្ជាប់មិនបាន');
-      if (!silent) {
-        this.showToast('មិនអាចទាញទិន្នន័យពី Supabase Cloud បានទេ!', 'error');
-      }
-      return 0;
-    } finally {
-      this._supabasePullInFlight = null;
-    }
     };
 
     this._supabasePullInFlight = runPull();

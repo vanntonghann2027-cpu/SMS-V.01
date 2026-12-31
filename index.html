@@ -1085,13 +1085,36 @@
                       <option value="grade_12_soc">ថ្នាក់ទី១២ វិទ្យាសាស្ត្រសង្គម (12SS)</option>
                     </select>
                   </div>
-                  <div class="report-field">
+                  <div class="report-field" id="reportProgramField">
                     <label for="reportProgramSelect">កម្មវិធីសិក្សា</label>
                     <select id="reportProgramSelect">
                       <option value="ALL">ទាំងអស់</option>
                       <option value="general">ចំណេះទូទៅ</option>
                       <option value="sci">វិទ្យាសាស្ត្រ</option>
                       <option value="soc">វិទ្យាសាស្ត្រសង្គម</option>
+                    </select>
+                  </div>
+                  <div class="report-field" id="reportPeriodField" style="display: none;">
+                    <label for="reportPeriodSelect">ខែ / ឆមាស</label>
+                    <select id="reportPeriodSelect">
+                      <option value="test_early">តេស្តដើមឆ្នាំ</option>
+                      <option value="m11">ខែវិច្ឆិកា</option>
+                      <option value="m12">ខែធ្នូ</option>
+                      <option value="m01">ខែមករា</option>
+                      <option value="m02">ខែកុម្ភៈ</option>
+                      <option value="m03">ខែមីនា</option>
+                      <option value="sem1_exam">ប្រឡងឆមាសទី១</option>
+                      <option value="sem1_overall">ប្រចាំឆមាសទី១</option>
+                      <option value="m04">ខែមេសា</option>
+                      <option value="m05">ខែឧសភា</option>
+                      <option value="m06">ខែមិថុនា</option>
+                      <option value="m07">ខែកក្កដា</option>
+                      <option value="m08">ខែសីហា</option>
+                      <option value="m09">ខែកញ្ញា</option>
+                      <option value="m10">ខែតុលា</option>
+                      <option value="sem2_exam">ប្រឡងឆមាសទី២</option>
+                      <option value="sem2_overall">ប្រចាំឆមាសទី២</option>
+                      <option value="yearly">ប្រចាំឆ្នាំ</option>
                     </select>
                   </div>
                   <div class="report-field" id="reportClassField">
@@ -7303,7 +7326,7 @@
   </script>
 
   <!-- Main Application Script -->
-  <script src="js/app.js?v=20261227_1"></script>
+  <script src="js/app.js?v=20261231_2"></script>
 
   <!-- Teacher Management Module (ការគ្រប់គ្រងរបស់គ្រូបង្រៀន) -->
   <script src="js/teacher_management.js?v=20261114_3"></script>
@@ -7315,6 +7338,9 @@
 
   <!-- Feeder School Intake Statistics Report (ស្ថិតិសិស្សថ្មី ទី៦→៧ និង ទី៩→១០ តាមសាលាដើម) -->
   <script src="js/feeder_school_report.js?v=20261221_1"></script>
+
+  <!-- Non-Core Subject Score Entry Status Report (ស្ថានភាពបញ្ចូលពិន្ទុមុខវិជ្ជាក្រៅគោល) -->
+  <script src="js/non_core_score_report.js?v=20261231_1"></script>
 
   <!-- SLP Template Auto-Fill & Export / Import Module -->
   <script src="js/slp_manager.js?v=20261214_4"></script>
