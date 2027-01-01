@@ -5220,8 +5220,11 @@
     async function fetchStudentsForClass(className) {
       const cls = String(className || '').trim();
       if (!cls) return [];
-      // 1. Instant 0ms memory cache
-      if (classRosterMemCache.has(cls)) return classRosterMemCache.get(cls);
+      // 1. Instant 0ms memory cache (never return a stale empty array)
+      if (classRosterMemCache.has(cls)) {
+        const mem = classRosterMemCache.get(cls);
+        if (Array.isArray(mem) && mem.length > 0) return mem;
+      }
       // 2. Instant localStorage cache (filtered for actual students only)
       const lsKey = `sms_mobile_roster_v3_${cls}`;
       let cachedRows = null;
@@ -5239,26 +5242,27 @@
       const cfg = getConfig();
       if (!cfg.url || !cfg.key) return cachedRows || [];
 
-      // 3. Lightweight ~3 KB query (actual studying students only)
+      // 3. Lightweight ~3 KB query (actual studying students only) with automatic retry on slow mobile network
       const fetchFresh = async () => {
-        try {
-          const res = await supabaseFetch(
-            cfg,
-            `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob,classType:student_json-%3E%3EclassType,status:student_json-%3E%3Estatus,isLateEntry:student_json-%3E%3EisLateEntry&order=full_name.asc&limit=100`,
-            {},
-            10000
-          );
-          if (res && res.ok) {
-            const rows = await res.json();
-            if (Array.isArray(rows)) {
-              const actualRows = rows.filter(isActualMobileStudent);
-              classRosterMemCache.set(cls, actualRows);
-              try { localStorage.setItem(lsKey, JSON.stringify(actualRows)); } catch (_) { }
-              return actualRows;
+        const queryPath = `/rest/v1/sms_students?class_name=eq.${encodeURIComponent(cls)}&select=id,full_name,gender,class_name,dob:student_json-%3E%3Edob,classType:student_json-%3E%3EclassType,status:student_json-%3E%3Estatus,isLateEntry:student_json-%3E%3EisLateEntry&order=full_name.asc&limit=100`;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await supabaseFetch(cfg, queryPath, {}, attempt === 0 ? 12000 : 18000);
+            if (res && res.ok) {
+              const rows = await res.json();
+              if (Array.isArray(rows)) {
+                const actualRows = rows.filter(isActualMobileStudent);
+                if (actualRows.length > 0) {
+                  classRosterMemCache.set(cls, actualRows);
+                  try { localStorage.setItem(lsKey, JSON.stringify(actualRows)); } catch (_) { }
+                }
+                return actualRows;
+              }
             }
+          } catch (e) {
+            console.warn(`Class roster fetch error (attempt ${attempt + 1}):`, e);
           }
-        } catch (e) {
-          console.warn('Class roster fetch error:', e);
+          if (attempt === 0) await new Promise(r => setTimeout(r, 700));
         }
         return cachedRows || [];
       };
@@ -5807,6 +5811,7 @@
       });
 
       populateMonths();
+      sisState.sisScoreSession._reloadClassScores = loadClassScores;
       loadClassScores();
     }
 
@@ -5816,7 +5821,29 @@
       if (!s || !container) return;
 
       if (!s.students.length) {
-        container.innerHTML = `<div class="card" style="text-align:center; padding:1.8rem; color:#64748b;">មិនទាន់មានបញ្ជីសិស្សក្នុងថ្នាក់ ${s.className} ទេ។</div>`;
+        container.innerHTML = `
+          <div class="card" style="text-align:center; padding:1.6rem 1.2rem; color:#475569;">
+            <div style="font-weight:700; margin-bottom:0.4rem;">មិនទាន់ទាញបានបញ្ជីសិស្សក្នុងថ្នាក់ ${s.className} ទេ។</div>
+            <div style="font-size:0.82rem; color:#64748b; margin-bottom:0.9rem;">អាចបណ្ដាលមកពីអ៊ីនធឺណិតយឺត ឬដាច់ការភ្ជាប់មួយភ្លែត។ សូមចុចប៊ូតុងខាងក្រោមដើម្បីទាញម្ដងទៀត៖</div>
+            <button type="button" id="btnRetryClassRoster" style="padding:0.55rem 1.2rem; border-radius:999px; border:none; background:#1d4ed8; color:#fff; font-weight:700; font-size:0.9rem; cursor:pointer;">
+              <i class="ri-refresh-line"></i> ទាញបញ្ជីសិស្សម្ដងទៀត
+            </button>
+          </div>`;
+        const retryBtn = document.getElementById('btnRetryClassRoster');
+        if (retryBtn) {
+          retryBtn.addEventListener('click', async () => {
+            retryBtn.disabled = true;
+            retryBtn.innerHTML = '<i class="ri-loader-4-line spin-icon"></i> កំពុងទាញ...';
+            classRosterMemCache.delete(String(s.className || '').trim());
+            s.students = [];
+            if (typeof s._reloadClassScores === 'function') {
+              await s._reloadClassScores();
+            } else {
+              s.students = await fetchStudentsForClass(s.className);
+              renderSisScoreCards();
+            }
+          });
+        }
         return;
       }
 
